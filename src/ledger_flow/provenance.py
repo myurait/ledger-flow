@@ -8,7 +8,7 @@ from pathlib import Path
 
 from doorstop.core.types import Stamp
 
-from ledger_flow import journal
+from ledger_flow import history, journal
 from ledger_flow.config import load_config
 from ledger_flow.doorstop_env import doorstop_tree
 from ledger_flow.errors import LedgerError
@@ -90,6 +90,10 @@ class Node:
         return _text(self.item.get("recorded_at"))
 
     @property
+    def said_at(self):
+        return _text(self.item.get("said_at"))
+
+    @property
     def replaced_by(self):
         return _text(self.item.get("replaced_by"))
 
@@ -113,6 +117,7 @@ class Provenance:
         self.tree = tree
         self._nodes = None
         self._documents = {}
+        self._baseline = {}
 
     def config(self):
         return load_config(self.store)
@@ -166,10 +171,28 @@ class Provenance:
         return node.text
 
     def fingerprint(self, node):
-        body = self.body_of(node)
+        return self.fingerprint_with_body(node, self.body_of(node))
+
+    def fingerprint_with_body(self, node, body):
+        """本文を body に差し替えて計算したフィンガープリント。ファイルは保存しない。"""
         if node.unit == UNIT_DOCUMENT:
             return str(Stamp(node.item.uid, body, node.state))
         return _stamp_with_text(node.item, body)
+
+    def baseline_bodies(self, path):
+        """導入の時点のコミットの文書の、記述の本文の集合。導入の時点が無い・その時点に文書が無ければ空。"""
+        commit = self.config().get("baseline_commit")
+        if not commit:
+            return set()
+        if path not in self._baseline:
+            bodies = history.statement_bodies(self.repo, commit, path) if self.inside_repo(path) else None
+            self._baseline[path] = bodies or set()
+        return self._baseline[path]
+
+    def baseline_untagged(self, path, statements):
+        """タグの無い記述のうち、導入の時点の同じ文書に同じ本文の記述があるもの（出所の記録なし（導入前））。"""
+        bodies = self.baseline_bodies(path)
+        return [statement for statement in statements if statement.tag is None and statement.body in bodies]
 
     def create_node(
         self,
@@ -185,6 +208,8 @@ class Provenance:
         verbatim_ref="",
         derived=None,
         baseline=False,
+        said_at=None,
+        parent_overrides=None,
         ref=None,
         name=None,
     ):
@@ -192,9 +217,14 @@ class Provenance:
 
         tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。
         name を渡すと、UID の名前をその値にする。
+        parent_overrides は、親の UID ごとの {fingerprint, commit, fallback}。文書のノードの親に、発言の時点の値を入れるときに渡す。
         """
         parent_nodes = [(self.node(uid), role) for uid, role in parents]
-        fingerprints = {node.uid: self.fingerprint(node) for node, _ in parent_nodes}
+        overrides = parent_overrides or {}
+        fingerprints = {
+            node.uid: overrides[node.uid]["fingerprint"] if node.uid in overrides else self.fingerprint(node)
+            for node, _ in parent_nodes
+        }
         document = self.tree.find_document(prefix)
         item = self._new_item(document, name)
         item.auto = False
@@ -212,27 +242,33 @@ class Provenance:
                 "replaced_by": "",
                 "baseline": baseline,
                 "derived": (not parent_nodes) if derived is None else derived,
+                **({"said_at": said_at} if said_at else {}),
             }
         )
         item.save()
         node = Node(item)
         self.nodes()[node.uid] = node
-        commit = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
+        head = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
         journal.append(
             self.store,
             op,
             node.uid,
             None,
             {"text": node.text, "state": node.state, "links": fingerprints},
-            parents=[self._parent_entry(parent, role, fingerprints[parent.uid], commit) for parent, role in parent_nodes],
+            parents=[
+                self._parent_entry(parent, role, fingerprints[parent.uid], head, overrides.get(parent.uid))
+                for parent, role in parent_nodes
+            ],
             ref=ref,
         )
         return node
 
-    def _parent_entry(self, parent, role, fingerprint, commit):
+    def _parent_entry(self, parent, role, fingerprint, commit, override=None):
         entry = {"uid": parent.uid, "role": role, "text": None, "fingerprint": fingerprint}
         if parent.unit == UNIT_DOCUMENT:
-            entry["commit"] = commit
+            entry["commit"] = override["commit"] if override else commit
+            if override and override.get("fallback"):
+                entry["fallback"] = True
         else:
             entry["text"] = self.body_of(parent)
         return entry

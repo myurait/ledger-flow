@@ -70,8 +70,20 @@ class Sample:
             item.load()
             item.set_attributes(attributes)
 
+    def origin_of(self, uid):
+        from ledger_flow.provenance import open_provenance
+
+        with open_provenance(self.store, self.repo) as prov:
+            return prov.node(uid).origin
+
     def withdraw(self, uid):
-        self.ledger("resolve", uid, "--withdraw")
+        """uid を取り下げる。一次回答・承認は、対象にした承認を記録して根拠にする。根拠にした承認の UID を返す（AI の判定のときは None）。"""
+        if self.origin_of(uid) in ("一次回答", "承認"):
+            approval = self.ledger("answer", "--origin", "承認", "--to", uid, "--text", "取り下げてよい")
+            self.ledger("resolve", uid, "--withdraw", "--by", approval)
+            return approval
+        self.ledger("resolve", uid, "--withdraw", "--ai-reason", "不要になった")
+        return None
 
     def replace(self, uid):
         """文書にも親にも結ばない一次回答を作り、uid をその置き換え済みにする。作った UID を返す。"""

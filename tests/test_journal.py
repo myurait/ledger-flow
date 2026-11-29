@@ -64,9 +64,10 @@ def test_親が文書のノードのときは本文を入れずコミットを�
 def test_保存の操作を増やすとログの行も増える(sample):
     before = len(journal.read_all(sample.store))
     sample.ledger("ask", "--doc", "docs/rules.md", "--text", "もう1つの質問")
-    sample.withdraw(sample.uids["a5"])
+    approval = sample.withdraw(sample.uids["a5"])
     rows = journal.read_all(sample.store)
-    assert len(rows) == before + 2
+    assert len(rows) == before + 3
+    assert rows[-1]["basis"] == approval
     last = rows[-1]
     assert (last["op"], last["uid"]) == ("resolve", sample.uids["a5"])
     assert (last["before"]["state"], last["after"]["state"]) == ("有効", "取り下げ")

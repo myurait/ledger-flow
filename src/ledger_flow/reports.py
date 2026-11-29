@@ -55,8 +55,12 @@ def _statement_reports(prov, nodes):
         text = prov.document_text(path)
         if text is None:
             continue
-        for statement in split_statements(text):
+        statements = split_statements(text)
+        before_introduction = {id(item) for item in prov.baseline_untagged(path, statements)}
+        for statement in statements:
             place = f"{path}:{statement.start + 1}"
+            if id(statement) in before_introduction:
+                continue
             if statement.tag is None:
                 reports.append(_report(REPORT_UNTAGGED, "", f"{place} {_snippet(statement.body)}"))
                 continue

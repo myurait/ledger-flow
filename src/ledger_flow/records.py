@@ -1,5 +1,7 @@
+from ledger_flow import history
 from ledger_flow.config import find_document_entry, normalize_document_path, save_config
 from ledger_flow.errors import LedgerError
+from ledger_flow.statements import document_body
 from ledger_flow.vocab import (
     APPROVAL,
     ORGANIZED,
@@ -57,12 +59,26 @@ def ask(prov, doc, text, premises=()):
     return node.uid
 
 
-def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref=""):
-    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。"""
+def baseline_set(prov, commit=None):
+    """導入の時点のコミットを設定ファイルに保存し、解決したコミットを返す。"""
+    resolved = history.resolve_commit(prov.repo, commit or "HEAD")
+    if resolved is None:
+        raise LedgerError(f"コミットを取得できません: {commit or 'HEAD'}")
+    config = prov.config()
+    config["baseline_commit"] = resolved
+    save_config(prov.store, config)
+    return resolved
+
+
+def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", said_at=None, source=None):
+    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。"""
     if origin not in (PRIMARY, APPROVAL):
         raise LedgerError(f"回答の出所は {PRIMARY} か {APPROVAL} にしてください: {origin}")
-    if origin == APPROVAL and not to:
+    if origin == APPROVAL and not to and not said_at:
         raise LedgerError("承認には、対象（--to）が 1 つ以上要ります")
+    stamp = history.parse_said_at(said_at) if said_at else None
+    if source:
+        verbatim_ref = _verbatim_source(prov, source, text)
     parents = [(uid, ROLE_TARGET) for uid in to]
     parents += [(uid, ROLE_PREMISE) for uid in premises]
     path = ""
@@ -71,19 +87,53 @@ def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref=""):
         entry = find_document_entry(prov.config(), path)
         parents += [(prov.document_node(up).uid, ROLE_PREMISE) for up in entry.get("upstream") or []]
         if not premises:
-            parents += [(node.uid, ROLE_PREMISE) for node in _earlier_answers(prov, path)]
+            parents += [(node.uid, ROLE_PREMISE) for node in _earlier_answers(prov, path, stamp)]
+    parents = _dedupe(parents)
     node = prov.create_node(
         PREFIX_QA,
         text=text,
         origin=origin,
         unit=UNIT_STATEMENT,
-        parents=_dedupe(parents),
+        parents=parents,
         op="answer",
         path=path,
         verbatim_ref=verbatim_ref or "",
+        baseline=bool(stamp),
+        said_at=stamp,
+        parent_overrides=_fingerprints_at(prov, parents, stamp) if stamp else None,
         ref=verbatim_ref or None,
     )
     return node.uid
+
+
+def _verbatim_source(prov, source, text):
+    path = normalize_document_path(source, prov.repo)
+    content = prov.document_text(path)
+    if content is None:
+        raise LedgerError(f"発言の原文が残っている文書を取得できません: {source}")
+    if text not in content:
+        raise LedgerError(f"--text の文が、{path} の中にそのまま現れません")
+    return path
+
+
+def _fingerprints_at(prov, parents, said_at):
+    """文書のノードの親ごとに、発言の時点の文書から計算したフィンガープリントを作る。取得できなければ現在の値にして fallback を立てる。"""
+    overrides = {}
+    for uid, _ in parents:
+        node = prov.node(uid)
+        if node.unit != UNIT_DOCUMENT:
+            continue
+        commit = history.commit_before(prov.repo, node.text, said_at) if prov.inside_repo(node.text) else None
+        old = history.file_at(prov.repo, commit, node.text) if commit else None
+        if old is None:
+            overrides[uid] = {"fingerprint": prov.fingerprint(node), "commit": None, "fallback": True}
+        else:
+            overrides[uid] = {
+                "fingerprint": prov.fingerprint_with_body(node, document_body(old)),
+                "commit": commit,
+                "fallback": False,
+            }
+    return overrides
 
 
 def register(prov, doc, origin, text, parents=()):
@@ -112,7 +162,7 @@ def _registered_path(prov, doc):
     return path
 
 
-def _earlier_answers(prov, path):
+def _earlier_answers(prov, path, said_at=None):
     found = [
         node
         for node in prov.nodes().values()
@@ -121,7 +171,9 @@ def _earlier_answers(prov, path):
         and node.state == STATE_VALID
         and node.path == path
     ]
-    return sorted(found, key=lambda node: (node.recorded_at, node.uid))
+    if said_at:
+        found = [node for node in found if node.baseline and node.said_at and node.said_at < said_at]
+    return sorted(found, key=lambda node: (node.said_at or node.recorded_at, node.uid))
 
 
 def _dedupe(parents):

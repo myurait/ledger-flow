@@ -249,8 +249,10 @@ def test_A4_6_維持の根拠にした承認のノードは印の計算の対象
         (("--by", "{approval}"), "1 つにしてください"),
         (("--rewritten", "--by", "{approval}"), "--ai-reason が要ります"),
         (("--rewritten",), "--ai-reason が要ります"),
-        (("--withdraw", "--ai-reason", "x"), "--keep か --rewritten と一緒"),
-        (("--withdraw", "--replace-parent", "{fr1}", "{first}"), "--keep か --rewritten と一緒"),
+        (("--withdraw",), "--by か --ai-reason"),
+        (("--withdraw", "--by", "{approval}", "--ai-reason", "x"), "--by か --ai-reason"),
+        (("--replaced-by", "{plan}", "--ai-reason", "x"), "--keep、--rewritten、--withdraw のどれか"),
+        (("--withdraw", "--ai-reason", "x", "--replace-parent", "{fr1}", "{first}"), "--keep か --rewritten と一緒"),
         (("--keep", "--withdraw"), "1 つにしてください"),
         (("--replaced-by", "{q5}"), "自身"),
         (("--replaced-by", "ST-zzzzzzzz"), "見つかりません"),
@@ -278,9 +280,11 @@ def test_A4_6_すでに親にしているノードへの付け替えはエラー
 
 def test_取り下げたノードは再び解消できない(sample):
     u = sample.uids
-    sample.ledger("resolve", u["plan"], "--withdraw")
+    sample.ledger("resolve", u["plan"], "--withdraw", "--ai-reason", "不要になった")
     row = last_row(sample, u["plan"])
-    assert (row["op"], row["before"]["state"], row["after"]["state"], row["basis"]) == ("resolve", "有効", "取り下げ", None)
+    assert (row["op"], row["before"]["state"], row["after"]["state"], row["basis"]) == (
+        "resolve", "有効", "取り下げ", "不要になった",
+    )
     before = snapshot(sample.store)
-    assert "取り下げ" in sample.ledger_error("resolve", u["plan"], "--withdraw")
+    assert "取り下げ" in sample.ledger_error("resolve", u["plan"], "--withdraw", "--ai-reason", "もう一度")
     assert snapshot(sample.store) == before

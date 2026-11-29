@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -7,13 +8,22 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def run_git(directory, *args):
+def run_git(directory, *args, env=None):
     return subprocess.run(
         ["git", "-C", str(directory), "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args],
         check=True,
         capture_output=True,
         text=True,
+        env=env,
     ).stdout
+
+
+def commit_at(directory, date, message):
+    """すべての変更を、コミットの日時を date（ISO 8601 の日時とオフセット）にしてコミットし、コミットのハッシュを返す。"""
+    run_git(directory, "add", "-A")
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    run_git(directory, "commit", "-q", "-m", message, env=env)
+    return run_git(directory, "rev-parse", "HEAD").strip()
 
 
 def run_ledger(*args, cwd=None, env=None, input=None):
