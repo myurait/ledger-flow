@@ -3,8 +3,6 @@ import json
 import pytest
 
 from conftest import run_git, run_ledger
-from ledger_flow.provenance import open_provenance
-from ledger_flow.records import set_node_state
 from sample import FR1_TEXT
 from test_marks import NEW_FR1_TEXT, rewrite_fr1, snapshot
 
@@ -138,8 +136,7 @@ def test_A3_2_ノードごとに出所と印の有無が出る(sample):
 
 def test_A3_2_置き換え済みのノードは出所の後ろに状態が出る(sample):
     u = sample.uids
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["a5"], "取り下げ")
+    sample.withdraw(u["a5"])
     text = sample.ledger("tree", u["br1_1"], "--up")
     assert f"{u['a5']} [承認・取り下げ]" in text
     assert f"{u['br1_1']} [整理]" in text
@@ -260,15 +257,13 @@ def test_A3_4_承認の対象でなくなった補完や取り下げた承認は
     before = json.loads(sample.ledger("docs", "--json"))
     assert all(entry["unapproved_supplements"] == [] for entry in before["documents"])
 
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["approval"], "取り下げ")
-        set_node_state(prov, u["a5"], "置き換え済み")
+    sample.withdraw(u["approval"])
+    sample.replace(u["a5"])
     after = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
     assert [item["uid"] for item in after["docs/plan.md"]["unapproved_supplements"]] == [u["plan"]]
     assert [item["uid"] for item in after["docs/rules.md"]["unapproved_supplements"]] == [u["q5"]]
 
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["q5"], "取り下げ")
+    sample.withdraw(u["q5"])
     later = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
     assert later["docs/rules.md"]["unapproved_supplements"] == []
 

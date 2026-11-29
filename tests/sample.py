@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +32,15 @@ def ledger(*args):
     return out.getvalue().strip()
 
 
+def ledger_error(*args):
+    """コマンドを同じプロセスで実行し、終了コード 1 で失敗することを確認して、標準エラー出力を返す。"""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main([str(arg) for arg in args])
+    assert code == 1, out.getvalue()
+    return err.getvalue()
+
+
 @dataclass
 class Sample:
     repo: Path
@@ -42,6 +52,32 @@ class Sample:
 
     def ledger(self, *args):
         return ledger(*args, "--store", self.store, "--repo", self.repo)
+
+    def ledger_error(self, *args):
+        return ledger_error(*args, "--store", self.store, "--repo", self.repo)
+
+    def check(self):
+        """検査の結果を、印の UID ごとの辞書と、報告の一覧にして返す。"""
+        result = json.loads(self.ledger("check", "--json"))
+        return {mark["uid"]: mark for mark in result["marks"]}, result["reports"]
+
+    def edit_node(self, uid, attributes):
+        """ノードのファイルの属性を、ツールを通さずに書き換える。"""
+        from ledger_flow.provenance import open_provenance
+
+        with open_provenance(self.store, self.repo) as prov:
+            item = prov.node(uid).item
+            item.load()
+            item.set_attributes(attributes)
+
+    def withdraw(self, uid):
+        self.ledger("resolve", uid, "--withdraw")
+
+    def replace(self, uid):
+        """文書にも親にも結ばない一次回答を作り、uid をその置き換え済みにする。作った UID を返す。"""
+        new = self.ledger("answer", "--origin", "一次回答", "--text", "答え直し")
+        self.ledger("resolve", uid, "--replaced-by", new)
+        return new
 
     def moved_to(self, repo):
         return Sample(Path(repo), self.uids)
