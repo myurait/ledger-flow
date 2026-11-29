@@ -7,6 +7,12 @@ from ledger_flow.statements import split_statements
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+_COMMIT = re.compile(r"[0-9a-f]{7,64}")
+
+
+def is_commit_hash(value):
+    """設定やログから来たコミットの値を git に渡してよい形か。オプションとして解釈される値を通さない。"""
+    return isinstance(value, str) and _COMMIT.fullmatch(value) is not None
 
 
 def parse_said_at(value):
@@ -49,11 +55,15 @@ def commit_before(repo, path, said_at):
 
 def file_at(repo, commit, path):
     """コミットの時点のファイルの内容。取得できなければ None。"""
+    if not is_commit_hash(commit):
+        return None
     return git(repo, "show", f"{commit}:./{path}")
 
 
 def diff_since(repo, commit, path):
     """コミットから作業ツリーまでの path の差分。取得できなければ None。"""
+    if not is_commit_hash(commit):
+        return None
     return git(repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--", path)
 
 

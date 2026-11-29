@@ -63,6 +63,7 @@ def build_parser():
     answer.add_argument("--verbatim-ref", help="原文の出どころ")
     answer.add_argument("--said-at", help="導入前の回答・承認の、発言の時点（ISO 8601 の日付か日時）")
     answer.add_argument("--source", help="発言の原文が残っている文書のパス（リポジトリの中のファイル）")
+    answer.add_argument("--replaces", metavar="UID", help="答え直しの、置き換える旧い回答のUID")
     _add_location(answer)
 
     hook = commands.add_parser("hook", help="Claude Code のフックから起動される")
@@ -94,7 +95,7 @@ def build_parser():
     resolve.add_argument("uid", metavar="UID", help="解消するノードのUID")
     resolve.add_argument("--keep", action="store_true", help="維持する")
     resolve.add_argument("--rewritten", action="store_true", help="文書の記述を書き直した")
-    resolve.add_argument("--by", metavar="UID", help="維持の根拠にする承認のノードのUID")
+    resolve.add_argument("--by", metavar="UID", help="解消の根拠にする承認のノードのUID")
     resolve.add_argument("--ai-reason", help="AI の判定の文")
     resolve.add_argument("--replaced-by", metavar="UID", help="置き換え先のノードのUID")
     resolve.add_argument("--withdraw", action="store_true", help="取り下げる")
@@ -183,7 +184,8 @@ def _run_with_provenance(args, prov):
             raise LedgerError("--text か --prompt のどちらかが要ります")
         print(
             records.answer(
-                prov, args.origin, text, args.to, args.premise, args.doc, ref, said_at=args.said_at, source=args.source
+                prov, args.origin, text, args.to, args.premise, args.doc, ref,
+                said_at=args.said_at, source=args.source, replaces=args.replaces,
             )
         )
     elif args.command == "baseline":

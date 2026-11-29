@@ -66,7 +66,7 @@ def _replace(prov, node, replaced_by):
     target = prov.node(replaced_by)
     if target.state != STATE_VALID:
         raise LedgerError(f"置き換え先の {replaced_by} は {target.state} のため、指定できません")
-    if replaced_by in _descendants(prov, node.uid):
+    if replaced_by in descendants(prov, node.uid):
         raise LedgerError(f"置き換え先の {replaced_by} は {node.uid} の子孫のため、指定できません")
     if node.origin in USER_ORIGINS and target.origin not in USER_ORIGINS:
         raise LedgerError(
@@ -77,7 +77,7 @@ def _replace(prov, node, replaced_by):
     return f"置き換え済みにしました: {node.uid}（置き換え先 {replaced_by}）"
 
 
-def _descendants(prov, uid):
+def descendants(prov, uid):
     children = defaultdict(set)
     for node in prov.nodes().values():
         for parent_uid, _ in node.links:
@@ -92,19 +92,22 @@ def _descendants(prov, uid):
 
 
 def _withdraw(prov, node, by, ai_reason):
+    approval = None
     if node.origin in USER_ORIGINS:
         if not by:
             raise LedgerError(
                 f"{node.uid} は {node.origin} のため、AI の判定では取り下げられません"
                 "（ユーザーの承認のノードを --withdraw --by で指定してください）"
             )
-        _approval_for(prov, node, by)
+        approval = _approval_for(prov, node, by)
         basis = by
     else:
         if not ai_reason:
             raise LedgerError(f"{node.uid} の取り下げには --ai-reason が要ります")
         basis = ai_reason
     prov.change_state(node, STATE_WITHDRAWN, "resolve", basis=basis)
+    if approval:
+        prov.add_basis_for(approval, node.uid)
     return f"取り下げにしました: {node.uid}（根拠 {basis}）"
 
 
@@ -112,7 +115,7 @@ def _restamp(prov, node, by, ai_reason, rewritten, replace_parent):
     parents = _parents_after(prov, node, replace_parent)
     if by:
         approval = _approval_for(prov, node, by)
-        _check_premises(prov, node, approval)
+        _check_premises(prov, node, approval, parents)
         basis = by
     else:
         if node.origin not in (ORGANIZED, SUPPLEMENT):
@@ -130,7 +133,7 @@ def _restamp(prov, node, by, ai_reason, rewritten, replace_parent):
         approval = None
     prov.resave_links(node, parents, "resolve", basis)
     if approval:
-        prov.add_keeps(approval, node.uid)
+        prov.add_basis_for(approval, node.uid)
     kind = "書き直し" if rewritten else "維持"
     return f"{kind}として解消しました: {node.uid}（根拠 {basis}）"
 
@@ -163,14 +166,18 @@ def _approval_for(prov, node, by):
     return approval
 
 
-def _check_premises(prov, node, approval):
+def _check_premises(prov, node, approval, parents):
     premises = {uid: stored for uid, stored in approval.links if approval.roles.get(uid) == ROLE_PREMISE}
+    old_links = dict(node.links)
     missing = []
-    for parent_uid, stored in node.links:
+    for parent_uid, _ in parents:
         if parent_uid not in prov.nodes():
             continue
+        # 付け替えで新しく入った親は、保存したフィンガープリントを持たないので、必ず前提を要る。
+        stored = old_links.get(parent_uid, None)
         now = prov.fingerprint(prov.node(parent_uid))
-        if stored and stored != now and premises.get(parent_uid) != now:
+        changed = parent_uid not in old_links or (stored and stored != now)
+        if changed and premises.get(parent_uid) != now:
             missing.append(parent_uid)
     if missing:
         raise LedgerError(

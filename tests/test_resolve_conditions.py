@@ -1,9 +1,9 @@
-"""13_コマンドとファイルの形.md の 7 章の解消の条件（改定後の親の前提・置き換え先・取り下げの根拠・keeps）。"""
+"""13_コマンドとファイルの形.md の 7 章の解消の条件（改定後の親の前提・置き換え先・取り下げの根拠・basis_for）。"""
 
 from sample import FR1_TEXT
 from test_resolve import NEW_FR1_TEXT, REVISED, kinds_of, last_row, node_of, rewrite, snapshot
 
-BAD_KEEPS = "維持の根拠が不正"
+BAD_BASIS = "解消の根拠が不正"
 
 
 def approval_for(sample, target, *extra):
@@ -130,43 +130,56 @@ def test_条件3_整理と補完の取り下げはAIの判定の文が要り経�
     assert (row["after"]["state"], row["basis"]) == ("取り下げ", "業務ルールの変更で不要")
 
 
-def test_条件3_根拠にした承認は取り下げたノードの親が改定された印を持つ(sample):
+def test_条件3_根拠にした承認は取り下げたノードのbasis_forを持ち印が立たない(sample):
     u = sample.uids
     approval = sample.withdraw(u["a5"])
+    assert node_of(sample, approval)["basis_for"] == [u["a5"]]
+    marks, reports = sample.check()
+    assert approval not in marks
+    assert BAD_BASIS not in {r["kind"] for r in reports}
+    assert kinds_of(marks)[u["br1_1"]] == REVISED
+
+
+def test_条件4_取り下げの根拠にした承認のbasis_forが取り下げたノードを指さなくなると報告される(sample):
+    u = sample.uids
+    approval = sample.withdraw(u["a5"])
+    sample.edit_node(approval, {"basis_for": [u["q5"]]})
+    _, reports = sample.check()
+    assert [(r["kind"], r["uid"]) for r in reports if r["kind"] == BAD_BASIS] == [(BAD_BASIS, approval)]
     marks, _ = sample.check()
-    assert kinds_of(marks)[approval] == REVISED
+    assert approval in marks
 
 
-def test_条件4_条件に合わないkeepsは印の計算から外れず出所の形に報告される(sample):
+def test_条件4_条件に合わないbasis_forは印の計算から外れず出所の形に報告される(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
-    sample.edit_node(u["approval"], {"keeps": [u["q5"]]})
+    sample.edit_node(u["approval"], {"basis_for": [u["q5"]]})
     marks, reports = sample.check()
     assert u["approval"] in marks
-    assert [(r["kind"], r["uid"]) for r in reports] == [(BAD_KEEPS, u["approval"])]
+    assert [(r["kind"], r["uid"]) for r in reports] == [(BAD_BASIS, u["approval"])]
     assert u["q5"] in reports[0]["detail"]
 
 
-def test_条件4_存在しないノードを指すkeepsは報告される(sample):
+def test_条件4_存在しないノードを指すbasis_forは報告される(sample):
     u = sample.uids
-    sample.edit_node(u["approval"], {"keeps": ["QA-zzzzzzzz"]})
+    sample.edit_node(u["approval"], {"basis_for": ["QA-zzzzzzzz"]})
     _, reports = sample.check()
-    assert [(r["kind"], r["uid"]) for r in reports] == [(BAD_KEEPS, u["approval"])]
+    assert [(r["kind"], r["uid"]) for r in reports] == [(BAD_BASIS, u["approval"])]
 
 
-def test_条件4_承認でないノードのkeepsは印の計算から外れず報告される(sample):
+def test_条件4_承認でないノードのbasis_forは印の計算から外れず報告される(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
-    sample.edit_node(u["q5"], {"keeps": [u["a5"]]})
+    sample.edit_node(u["q5"], {"basis_for": [u["a5"]]})
     marks, reports = sample.check()
     assert u["q5"] in marks
-    assert (BAD_KEEPS, u["q5"]) in [(r["kind"], r["uid"]) for r in reports]
+    assert (BAD_BASIS, u["q5"]) in [(r["kind"], r["uid"]) for r in reports]
 
 
-def test_条件4_条件に合うkeepsは印の計算から外れ報告されない(sample):
+def test_条件4_条件に合うbasis_forは印の計算から外れ報告されない(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
-    sample.edit_node(u["approval"], {"keeps": [u["plan"]]})
+    sample.edit_node(u["approval"], {"basis_for": [u["plan"]]})
     marks, reports = sample.check()
     assert u["approval"] not in marks
-    assert BAD_KEEPS not in {r["kind"] for r in reports}
+    assert BAD_BASIS not in {r["kind"] for r in reports}

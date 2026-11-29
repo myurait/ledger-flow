@@ -18,7 +18,7 @@ from ledger_flow.vocab import (
 REPORT_NO_TARGET = "承認が対象を持たない"
 REPORT_NO_PARENT = "整理が親を持たない"
 REPORT_BAD_ORIGIN = "出所が不正"
-REPORT_BAD_KEEPS = "維持の根拠が不正"
+REPORT_BAD_BASIS = "解消の根拠が不正"
 REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
 
 
@@ -56,12 +56,12 @@ class CheckResult:
         return "\n".join(lines)
 
 
-def valid_keeps(nodes, node):
-    """印の計算から外す条件を満たす keeps か。出所が承認で、keeps の各 UID のノードがあり、そのノードを対象に持つ。"""
-    if not node.keeps or node.origin != APPROVAL:
+def valid_basis_for(nodes, node):
+    """印の計算から外す条件を満たす basis_for か。出所が承認で、basis_for の各 UID のノードがあり、そのノードを対象に持つ。"""
+    if not node.basis_for or node.origin != APPROVAL:
         return False
     targets = {uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET}
-    return all(uid in nodes and uid in targets for uid in node.keeps)
+    return all(uid in nodes and uid in targets for uid in node.basis_for)
 
 
 def run_check(prov):
@@ -88,7 +88,7 @@ def run_check(prov):
         if uid in stack:
             return None
         node = nodes[uid]
-        if node.state in INACTIVE_STATES or valid_keeps(nodes, node):
+        if node.state in INACTIVE_STATES or valid_basis_for(nodes, node):
             done[uid] = None
             return None
         stack.add(uid)
@@ -152,12 +152,12 @@ def _shape_reports(nodes):
     for uid in sorted(nodes):
         node = nodes[uid]
         parents = {parent for parent, _ in node.links}
-        if node.keeps and not valid_keeps(nodes, node):
+        if node.basis_for and not valid_basis_for(nodes, node):
             reports.append(
                 {
-                    "kind": REPORT_BAD_KEEPS,
+                    "kind": REPORT_BAD_BASIS,
                     "uid": uid,
-                    "detail": f"keeps が、承認のノードの、対象に持つノードを指していません: {'、'.join(node.keeps)}",
+                    "detail": f"basis_for が、承認のノードの、対象に持つノードを指していません: {'、'.join(node.basis_for)}",
                 }
             )
         if node.origin not in ORIGINS:
