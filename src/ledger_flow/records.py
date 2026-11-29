@@ -73,9 +73,21 @@ def baseline_set(prov, commit=None):
 
 
 def answer(
-    prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", said_at=None, source=None, replaces=None
+    prov,
+    origin,
+    text,
+    to=(),
+    premises=(),
+    doc=None,
+    verbatim_ref="",
+    said_at=None,
+    source=None,
+    replaces=None,
+    answered_at=None,
+    op="answer",
+    ref=None,
 ):
-    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。replaces があれば、旧い回答を置き換え済みにする。"""
+    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。replaces があれば、旧い回答を置き換え済みにする。answered_at は、導入前の扱いにせず、上位の文書のフィンガープリントだけを回答の時点から計算する。"""
     if origin not in (PRIMARY, APPROVAL):
         raise LedgerError(f"回答の出所は {PRIMARY} か {APPROVAL} にしてください: {origin}")
     if origin == APPROVAL and not to and not said_at:
@@ -107,13 +119,13 @@ def answer(
         origin=origin,
         unit=UNIT_STATEMENT,
         parents=parents,
-        op="answer",
+        op=op,
         path=path,
         verbatim_ref=verbatim_ref or "",
         baseline=bool(stamp),
         said_at=stamp,
-        parent_overrides=_fingerprints_at(prov, parents, stamp) if stamp else None,
-        ref=verbatim_ref or None,
+        parent_overrides=_fingerprints_at(prov, parents, stamp or answered_at) if stamp or answered_at else None,
+        ref=ref or verbatim_ref or None,
     )
     if old:
         prov.change_state(old, STATE_REPLACED, "resolve", basis=node.uid, replaced_by=node.uid)

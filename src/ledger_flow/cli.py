@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from ledger_flow import __version__, inbox, records, views
+from ledger_flow.aidlc import import_record
 from ledger_flow.errors import LedgerError
 from ledger_flow.hooks import EVENTS, hook_main, install_hooks
 from ledger_flow.importer import import_documents
@@ -90,6 +91,12 @@ def build_parser():
     import_ = commands.add_parser("import", help="文書の記述を取り込み、ノードの本文を文書に合わせる")
     import_.add_argument("paths", nargs="*", metavar="文書のパス", help="取り込む文書（既定は対象の文書のすべて）")
     _add_location(import_)
+
+    aidlc = commands.add_parser("aidlc", help="AI-DLC の記録を扱う")
+    aidlc_commands = aidlc.add_subparsers(dest="aidlc_command", required=True, metavar="操作")
+    aidlc_import = aidlc_commands.add_parser("import", help="AI-DLC の記録から、質問・回答・ゲートの承認のノードを保存する")
+    aidlc_import.add_argument("--record", required=True, help="AI-DLC の 1 つの intent の記録ディレクトリ")
+    _add_location(aidlc_import)
 
     resolve = commands.add_parser("resolve", help="印を解消する")
     resolve.add_argument("uid", metavar="UID", help="解消するノードのUID")
@@ -194,6 +201,9 @@ def _run_with_provenance(args, prov):
         print(records.register(prov, args.doc, args.origin, args.text, args.parent))
     elif args.command == "import":
         lines = import_documents(prov, args.paths)
+        print("\n".join(lines) if lines else "保存したものはありません。")
+    elif args.command == "aidlc":
+        lines = import_record(prov, args.record)
         print("\n".join(lines) if lines else "保存したものはありません。")
     elif args.command == "resolve":
         print(

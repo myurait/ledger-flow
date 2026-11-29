@@ -212,10 +212,11 @@ class Provenance:
         parent_overrides=None,
         ref=None,
         name=None,
+        tag="",
     ):
         """ノードを作って保存し、経緯のログに 1 行を足す。parents は (UID, 役割) の並び。
 
-        tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。
+        tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。tag を渡すと、location のタグをその値にする。
         name を渡すと、UID の名前をその値にする。
         parent_overrides は、親の UID ごとの {fingerprint, commit, fallback}。文書のノードの親に、発言の時点の値を入れるときに渡す。
         """
@@ -236,7 +237,7 @@ class Provenance:
                 "origin": origin,
                 "unit": unit,
                 "state": STATE_VALID,
-                "location": {"path": path, "tag": f"[{item.uid}]" if tag_from_uid else ""},
+                "location": {"path": path, "tag": tag or (f"[{item.uid}]" if tag_from_uid else "")},
                 "verbatim_ref": verbatim_ref,
                 "recorded_at": journal.recorded_at(),
                 "replaced_by": "",
