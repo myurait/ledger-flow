@@ -71,7 +71,11 @@ def _add_gitignore_lines(repo, store):
         relative = store.resolve().relative_to(repo.resolve())
     except ValueError:
         return False
-    wanted = [f"{relative.as_posix()}/.clone-id", f"{relative.as_posix()}/.view/"]
+    wanted = [
+        f"{relative.as_posix()}/.clone-id",
+        f"{relative.as_posix()}/.view/",
+        f"{relative.as_posix()}/.inbox/",
+    ]
     gitignore = repo / ".gitignore"
     text = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
     present = set(text.splitlines())

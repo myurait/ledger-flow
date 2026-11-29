@@ -1,10 +1,12 @@
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__, records, views
+from ledger_flow import __version__, inbox, records, views
 from ledger_flow.errors import LedgerError
+from ledger_flow.hooks import EVENTS, hook_main, install_hooks
 from ledger_flow.importer import import_documents
 from ledger_flow.init_store import init_store
 from ledger_flow.marks import run_check
@@ -35,6 +37,7 @@ def build_parser():
     init = commands.add_parser("init", help="ノードの保存場所を作る")
     init.add_argument("--store", help="ノードの保存場所のパス（既定は ./provenance）")
     init.add_argument("--repo", help=REPO_HELP)
+    init.add_argument("--hooks", action="store_true", help="対象のリポジトリの .claude/settings.json にフックの行を足す")
 
     doc = commands.add_parser("doc", help="対象の文書を扱う")
     doc_commands = doc.add_subparsers(dest="doc_command", required=True, metavar="操作")
@@ -51,12 +54,22 @@ def build_parser():
 
     answer = commands.add_parser("answer", help="回答・承認のノードを保存する")
     answer.add_argument("--origin", required=True, choices=[PRIMARY, APPROVAL], help="一次回答か承認")
-    answer.add_argument("--text", required=True, help="回答・承認の文（発言の原文）")
+    answer.add_argument("--text", help="回答・承認の文（発言の原文）。--prompt と合わせると、原文の中の抜粋")
+    answer.add_argument("--prompt", type=int, help="発言の置き場所の発言の番号。本文は発言の原文になる")
+    answer.add_argument("--session", help="発言のセッションの識別子（既定は最も新しいセッション）")
     _add_list(answer, "--to", "答えた対象のUID")
     _add_list(answer, "--premise", "前提にしたノードのUID")
     answer.add_argument("--doc", help="回答が出た文書のパス")
     answer.add_argument("--verbatim-ref", help="原文の出どころ")
     _add_location(answer)
+
+    hook = commands.add_parser("hook", help="Claude Code のフックから起動される")
+    hook.add_argument("event", choices=sorted(EVENTS), metavar="イベント")
+
+    prompts = commands.add_parser("prompts", help="発言の置き場所の発言の一覧を表示する")
+    prompts.add_argument("--session", help="セッションの識別子（既定は最も新しいセッション）")
+    prompts.add_argument("--json", action="store_true", help="JSON で出す")
+    _add_location(prompts)
 
     register = commands.add_parser("register", help="記述のノードを登録して UID を返す")
     register.add_argument("--doc", required=True, help="記述を書く文書のパス")
@@ -108,6 +121,10 @@ def run(args):
         print(f"ledger-flow {__version__}")
     elif args.command == "init":
         _run_init(args)
+    elif args.command == "hook":
+        return hook_main(args.event)
+    elif args.command == "prompts":
+        _run_prompts(args)
     else:
         store = find_store(args.store, os.environ)
         repo = Path(args.repo) if args.repo else None
@@ -125,6 +142,22 @@ def _run_init(args):
             print(f"  作成: {name}")
     else:
         print(f"ノードの保存場所はすでにあります: {store}")
+    if args.hooks:
+        added = install_hooks(repo or store.parent)
+        print("フックの行を足しました。" if added else "フックの行はすでにあります。")
+
+
+def _run_prompts(args):
+    store = find_store(args.store, os.environ)
+    session, rows = inbox.list_prompts(store, args.session)
+    if args.json:
+        print(json.dumps({"session": session, "prompts": rows}, ensure_ascii=False, indent=2))
+        return
+    print(f"セッション: {session}")
+    for row in rows:
+        first = (row["text"].strip().splitlines() or [""])[0]
+        head = first if len(first) <= 60 else first[:60] + "…"
+        print(f"{row['id']}  {row['ts']}  {head}")
 
 
 def _run_with_provenance(args, prov):
@@ -134,11 +167,13 @@ def _run_with_provenance(args, prov):
     elif args.command == "ask":
         print(records.ask(prov, args.doc, args.text, args.premise))
     elif args.command == "answer":
-        print(
-            records.answer(
-                prov, args.origin, args.text, args.to, args.premise, args.doc, args.verbatim_ref
-            )
-        )
+        text, ref = args.text, args.verbatim_ref
+        if args.prompt is not None:
+            text, source = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
+            ref = ref or source
+        elif args.text is None:
+            raise LedgerError("--text か --prompt のどちらかが要ります")
+        print(records.answer(prov, args.origin, text, args.to, args.premise, args.doc, ref))
     elif args.command == "register":
         print(records.register(prov, args.doc, args.origin, args.text, args.parent))
     elif args.command == "import":
@@ -175,8 +210,7 @@ def _run_with_provenance(args, prov):
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        run(args)
+        return run(args) or 0
     except LedgerError as error:
         print(f"エラー: {error}", file=sys.stderr)
         return 1
-    return 0

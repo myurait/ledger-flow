@@ -42,11 +42,11 @@ def test_Doorstopから3つの文書と親子が見える(git_repo):
             assert document.extended_reviewed == ["state"]
 
 
-def test_gitignoreに2行が足される(git_repo):
+def test_gitignoreに3行が足される(git_repo):
     (git_repo / ".gitignore").write_text("__pycache__/", encoding="utf-8")
     run_ledger("init", cwd=git_repo)
     lines = (git_repo / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert lines == ["__pycache__/", "provenance/.clone-id", "provenance/.view/"]
+    assert lines == ["__pycache__/", "provenance/.clone-id", "provenance/.view/", "provenance/.inbox/"]
 
 
 def test_初期化は2回実行しても壊れない(git_repo):
@@ -58,6 +58,7 @@ def test_初期化は2回実行しても壊れない(git_repo):
     ignored = (git_repo / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ignored.count("provenance/.clone-id") == 1
     assert ignored.count("provenance/.view/") == 1
+    assert ignored.count("provenance/.inbox/") == 1
 
 
 def test_store指定の保存場所に作る(git_repo, tmp_path):
