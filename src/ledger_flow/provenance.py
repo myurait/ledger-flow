@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 import string
+import subprocess
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -197,24 +198,25 @@ class Provenance:
         item.save()
         node = Node(item)
         self.nodes()[node.uid] = node
+        commit = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
         journal.append(
             self.store,
             op,
             node.uid,
             None,
             {"text": node.text, "state": node.state, "links": fingerprints},
-            parents=[
-                {
-                    "uid": parent.uid,
-                    "role": role,
-                    "text": self.body_of(parent),
-                    "fingerprint": fingerprints[parent.uid],
-                }
-                for parent, role in parent_nodes
-            ],
+            parents=[self._parent_entry(parent, role, fingerprints[parent.uid], commit) for parent, role in parent_nodes],
             ref=ref,
         )
         return node
+
+    def _parent_entry(self, parent, role, fingerprint, commit):
+        entry = {"uid": parent.uid, "role": role, "text": None, "fingerprint": fingerprint}
+        if parent.unit == UNIT_DOCUMENT:
+            entry["commit"] = commit
+        else:
+            entry["text"] = self.body_of(parent)
+        return entry
 
     def change_state(self, node, state, op, basis=None):
         """ノードの state を変えて保存し、経緯のログに 1 行を足す。"""
@@ -230,6 +232,15 @@ class Provenance:
             if not (directory / f"{document.prefix}{document.sep}{name}.yml").exists():
                 return document.add_item(name=name, reorder=False)
         raise LedgerError("UID を払い出せませんでした")
+
+
+def head_commit(repo):
+    """リポジトリの HEAD のコミット。git のリポジトリでない・コミットが無いときは None。"""
+    try:
+        result = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
+    except OSError:
+        return None
+    return result.stdout.strip() or None if result.returncode == 0 else None
 
 
 def _stamp_with_text(item, body):

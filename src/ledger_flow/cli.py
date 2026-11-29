@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__, records
+from ledger_flow import __version__, records, views
 from ledger_flow.errors import LedgerError
 from ledger_flow.init_store import init_store
 from ledger_flow.marks import run_check
@@ -66,6 +66,21 @@ def build_parser():
     check = commands.add_parser("check", help="印を計算し、出所の形を検査する")
     check.add_argument("--json", action="store_true", help="JSON で出す")
     _add_location(check)
+
+    tree = commands.add_parser("tree", help="選んだノードから下（--up なら上）のツリーを表示する")
+    tree.add_argument("uid", metavar="UID", help="ツリーの根にするノードのUID")
+    tree.add_argument("--up", action="store_true", help="親をたどる上のツリーを出す")
+    tree.add_argument("--json", action="store_true", help="JSON で出す")
+    _add_location(tree)
+
+    show = commands.add_parser("show", help="ノードの詳細を表示する")
+    show.add_argument("uid", metavar="UID", help="ノードのUID")
+    show.add_argument("--json", action="store_true", help="JSON で出す")
+    _add_location(show)
+
+    docs = commands.add_parser("docs", help="文書ごとの印の有無と、承認されていない補完を表示する")
+    docs.add_argument("--json", action="store_true", help="JSON で出す")
+    _add_location(docs)
     return parser
 
 
@@ -110,6 +125,15 @@ def _run_with_provenance(args, prov):
     elif args.command == "check":
         result = run_check(prov)
         print(result.to_json() if args.json else result.format_text())
+    elif args.command == "tree":
+        data = views.tree(prov, args.uid, up=args.up)
+        print(views.to_json(data) if args.json else views.format_tree(data))
+    elif args.command == "show":
+        data = views.show(prov, args.uid)
+        print(views.to_json(data) if args.json else views.format_show(data))
+    elif args.command == "docs":
+        data = views.documents(prov)
+        print(views.to_json(data) if args.json else views.format_documents(data))
 
 
 def main(argv=None):

@@ -75,6 +75,31 @@ def test_A2_3_印の理由は取得できる形で出力される(sample):
     assert NEW_FR1_TEXT in text
 
 
+def test_A2_3_親が文書のノードのときの理由は文書のパスと記録した時点のコミットを出す(sample):
+    u = sample.uids
+    head = run_git(sample.repo, "rev-parse", "HEAD").strip()
+    after_commit = sample.ledger("answer", "--origin", "一次回答", "--text", "コミットの後", "--doc", "docs/rules.md")
+    rewrite_fr1(sample.repo)
+    marks, _ = check(sample)
+
+    for uid, commit in ((after_commit, head), (u["a5"], None)):
+        reason = next(
+            reason for reason in marks[uid]["reasons"]
+            if reason["kind"] == REVISED and reason["parent"] == u["doc_requirements"]
+        )
+        assert reason == {
+            "kind": REVISED,
+            "parent": u["doc_requirements"],
+            "role": "前提",
+            "path": "docs/requirements.md",
+            "recorded_commit": commit,
+        }
+
+    text = sample.ledger("check")
+    assert f"親が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in text
+    assert f"親が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミットなし）" in text
+
+
 def test_A2_4_記述の単位の前提を宣言していない回答にも上位の文書が変われば印が立つ(sample):
     u = sample.uids
     undeclared = sample.ledger("answer", "--origin", "一次回答", "--text", "前提の宣言なし", "--doc", "docs/rules.md")
