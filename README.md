@@ -36,6 +36,48 @@ The cause is that nothing records in what sequence and from what the statements 
 - It runs on your own machine and git. It uses no external service.
 - The command itself does not depend on a particular AI tool. Tool-specific parts are thin layers that only invoke the command.
 
+## Usage
+
+You need Python 3.10 or later (below 3.15) and [uv](https://docs.astral.sh/uv/). There is no release yet, so install from a commit.
+
+```bash
+uv tool install git+https://github.com/myurait/ledger-flow@<commit>
+```
+
+In the repository that holds your definition documents, create the node store `provenance/` and register the documents.
+
+```bash
+ledger init
+ledger doc add docs/requirements.md
+ledger doc add docs/design.md --upstream docs/requirements.md
+```
+
+Record questions and proposals, record the user's answers and approvals to them, and register statements. `ledger register` returns a UID; put it at the end of the statement in the document as a tag (`[ST-xxxxxxxx]`). Origins are given in Japanese: `一次回答` (first-hand answer), `整理` (organized), `補完` (filled in), `承認` (approved).
+
+```bash
+ledger ask --doc docs/design.md --text "Should search results be listed per post?" --premise <premise UID>
+ledger answer --origin 承認 --to <question UID> --doc docs/design.md --text "A"
+ledger register --doc docs/design.md --origin 整理 --parent <answer UID> --text "Each post has a unique key."
+ledger import
+```
+
+After you revise an upstream statement, the check marks the answers that rest on it, and the statements and approvals below them, as "may be overturned".
+
+```bash
+ledger check
+ledger tree <UID>
+ledger show <UID>
+ledger docs
+```
+
+A mark is resolved by keeping the answer on the basis of a new user approval, or by answering again. The full command list and conditions are in [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) (Japanese).
+
+For development, one command runs all tests.
+
+```bash
+uv run pytest
+```
+
 ## Documents
 
 Design and planning documents are in `design/` (Japanese).

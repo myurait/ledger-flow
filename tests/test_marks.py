@@ -130,14 +130,14 @@ def test_A2_5_置き換え済みのノードには印が立たずその子には
 @pytest.mark.parametrize("state", ["置き換え済み", "取り下げ"])
 def test_A2_5_状態だけが変わっても子の親が改定された印になる(sample, state):
     u = sample.uids
-    basis = set()
     if state == "取り下げ":
-        basis = {sample.withdraw(u["a5"])}
+        approval = sample.withdraw(u["a5"])
     else:
-        sample.replace(u["a5"])
+        approval = sample.replace(u["a5"])
 
     marks, _ = check(sample)
-    assert set(marks) == {u["br1_1"], u["plan"], u["approval"], u["doc_rules"], u["doc_plan"]} | basis
+    assert approval not in marks
+    assert set(marks) == {u["br1_1"], u["plan"], u["approval"], u["doc_rules"], u["doc_plan"]}
     assert marks[u["br1_1"]]["kind"] == REVISED
     assert revised_parents(marks[u["br1_1"]]) == {u["a5"]}
     assert marks[u["plan"]]["kind"] == ANCESTOR

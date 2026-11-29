@@ -1,6 +1,7 @@
 from ledger_flow import history
 from ledger_flow.config import find_document_entry, normalize_document_path, save_config
 from ledger_flow.errors import LedgerError
+from ledger_flow.resolver import descendants
 from ledger_flow.statements import document_body
 from ledger_flow.vocab import (
     APPROVAL,
@@ -11,6 +12,7 @@ from ledger_flow.vocab import (
     PRIMARY,
     ROLE_PREMISE,
     ROLE_TARGET,
+    STATE_REPLACED,
     STATE_VALID,
     SUPPLEMENT,
     UNIT_DOCUMENT,
@@ -70,12 +72,15 @@ def baseline_set(prov, commit=None):
     return resolved
 
 
-def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", said_at=None, source=None):
-    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。"""
+def answer(
+    prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", said_at=None, source=None, replaces=None
+):
+    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。replaces があれば、旧い回答を置き換え済みにする。"""
     if origin not in (PRIMARY, APPROVAL):
         raise LedgerError(f"回答の出所は {PRIMARY} か {APPROVAL} にしてください: {origin}")
     if origin == APPROVAL and not to and not said_at:
         raise LedgerError("承認には、対象（--to）が 1 つ以上要ります")
+    old = _replaced_answer(prov, replaces, to, premises) if replaces else None
     stamp = history.parse_said_at(said_at) if said_at else None
     if source:
         verbatim_ref = _verbatim_source(prov, source, text)
@@ -87,8 +92,15 @@ def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", sa
         entry = find_document_entry(prov.config(), path)
         parents += [(prov.document_node(up).uid, ROLE_PREMISE) for up in entry.get("upstream") or []]
         if not premises:
-            parents += [(node.uid, ROLE_PREMISE) for node in _earlier_answers(prov, path, stamp)]
+            earlier = _earlier_answers(prov, path, stamp)
+            if old:
+                # 旧い回答の子孫を前提にすると、置き換え先が置き換えるノードの子孫になる。
+                below = descendants(prov, old.uid)
+                earlier = [node for node in earlier if node is not old and node.uid not in below]
+            parents += [(node.uid, ROLE_PREMISE) for node in earlier]
     parents = _dedupe(parents)
+    if old:
+        _check_not_below(prov, old, parents)
     node = prov.create_node(
         PREFIX_QA,
         text=text,
@@ -103,7 +115,27 @@ def answer(prov, origin, text, to=(), premises=(), doc=None, verbatim_ref="", sa
         parent_overrides=_fingerprints_at(prov, parents, stamp) if stamp else None,
         ref=verbatim_ref or None,
     )
+    if old:
+        prov.change_state(old, STATE_REPLACED, "resolve", basis=node.uid, replaced_by=node.uid)
     return node.uid
+
+
+def _replaced_answer(prov, uid, to, premises):
+    old = prov.node(uid)
+    if old.origin not in (PRIMARY, APPROVAL) or old.prefix != PREFIX_QA:
+        raise LedgerError(f"--replaces には、一次回答か承認のノードを指定してください: {uid}")
+    if old.state != STATE_VALID:
+        raise LedgerError(f"{uid} は {old.state} のため、--replaces に指定できません")
+    if uid in {str(item) for item in (*to, *premises)}:
+        raise LedgerError(f"--to と --premise には、置き換える {uid} を指定できません")
+    return old
+
+
+def _check_not_below(prov, old, parents):
+    below = descendants(prov, old.uid)
+    bad = [uid for uid, _ in parents if uid in below]
+    if bad:
+        raise LedgerError(f"{old.uid} の子孫 {'、'.join(bad)} は、新しい回答の親にできません")
 
 
 def _verbatim_source(prov, source, text):

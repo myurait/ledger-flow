@@ -36,6 +36,48 @@ AIに仕様の決定や設計をさせると、重大な手戻りが起きます
 - 手元のマシンとgitだけで動きます。外部サービスは使いません。
 - コマンドの本体は、特定のAIツールに依りません。AIツールごとに違う部分は、コマンドを起動するだけの薄い部分に分けます。
 
+## 使い方
+
+Python 3.10以上（3.15未満）と [uv](https://docs.astral.sh/uv/) が要ります。リリースの前なので、コミットを指定して入れます。
+
+```bash
+uv tool install git+https://github.com/myurait/ledger-flow@<コミット>
+```
+
+定義文書のあるリポジトリで、ノードの保存場所 `provenance/` を作り、対象の文書を登録します。
+
+```bash
+ledger init
+ledger doc add docs/requirements.md
+ledger doc add docs/design.md --upstream docs/requirements.md
+```
+
+質問・提案と、それへのユーザーの回答・承認を記録し、記述を登録します。記述の登録で返るUIDを、文書の記述の末尾にタグ（`[ST-xxxxxxxx]` の形）として付けます。
+
+```bash
+ledger ask --doc docs/design.md --text "検索の結果は投稿ごとに出すか" --premise <前提のUID>
+ledger answer --origin 承認 --to <質問のUID> --doc docs/design.md --text "A"
+ledger register --doc docs/design.md --origin 整理 --parent <回答のUID> --text "投稿ごとに一意のキーを持つ。"
+ledger import
+```
+
+上位の記述を書き直したあとに検査すると、その記述を前提にした回答と、その下の記述・承認に「覆される可能性あり」の印が出ます。
+
+```bash
+ledger check
+ledger tree <UID>
+ledger show <UID>
+ledger docs
+```
+
+印は、ユーザーの承認を根拠にした維持か、答え直しで解消します。コマンドの一覧と条件は [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) にあります。
+
+開発では、次の1つのコマンドで、すべての試験を実行します。
+
+```bash
+uv run pytest
+```
+
 ## 文書
 
 設計と計画は `design/` にあります。

@@ -98,8 +98,8 @@ class Node:
         return _text(self.item.get("replaced_by"))
 
     @property
-    def keeps(self):
-        return [str(uid) for uid in (self.item.get("keeps") or [])]
+    def basis_for(self):
+        return [str(uid) for uid in (self.item.get("basis_for") or [])]
 
     @property
     def baseline(self):
@@ -314,9 +314,9 @@ class Provenance:
             basis=basis,
         )
 
-    def add_keeps(self, node, uid):
-        """承認のノードに、維持の根拠にしたノードの UID を足して保存する。"""
-        self._edit(node, {"keeps": sorted({*node.keeps, uid})})
+    def add_basis_for(self, node, uid):
+        """承認のノードに、解消の根拠にしたノードの UID を足して保存する。"""
+        self._edit(node, {"basis_for": sorted({*node.basis_for, uid})})
 
     @staticmethod
     def _edit(node, attributes):

@@ -31,7 +31,7 @@ def node_of(sample, uid):
             "state": node.state,
             "links": dict(node.links),
             "roles": node.roles,
-            "keeps": node.keeps,
+            "basis_for": node.basis_for,
             "replaced_by": node.replaced_by,
             "fingerprints": {parent: prov.fingerprint(prov.node(parent)) for parent, _ in node.links},
         }
@@ -131,7 +131,7 @@ def test_A4_5_上のノードを維持にすると下のノードの印が消え
     resolved = node_of(sample, u["a5"])
     assert resolved["links"] == resolved["fingerprints"]
     assert resolved["roles"] == {u["q5"]: "対象", u["fr1"]: "前提", u["doc_requirements"]: "前提"}
-    assert node_of(sample, approval)["keeps"] == [u["a5"]]
+    assert node_of(sample, approval)["basis_for"] == [u["a5"]]
 
 
 def test_A4_5_上のノードを答え直すと直接の子の印が親が改定されたに変わる(sample):
@@ -224,7 +224,7 @@ def test_A4_6_書き直しは文書の記述の取り込みが済んでいない
     )
 
 
-def test_A4_6_維持の根拠にした承認のノードは印の計算の対象から外れ元のノードに印が立ち直る(sample):
+def test_A4_6_解消の根拠にした承認のノードは印の計算の対象から外れ元のノードに印が立ち直る(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
     keep_q5(sample)
