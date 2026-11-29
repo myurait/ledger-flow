@@ -1,0 +1,6 @@
+{
+  "name": "ledger-flow",
+  "version": "0.2.0",
+  "description": "AI-DLC の成果物と質問・回答の出所と因果を ledger-flow で記録する",
+  "dependencies": ["core"]
+}

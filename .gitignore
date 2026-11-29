@@ -5,3 +5,9 @@ CLAUDE.md
 docs/
 reviews/
 TODO.md
+
+.venv/
+*.egg-info/
+.pytest_cache/
+dist/
+build/
