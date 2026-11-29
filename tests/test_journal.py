@@ -2,8 +2,6 @@ import json
 
 from conftest import run_git
 from ledger_flow import journal
-from ledger_flow.provenance import open_provenance
-from ledger_flow.records import set_node_state
 from sample import ledger
 
 ROW_FIELDS = {"ts", "clone", "op", "uid", "before", "after", "parents", "basis", "ref"}
@@ -66,8 +64,7 @@ def test_親が文書のノードのときは本文を入れずコミットを�
 def test_保存の操作を増やすとログの行も増える(sample):
     before = len(journal.read_all(sample.store))
     sample.ledger("ask", "--doc", "docs/rules.md", "--text", "もう1つの質問")
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, sample.uids["a5"], "取り下げ")
+    sample.withdraw(sample.uids["a5"])
     rows = journal.read_all(sample.store)
     assert len(rows) == before + 2
     last = rows[-1]

@@ -90,6 +90,14 @@ class Node:
         return _text(self.item.get("recorded_at"))
 
     @property
+    def replaced_by(self):
+        return _text(self.item.get("replaced_by"))
+
+    @property
+    def keeps(self):
+        return [str(uid) for uid in (self.item.get("keeps") or [])]
+
+    @property
     def baseline(self):
         return bool(self.item.get("baseline"))
 
@@ -130,10 +138,19 @@ class Provenance:
                 return node
         raise LedgerError(f"文書のノードがありません: {path}（ledger doc add で足してください）")
 
+    def inside_repo(self, path):
+        """文書のパスが、リポジトリの根の配下を指すか。絶対パスと、根の外に出るパスは指さない。"""
+        try:
+            return (self.repo / path).resolve().is_relative_to(self.repo.resolve())
+        except (OSError, ValueError):
+            return False
+
     def document_text(self, path):
+        """文書の本文。リポジトリの外を指すパスと、ファイルが無いパスでは None。"""
         if path not in self._documents:
             file = self.repo / path
-            self._documents[path] = file.read_text(encoding="utf-8") if file.is_file() else None
+            readable = bool(path) and self.inside_repo(path) and file.is_file()
+            self._documents[path] = file.read_text(encoding="utf-8") if readable else None
         return self._documents[path]
 
     def body_of(self, node):
@@ -169,15 +186,17 @@ class Provenance:
         derived=None,
         baseline=False,
         ref=None,
+        name=None,
     ):
         """ノードを作って保存し、経緯のログに 1 行を足す。parents は (UID, 役割) の並び。
 
         tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。
+        name を渡すと、UID の名前をその値にする。
         """
         parent_nodes = [(self.node(uid), role) for uid, role in parents]
         fingerprints = {node.uid: self.fingerprint(node) for node, _ in parent_nodes}
         document = self.tree.find_document(prefix)
-        item = self._new_item(document)
+        item = self._new_item(document, name)
         item.auto = False
         item.set_attributes(
             {
@@ -218,15 +237,67 @@ class Provenance:
             entry["text"] = self.body_of(parent)
         return entry
 
-    def change_state(self, node, state, op, basis=None):
+    def change_state(self, node, state, op, basis=None, replaced_by=None):
         """ノードの state を変えて保存し、経緯のログに 1 行を足す。"""
-        before = {"text": node.text, "state": node.state, "links": dict(node.links)}
-        node.item.set("state", state)
-        after = {"text": node.text, "state": node.state, "links": dict(node.links)}
+        before = self._snapshot(node)
+        attributes = {"state": state}
+        if replaced_by:
+            attributes["replaced_by"] = replaced_by
+        self._edit(node, attributes)
+        after = self._snapshot(node)
+        if replaced_by:
+            after["replaced_by"] = replaced_by
         journal.append(self.store, op, node.uid, before, after, basis=basis)
 
-    def _new_item(self, document):
+    def change_text(self, node, text, op):
+        """ノードの本文を変えて保存し、経緯のログに 1 行を足す。"""
+        before = self._snapshot(node)
+        self._edit(node, {"text": text})
+        journal.append(self.store, op, node.uid, before, self._snapshot(node))
+
+    def resave_links(self, node, parents, op, basis):
+        """親へのリンクを、親の現在の内容から計算したフィンガープリントで保存し直す。parents は (UID, 役割) の並び。"""
+        parent_nodes = [(self.node(uid), role) for uid, role in parents]
+        fingerprints = {parent.uid: self.fingerprint(parent) for parent, _ in parent_nodes}
+        before = self._snapshot(node)
+        self._edit(
+            node,
+            {
+                "links": [{parent.uid: fingerprints[parent.uid]} for parent, _ in parent_nodes],
+                "roles": {parent.uid: role for parent, role in parent_nodes},
+            },
+        )
+        commit = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
+        journal.append(
+            self.store,
+            op,
+            node.uid,
+            before,
+            self._snapshot(node),
+            parents=[self._parent_entry(parent, role, fingerprints[parent.uid], commit) for parent, role in parent_nodes],
+            basis=basis,
+        )
+
+    def add_keeps(self, node, uid):
+        """承認のノードに、維持の根拠にしたノードの UID を足して保存する。"""
+        self._edit(node, {"keeps": sorted({*node.keeps, uid})})
+
+    @staticmethod
+    def _edit(node, attributes):
+        """項目を取得してから属性を変えて保存する。取得せずに保存すると、ほかの属性が消える。"""
+        node.item.load()
+        node.item.set_attributes(attributes)
+
+    @staticmethod
+    def _snapshot(node):
+        return {"text": node.text, "state": node.state, "links": dict(node.links)}
+
+    def _new_item(self, document, name=None):
         directory = Path(document.path)
+        if name:
+            if (directory / f"{document.prefix}{document.sep}{name}.yml").exists():
+                raise LedgerError(f"UID がすでにあります: {document.prefix}{document.sep}{name}")
+            return document.add_item(name=name, reorder=False)
         for _ in range(100):
             name = new_name()
             if not (directory / f"{document.prefix}{document.sep}{name}.yml").exists():

@@ -8,7 +8,6 @@ from conftest import run_ledger
 from ledger_flow.cli import main
 from ledger_flow.errors import LedgerError
 from ledger_flow.provenance import open_provenance
-from ledger_flow.records import set_node_state
 from sample import DOCUMENTS, FIRST_REQUEST, FR1_TEXT, Q5_TEXT
 
 UID_PATTERN = re.compile(r"^(DOC|QA|ST)-[a-z][a-z0-9]{7}$")
@@ -118,8 +117,7 @@ def test_A2_2_前提の宣言が無い回答は同じ文書でそれまでに記
 
 def test_A2_2_既定2は有効な一次回答と承認だけを結び質問や別の文書の回答は結ばない(sample):
     u = sample.uids
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["a5"], "置き換え済み")
+    sample.replace(u["a5"])
     latest = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し", "--doc", "docs/rules.md")
     with open_provenance(sample.store, sample.repo) as prov:
         assert parent_map(prov.node(latest)) == {u["doc_requirements"]: "前提"}

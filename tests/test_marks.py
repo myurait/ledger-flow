@@ -4,7 +4,6 @@ import pytest
 
 from conftest import run_git, run_ledger
 from ledger_flow.provenance import open_provenance
-from ledger_flow.records import set_node_state
 from sample import FR1_TEXT, Sample
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
@@ -41,6 +40,7 @@ def test_上位が改定されていなければ印も報告も出ない(sample)
 def test_A2_3_FR1を書き直すと回答に親が改定された印が立ち下流に祖先の印が立つ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
+    sample.ledger("import")
     marks, reports = check(sample)
 
     assert reports == []
@@ -116,8 +116,7 @@ def test_A2_4_記述の単位の前提を宣言していない回答にも上位
 def test_A2_5_置き換え済みのノードには印が立たずその子には印が立つ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["a5"], "置き換え済み")
+    sample.replace(u["a5"])
 
     marks, _ = check(sample)
     assert u["a5"] not in marks
@@ -131,8 +130,10 @@ def test_A2_5_置き換え済みのノードには印が立たずその子には
 @pytest.mark.parametrize("state", ["置き換え済み", "取り下げ"])
 def test_A2_5_状態だけが変わっても子の親が改定された印になる(sample, state):
     u = sample.uids
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["a5"], state)
+    if state == "取り下げ":
+        sample.withdraw(u["a5"])
+    else:
+        sample.replace(u["a5"])
 
     marks, _ = check(sample)
     assert set(marks) == {u["br1_1"], u["plan"], u["approval"], u["doc_rules"], u["doc_plan"]}
@@ -145,8 +146,7 @@ def test_A2_5_状態だけが変わっても子の親が改定された印にな
 def test_A2_5_取り下げたノードは印の計算で子へ印を伝えない(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
-    with open_provenance(sample.store, sample.repo) as prov:
-        set_node_state(prov, u["br1_1"], "取り下げ")
+    sample.withdraw(u["br1_1"])
     marks, _ = check(sample)
     assert u["br1_1"] not in marks
     assert revised_parents(marks[u["plan"]]) == {u["br1_1"]}
@@ -184,6 +184,7 @@ def test_A2_7_2つのクローンで取り込んでも衝突せず取り込み�
     run_git(tmp_path, "clone", "-q", str(sample.repo), str(clone_b))
 
     rewrite_fr1(clone_a)
+    Sample(clone_a, u).ledger("import")
     side_a = Sample(clone_a, u).ledger(
         "answer", "--origin", "一次回答", "--text", "A側の別の回答", "--doc", "docs/plan.md"
     )

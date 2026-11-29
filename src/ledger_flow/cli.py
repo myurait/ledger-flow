@@ -5,9 +5,11 @@ from pathlib import Path
 
 from ledger_flow import __version__, records, views
 from ledger_flow.errors import LedgerError
+from ledger_flow.importer import import_documents
 from ledger_flow.init_store import init_store
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
+from ledger_flow.resolver import resolve
 from ledger_flow.store import find_store, target_store
 from ledger_flow.vocab import APPROVAL, ORGANIZED, PRIMARY, SUPPLEMENT
 
@@ -62,6 +64,23 @@ def build_parser():
     register.add_argument("--text", required=True, help="記述の文")
     _add_list(register, "--parent", "親にするノードのUID")
     _add_location(register)
+
+    import_ = commands.add_parser("import", help="文書の記述を取り込み、ノードの本文を文書に合わせる")
+    import_.add_argument("paths", nargs="*", metavar="文書のパス", help="取り込む文書（既定は対象の文書のすべて）")
+    _add_location(import_)
+
+    resolve = commands.add_parser("resolve", help="印を解消する")
+    resolve.add_argument("uid", metavar="UID", help="解消するノードのUID")
+    resolve.add_argument("--keep", action="store_true", help="維持する")
+    resolve.add_argument("--rewritten", action="store_true", help="文書の記述を書き直した")
+    resolve.add_argument("--by", metavar="UID", help="維持の根拠にする承認のノードのUID")
+    resolve.add_argument("--ai-reason", help="AI の判定の文")
+    resolve.add_argument("--replaced-by", metavar="UID", help="置き換え先のノードのUID")
+    resolve.add_argument("--withdraw", action="store_true", help="取り下げる")
+    resolve.add_argument(
+        "--replace-parent", nargs=2, metavar=("旧い親のUID", "新しい親のUID"), help="親へのリンクを付け替える"
+    )
+    _add_location(resolve)
 
     check = commands.add_parser("check", help="印を計算し、出所の形を検査する")
     check.add_argument("--json", action="store_true", help="JSON で出す")
@@ -122,6 +141,23 @@ def _run_with_provenance(args, prov):
         )
     elif args.command == "register":
         print(records.register(prov, args.doc, args.origin, args.text, args.parent))
+    elif args.command == "import":
+        lines = import_documents(prov, args.paths)
+        print("\n".join(lines) if lines else "保存したものはありません。")
+    elif args.command == "resolve":
+        print(
+            resolve(
+                prov,
+                args.uid,
+                keep=args.keep,
+                rewritten=args.rewritten,
+                by=args.by,
+                ai_reason=args.ai_reason,
+                replaced_by=args.replaced_by,
+                withdraw=args.withdraw,
+                replace_parent=args.replace_parent,
+            )
+        )
     elif args.command == "check":
         result = run_check(prov)
         print(result.to_json() if args.json else result.format_text())

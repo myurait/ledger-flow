@@ -2,7 +2,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from ledger_flow import journal
+from ledger_flow import journal, reports
 from ledger_flow.vocab import (
     APPROVAL,
     INACTIVE_STATES,
@@ -49,7 +49,8 @@ class CheckResult:
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
         for report in self.reports:
-            lines.append(f"報告（{report['kind']}）: {report['uid']} {report['detail']}")
+            subject = f"{report['uid']} " if report["uid"] else ""
+            lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
         return "\n".join(lines)
 
 
@@ -77,7 +78,7 @@ def run_check(prov):
         if uid in stack:
             return None
         node = nodes[uid]
-        if node.state in INACTIVE_STATES:
+        if node.state in INACTIVE_STATES or node.keeps:
             done[uid] = None
             return None
         stack.add(uid)
@@ -133,7 +134,7 @@ def run_check(prov):
                 "reasons": reasons,
             }
         )
-    return CheckResult(marks, _shape_reports(nodes))
+    return CheckResult(marks, _shape_reports(nodes) + reports.collect(prov))
 
 
 def _shape_reports(nodes):

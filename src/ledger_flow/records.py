@@ -10,7 +10,6 @@ from ledger_flow.vocab import (
     ROLE_PREMISE,
     ROLE_TARGET,
     STATE_VALID,
-    STATES,
     SUPPLEMENT,
     UNIT_DOCUMENT,
     UNIT_STATEMENT,
@@ -105,13 +104,6 @@ def register(prov, doc, origin, text, parents=()):
         tag_from_uid=True,
     )
     return node.uid
-
-
-def set_node_state(prov, uid, state, basis=None):
-    """ノードの state を変えて保存する内部の関数。コマンドは A4 の ledger resolve で作る。"""
-    if state not in STATES:
-        raise LedgerError(f"state は {'・'.join(STATES)} のどれかにしてください: {state}")
-    prov.change_state(prov.node(uid), state, "resolve", basis=basis)
 
 
 def _registered_path(prov, doc):
