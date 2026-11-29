@@ -3,10 +3,25 @@ import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__
+from ledger_flow import __version__, records
 from ledger_flow.errors import LedgerError
 from ledger_flow.init_store import init_store
-from ledger_flow.store import target_store
+from ledger_flow.marks import run_check
+from ledger_flow.provenance import open_provenance
+from ledger_flow.store import find_store, target_store
+from ledger_flow.vocab import APPROVAL, ORGANIZED, PRIMARY, SUPPLEMENT
+
+STORE_HELP = "ノードの保存場所のパス（既定は、上へたどって最初に見つかる provenance/）"
+REPO_HELP = "対象のリポジトリの根（既定は保存場所の親）"
+
+
+def _add_location(parser):
+    parser.add_argument("--store", help=STORE_HELP)
+    parser.add_argument("--repo", help=REPO_HELP)
+
+
+def _add_list(parser, name, help_text):
+    parser.add_argument(name, nargs="+", action="extend", default=[], metavar="UID", help=help_text)
 
 
 def build_parser():
@@ -17,7 +32,40 @@ def build_parser():
 
     init = commands.add_parser("init", help="ノードの保存場所を作る")
     init.add_argument("--store", help="ノードの保存場所のパス（既定は ./provenance）")
-    init.add_argument("--repo", help="対象のリポジトリの根（既定は保存場所の親）")
+    init.add_argument("--repo", help=REPO_HELP)
+
+    doc = commands.add_parser("doc", help="対象の文書を扱う")
+    doc_commands = doc.add_subparsers(dest="doc_command", required=True, metavar="操作")
+    doc_add = doc_commands.add_parser("add", help="対象の文書の一覧に文書を足し、文書のノードを作る")
+    doc_add.add_argument("path", help="文書のパス（リポジトリの根からの相対パス）")
+    doc_add.add_argument("--upstream", nargs="+", action="extend", default=[], metavar="文書のパス", help="上位の文書")
+    _add_location(doc_add)
+
+    ask = commands.add_parser("ask", help="質問・提案（補完のノード）を登録する")
+    ask.add_argument("--doc", required=True, help="文書のパス")
+    ask.add_argument("--text", required=True, help="質問・提案の文")
+    _add_list(ask, "--premise", "前提にしたノードのUID")
+    _add_location(ask)
+
+    answer = commands.add_parser("answer", help="回答・承認のノードを保存する")
+    answer.add_argument("--origin", required=True, choices=[PRIMARY, APPROVAL], help="一次回答か承認")
+    answer.add_argument("--text", required=True, help="回答・承認の文（発言の原文）")
+    _add_list(answer, "--to", "答えた対象のUID")
+    _add_list(answer, "--premise", "前提にしたノードのUID")
+    answer.add_argument("--doc", help="回答が出た文書のパス")
+    answer.add_argument("--verbatim-ref", help="原文の出どころ")
+    _add_location(answer)
+
+    register = commands.add_parser("register", help="記述のノードを登録して UID を返す")
+    register.add_argument("--doc", required=True, help="記述を書く文書のパス")
+    register.add_argument("--origin", required=True, choices=[ORGANIZED, SUPPLEMENT], help="整理か補完")
+    register.add_argument("--text", required=True, help="記述の文")
+    _add_list(register, "--parent", "親にするノードのUID")
+    _add_location(register)
+
+    check = commands.add_parser("check", help="印を計算し、出所の形を検査する")
+    check.add_argument("--json", action="store_true", help="JSON で出す")
+    _add_location(check)
     return parser
 
 
@@ -25,15 +73,43 @@ def run(args):
     if args.command == "version":
         print(f"ledger-flow {__version__}")
     elif args.command == "init":
-        store = target_store(args.store, os.environ)
+        _run_init(args)
+    else:
+        store = find_store(args.store, os.environ)
         repo = Path(args.repo) if args.repo else None
-        created = init_store(store, repo)
-        if created:
-            print(f"ノードの保存場所を作りました: {store}")
-            for name in created:
-                print(f"  作成: {name}")
-        else:
-            print(f"ノードの保存場所はすでにあります: {store}")
+        with open_provenance(store, repo) as prov:
+            _run_with_provenance(args, prov)
+
+
+def _run_init(args):
+    store = target_store(args.store, os.environ)
+    repo = Path(args.repo) if args.repo else None
+    created = init_store(store, repo)
+    if created:
+        print(f"ノードの保存場所を作りました: {store}")
+        for name in created:
+            print(f"  作成: {name}")
+    else:
+        print(f"ノードの保存場所はすでにあります: {store}")
+
+
+def _run_with_provenance(args, prov):
+    if args.command == "doc":
+        uid = records.doc_add(prov, args.path, args.upstream)
+        print(f"文書を登録しました: {args.path}（{uid}）")
+    elif args.command == "ask":
+        print(records.ask(prov, args.doc, args.text, args.premise))
+    elif args.command == "answer":
+        print(
+            records.answer(
+                prov, args.origin, args.text, args.to, args.premise, args.doc, args.verbatim_ref
+            )
+        )
+    elif args.command == "register":
+        print(records.register(prov, args.doc, args.origin, args.text, args.parent))
+    elif args.command == "check":
+        result = run_check(prov)
+        print(result.to_json() if args.json else result.format_text())
 
 
 def main(argv=None):

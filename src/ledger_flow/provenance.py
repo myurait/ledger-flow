@@ -1,0 +1,254 @@
+import hashlib
+import secrets
+import string
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from doorstop.core.types import Stamp
+
+from ledger_flow import journal
+from ledger_flow.config import load_config
+from ledger_flow.doorstop_env import doorstop_tree
+from ledger_flow.errors import LedgerError
+from ledger_flow.statements import document_body, find_by_tag, split_statements
+from ledger_flow.vocab import STATE_VALID, UNIT_DOCUMENT
+
+_ALPHABET = string.ascii_lowercase + string.digits
+
+
+def new_name():
+    """英小文字で始まる、英小文字と数字の 8 文字。時刻と乱数から作る。"""
+    seed = hashlib.sha256(f"{time.time_ns()}:{secrets.token_hex(16)}".encode()).digest()
+    number = int.from_bytes(seed, "big")
+    chars = []
+    for _ in range(8):
+        number, index = divmod(number, len(_ALPHABET))
+        chars.append(_ALPHABET[index])
+    chars[0] = string.ascii_lowercase[_ALPHABET.index(chars[0]) % 26]
+    return "".join(chars)
+
+
+def _text(value):
+    # Doorstop は長い文字列を末尾に改行を足した形で保存するので、取得のたびに空白を落とす。
+    return str(value or "").strip()
+
+
+class Node:
+    """Doorstop の項目を、ledger-flow の欄の名前で取得する。"""
+
+    def __init__(self, item):
+        self.item = item
+
+    @property
+    def uid(self):
+        return str(self.item.uid)
+
+    @property
+    def prefix(self):
+        return str(self.item.document.prefix)
+
+    @property
+    def text(self):
+        return str(self.item.text)
+
+    @property
+    def links(self):
+        return sorted((str(uid), str(uid.stamp)) for uid in self.item.links)
+
+    @property
+    def roles(self):
+        return {str(uid): _text(role) for uid, role in (self.item.get("roles") or {}).items()}
+
+    @property
+    def origin(self):
+        return _text(self.item.get("origin"))
+
+    @property
+    def unit(self):
+        return _text(self.item.get("unit"))
+
+    @property
+    def state(self):
+        return _text(self.item.get("state"))
+
+    @property
+    def path(self):
+        return _text((self.item.get("location") or {}).get("path"))
+
+    @property
+    def tag(self):
+        return _text((self.item.get("location") or {}).get("tag"))
+
+    @property
+    def verbatim_ref(self):
+        return _text(self.item.get("verbatim_ref"))
+
+    @property
+    def recorded_at(self):
+        return _text(self.item.get("recorded_at"))
+
+    @property
+    def baseline(self):
+        return bool(self.item.get("baseline"))
+
+    @property
+    def derived(self):
+        return bool(self.item.derived)
+
+
+class Provenance:
+    def __init__(self, store, repo, tree):
+        self.store = store
+        self.repo = repo
+        self.tree = tree
+        self._nodes = None
+        self._documents = {}
+
+    def config(self):
+        return load_config(self.store)
+
+    def nodes(self):
+        if self._nodes is None:
+            self._nodes = {}
+            for document in self.tree.documents:
+                for item in document:
+                    node = Node(item)
+                    self._nodes[node.uid] = node
+        return self._nodes
+
+    def node(self, uid):
+        try:
+            return self.nodes()[str(uid)]
+        except KeyError:
+            raise LedgerError(f"ノードが見つかりません: {uid}") from None
+
+    def document_node(self, path):
+        for node in self.nodes().values():
+            if node.unit == UNIT_DOCUMENT and node.text == path:
+                return node
+        raise LedgerError(f"文書のノードがありません: {path}（ledger doc add で足してください）")
+
+    def document_text(self, path):
+        if path not in self._documents:
+            file = self.repo / path
+            self._documents[path] = file.read_text(encoding="utf-8") if file.is_file() else None
+        return self._documents[path]
+
+    def body_of(self, node):
+        """フィンガープリントの計算に使う本文。"""
+        if node.unit == UNIT_DOCUMENT:
+            return document_body(self.document_text(node.text) or "")
+        if node.tag and node.path:
+            text = self.document_text(node.path)
+            if text is not None:
+                statement = find_by_tag(split_statements(text), node.tag)
+                if statement:
+                    return statement.body
+        return node.text
+
+    def fingerprint(self, node):
+        body = self.body_of(node)
+        if node.unit == UNIT_DOCUMENT:
+            return str(Stamp(node.item.uid, body, node.state))
+        return _stamp_with_text(node.item, body)
+
+    def create_node(
+        self,
+        prefix,
+        *,
+        text,
+        origin,
+        unit,
+        parents,
+        op,
+        path="",
+        tag_from_uid=False,
+        verbatim_ref="",
+        derived=None,
+        baseline=False,
+        ref=None,
+    ):
+        """ノードを作って保存し、経緯のログに 1 行を足す。parents は (UID, 役割) の並び。
+
+        tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。
+        """
+        parent_nodes = [(self.node(uid), role) for uid, role in parents]
+        fingerprints = {node.uid: self.fingerprint(node) for node, _ in parent_nodes}
+        document = self.tree.find_document(prefix)
+        item = self._new_item(document)
+        item.auto = False
+        item.set_attributes(
+            {
+                "text": text,
+                "links": [{node.uid: fingerprints[node.uid]} for node, _ in parent_nodes],
+                "roles": {node.uid: role for node, role in parent_nodes},
+                "origin": origin,
+                "unit": unit,
+                "state": STATE_VALID,
+                "location": {"path": path, "tag": f"[{item.uid}]" if tag_from_uid else ""},
+                "verbatim_ref": verbatim_ref,
+                "recorded_at": journal.recorded_at(),
+                "replaced_by": "",
+                "baseline": baseline,
+                "derived": (not parent_nodes) if derived is None else derived,
+            }
+        )
+        item.save()
+        node = Node(item)
+        self.nodes()[node.uid] = node
+        journal.append(
+            self.store,
+            op,
+            node.uid,
+            None,
+            {"text": node.text, "state": node.state, "links": fingerprints},
+            parents=[
+                {
+                    "uid": parent.uid,
+                    "role": role,
+                    "text": self.body_of(parent),
+                    "fingerprint": fingerprints[parent.uid],
+                }
+                for parent, role in parent_nodes
+            ],
+            ref=ref,
+        )
+        return node
+
+    def change_state(self, node, state, op, basis=None):
+        """ノードの state を変えて保存し、経緯のログに 1 行を足す。"""
+        before = {"text": node.text, "state": node.state, "links": dict(node.links)}
+        node.item.set("state", state)
+        after = {"text": node.text, "state": node.state, "links": dict(node.links)}
+        journal.append(self.store, op, node.uid, before, after, basis=basis)
+
+    def _new_item(self, document):
+        directory = Path(document.path)
+        for _ in range(100):
+            name = new_name()
+            if not (directory / f"{document.prefix}{document.sep}{name}.yml").exists():
+                return document.add_item(name=name, reorder=False)
+        raise LedgerError("UID を払い出せませんでした")
+
+
+def _stamp_with_text(item, body):
+    """項目の auto を切り、本文を差し替えて stamp を計算する。ファイルは保存しない。"""
+    item.load()
+    original = str(item.text)
+    was_auto = item.auto
+    item.auto = False
+    try:
+        item.text = body
+        return str(item.stamp())
+    finally:
+        item.text = original
+        item.auto = was_auto
+
+
+@contextmanager
+def open_provenance(store, repo=None):
+    store = Path(store).resolve()
+    repo = Path(repo).resolve() if repo else store.parent
+    with doorstop_tree(store) as tree:
+        yield Provenance(store, repo, tree)
