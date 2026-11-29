@@ -10,7 +10,8 @@ from conftest import run_git
 from ledger_flow.cli import main
 from ledger_flow.statements import split_statements
 
-FIRST_REQUEST = "検索は、投稿をまとめて扱えるようにしたい。"
+UNCONFIRMED_ORGANIZE = "親との確認が無い整理の変更"
+FIRST_REQUEST ="検索は、投稿をまとめて扱えるようにしたい。"
 FR1_TEXT = "検索の単位は投稿とする。"
 Q5_TEXT = "Q5 選択肢A: 検索結果は投稿ごとに出す。"
 BR_TEXT = "投稿ごとに一意のキーを持つ。"
@@ -56,10 +57,15 @@ class Sample:
     def ledger_error(self, *args):
         return ledger_error(*args, "--store", self.store, "--repo", self.repo)
 
-    def check(self):
-        """検査の結果を、印の UID ごとの辞書と、報告の一覧にして返す。"""
+    def check(self, with_unconfirmed_organize=False):
+        """検査の結果を、印の UID ごとの辞書と、報告の一覧にして返す。既定では「親との確認が無い整理の変更」を除く。"""
         result = json.loads(self.ledger("check", "--json"))
-        return {mark["uid"]: mark for mark in result["marks"]}, result["reports"]
+        reports = [
+            report
+            for report in result["reports"]
+            if with_unconfirmed_organize or report["kind"] != UNCONFIRMED_ORGANIZE
+        ]
+        return {mark["uid"]: mark for mark in result["marks"]}, reports
 
     def edit_node(self, uid, attributes):
         """ノードのファイルの属性を、ツールを通さずに書き換える。"""

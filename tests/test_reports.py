@@ -3,7 +3,7 @@ import shutil
 
 from conftest import run_git
 from ledger_flow import journal
-from sample import FR1_TEXT, Sample
+from sample import BR_TEXT, FR1_TEXT, PLAN_TEXT, UNCONFIRMED_ORGANIZE, Sample
 
 
 def snapshot(directory):
@@ -199,3 +199,86 @@ def test_A4_検査はクローンの識別子を作らない(sample, tmp_path):
     assert reports == []
     assert not (fresh.store / ".clone-id").exists()
     assert run_git(clone, "status", "--porcelain") == ""
+
+
+def rewrite_statement(sample, document, old, new):
+    path = sample.repo / document
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def unconfirmed(sample):
+    _, reports = sample.check(with_unconfirmed_organize=True)
+    return [report for report in reports if report["kind"] == UNCONFIRMED_ORGANIZE]
+
+
+def test_整理の記述を直して取り込むと親との確認が無い整理の変更が報告される(sample):
+    u = sample.uids
+    assert unconfirmed(sample) == []
+    rewrite_statement(sample, "docs/rules.md", BR_TEXT, "投稿ごとに一意のキーを持ち、\n  空にしない。")
+    sample.ledger("import")
+
+    found = unconfirmed(sample)
+    assert [report["uid"] for report in found] == [u["br1_1"]]
+    assert found[0]["detail"] == f"{BR_TEXT} → 投稿ごとに一意のキーを持ち、 空にしない。"
+
+
+def test_整理の解消の記録で親との確認が無い整理の変更が消えて直すとまた出る(sample):
+    u = sample.uids
+    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
+    sample.ledger("import")
+    assert [report["uid"] for report in unconfirmed(sample)] == [u["fr1"]]
+
+    sample.ledger("resolve", u["fr1"], "--rewritten", "--ai-reason", "親の回答から導き直した")
+    assert unconfirmed(sample) == []
+
+    rewrite_statement(sample, "docs/requirements.md", "投稿グループ", "投稿の束")
+    sample.ledger("import")
+    found = unconfirmed(sample)
+    assert [report["uid"] for report in found] == [u["fr1"]]
+    assert found[0]["detail"].startswith("検索の単位は投稿グループとする。 → ")
+
+
+def test_整理の維持の解消でも親との確認が無い整理の変更が消える(sample):
+    u = sample.uids
+    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
+    sample.ledger("import")
+    sample.ledger("resolve", u["fr1"], "--keep", "--ai-reason", "親の回答のとおり")
+    assert unconfirmed(sample) == []
+
+
+def test_補完の記述を直して取り込んでも親との確認が無い整理の変更は出ない(sample):
+    rewrite_statement(sample, "docs/plan.md", PLAN_TEXT, "キーの列を足すマイグレーションを作り直す。")
+    sample.ledger("import")
+    assert unconfirmed(sample) == []
+
+
+def test_本文が変わらない取り込みの行では親との確認が無い整理の変更は出ない(sample):
+    u = sample.uids
+    path = sample.repo / "docs/requirements.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\nタグの無い段落。\n", encoding="utf-8")
+    sample.ledger("import")
+    assert unconfirmed(sample) == []
+
+    same = {"text": FR1_TEXT, "state": "有効", "links": {}}
+    journal.append(sample.store, "import", u["fr1"], same, dict(same))
+    assert unconfirmed(sample) == []
+
+
+def test_補完として作った取り込みの行の整理は報告しない(sample):
+    path = sample.repo / "docs/requirements.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\n- 登録の無い記述 [ST-qwertyu1]\n", encoding="utf-8")
+    sample.ledger("import")
+    assert unconfirmed(sample) == []
+
+
+def test_親との確認が無い整理の変更の検査はファイルを保存しない(sample):
+    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
+    sample.ledger("import")
+    files_before = snapshot(sample.store)
+    status_before = run_git(sample.repo, "status", "--porcelain")
+    assert len(unconfirmed(sample)) == 1
+    sample.ledger("check")
+    assert snapshot(sample.store) == files_before
+    assert run_git(sample.repo, "status", "--porcelain") == status_before

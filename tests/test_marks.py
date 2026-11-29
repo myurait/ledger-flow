@@ -4,7 +4,7 @@ import pytest
 
 from conftest import run_git, run_ledger
 from ledger_flow.provenance import open_provenance
-from sample import FR1_TEXT, Sample
+from sample import FR1_TEXT, UNCONFIRMED_ORGANIZE, Sample
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
 REVISED = "親が改定された"
@@ -13,7 +13,8 @@ ANCESTOR = "祖先の印が解消されていない"
 
 def check(sample):
     result = json.loads(sample.ledger("check", "--json"))
-    return {mark["uid"]: mark for mark in result["marks"]}, result["reports"]
+    reports = [report for report in result["reports"] if report["kind"] != UNCONFIRMED_ORGANIZE]
+    return {mark["uid"]: mark for mark in result["marks"]}, reports
 
 
 def rewrite_fr1(repo):
