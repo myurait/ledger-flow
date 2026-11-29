@@ -1,5 +1,6 @@
 import json
 
+from conftest import run_git
 from ledger_flow import journal
 from ledger_flow.provenance import open_provenance
 from ledger_flow.records import set_node_state
@@ -42,6 +43,24 @@ def test_保存のたびに経緯のログへ1行が足される(sample):
     fr1_entry = next(entry for entry in a5["parents"] if entry["uid"] == u["fr1"])
     assert fr1_entry["text"] == "検索の単位は投稿とする。"
     assert a5["after"]["links"][u["fr1"]] == fr1_entry["fingerprint"]
+
+
+def test_親が文書のノードのときは本文を入れずコミットを入れる(sample):
+    u = sample.uids
+    head = run_git(sample.repo, "rev-parse", "HEAD").strip()
+    before_commit = next(row for row in journal.read_all(sample.store) if row["uid"] == u["a5"])
+    entry = next(item for item in before_commit["parents"] if item["uid"] == u["doc_requirements"])
+    assert entry["text"] is None
+    assert entry["commit"] is None
+    assert entry["fingerprint"]
+    assert "commit" not in next(item for item in before_commit["parents"] if item["uid"] == u["fr1"])
+
+    uid = sample.ledger("answer", "--origin", "一次回答", "--text", "コミットの後", "--doc", "docs/rules.md")
+    row = next(row for row in journal.read_all(sample.store) if row["uid"] == uid)
+    documents = [item for item in row["parents"] if item["uid"] == u["doc_requirements"]]
+    assert [(item["text"], item["commit"]) for item in documents] == [(None, head)]
+    statements = [item for item in row["parents"] if item["uid"] != u["doc_requirements"]]
+    assert all(item["text"] is not None and "commit" not in item for item in statements)
 
 
 def test_保存の操作を増やすとログの行も増える(sample):

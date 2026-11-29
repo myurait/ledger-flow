@@ -47,12 +47,7 @@ class CheckResult:
                 f"覆される可能性あり（{mark['kind']}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
             )
             for reason in mark["reasons"]:
-                if reason["kind"] == MARK_REVISED:
-                    lines.append(f"  親が改定された: {reason['parent']}（{reason['role']}）")
-                    lines.append(f"    記録した時点: {_one_line(reason['recorded_text'])}")
-                    lines.append(f"    現在: {_one_line(reason['current_text'])}")
-                else:
-                    lines.append(f"  祖先の印が解消されていない: {reason['ancestor']}")
+                lines.extend(f"  {line}" for line in reason_lines(reason))
         for report in self.reports:
             lines.append(f"報告（{report['kind']}）: {report['uid']} {report['detail']}")
         return "\n".join(lines)
@@ -68,7 +63,7 @@ def run_check(prov):
             fingerprints[uid] = prov.fingerprint(nodes[uid])
         return fingerprints[uid]
 
-    recorded = _index_recorded(journal.read_all(prov.store))
+    recorded = index_recorded(journal.read_all(prov.store))
     statements_of = defaultdict(list)
     for node in nodes.values():
         if node.prefix == PREFIX_STATEMENT and node.path:
@@ -94,15 +89,15 @@ def run_check(prov):
             parent = nodes[parent_uid]
             now = current(parent_uid)
             if stored and stored != now:
-                mark.revised.append(
-                    {
-                        "kind": MARK_REVISED,
-                        "parent": parent_uid,
-                        "role": node.roles.get(parent_uid, ""),
-                        "recorded_text": _recorded_text(recorded, uid, parent_uid, stored),
-                        "current_text": prov.body_of(parent),
-                    }
-                )
+                entry = recorded_entry(recorded, uid, parent_uid, stored)
+                reason = {"kind": MARK_REVISED, "parent": parent_uid, "role": node.roles.get(parent_uid, "")}
+                if parent.unit == UNIT_DOCUMENT:
+                    reason["path"] = parent.text
+                    reason["recorded_commit"] = entry.get("commit") if entry else None
+                else:
+                    reason["recorded_text"] = entry.get("text") if entry else None
+                    reason["current_text"] = prov.body_of(parent)
+                mark.revised.append(reason)
             parent_mark = evaluate(parent_uid, stack)
             if parent_mark:
                 inherited |= parent_mark.sources
@@ -163,7 +158,7 @@ def _shape_reports(nodes):
     return reports
 
 
-def _index_recorded(rows):
+def index_recorded(rows):
     """子の UID ごとに、親の UID と、その親を記録した行の対応を作る。"""
     index = defaultdict(list)
     for row in rows:
@@ -172,15 +167,34 @@ def _index_recorded(rows):
     return index
 
 
-def _recorded_text(index, uid, parent_uid, stored):
+def recorded_entry(index, uid, parent_uid, stored):
+    """経緯のログのうち、保存したフィンガープリントに合う親の行。無ければ最後の行。"""
     entries = index.get((uid, parent_uid), [])
     for entry in reversed(entries):
         if entry.get("fingerprint") == stored:
-            return entry.get("text")
-    return entries[-1].get("text") if entries else None
+            return entry
+    return entries[-1] if entries else None
 
 
-def _one_line(text):
+def commit_phrase(commit):
+    return f"記録した時点のコミット {commit[:7]}" if commit else "記録した時点のコミットなし"
+
+
+def reason_lines(reason):
+    """印の理由 1 つを、テキストの行にする。"""
+    if reason["kind"] == MARK_REVISED:
+        head = f"親が改定された: {reason['parent']}（{reason['role']}）"
+        if "path" in reason:
+            return [f"{head}文書 {reason['path']}（{commit_phrase(reason['recorded_commit'])}）"]
+        return [
+            head,
+            f"  記録した時点: {one_line(reason['recorded_text'])}",
+            f"  現在: {one_line(reason['current_text'])}",
+        ]
+    return [f"祖先の印が解消されていない: {reason['ancestor']}"]
+
+
+def one_line(text):
     if text is None:
         return "（経緯のログに記録がありません）"
     flat = " ".join(str(text).split())
