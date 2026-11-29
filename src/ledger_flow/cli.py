@@ -61,6 +61,8 @@ def build_parser():
     _add_list(answer, "--premise", "前提にしたノードのUID")
     answer.add_argument("--doc", help="回答が出た文書のパス")
     answer.add_argument("--verbatim-ref", help="原文の出どころ")
+    answer.add_argument("--said-at", help="導入前の回答・承認の、発言の時点（ISO 8601 の日付か日時）")
+    answer.add_argument("--source", help="発言の原文が残っている文書のパス（リポジトリの中のファイル）")
     _add_location(answer)
 
     hook = commands.add_parser("hook", help="Claude Code のフックから起動される")
@@ -70,6 +72,12 @@ def build_parser():
     prompts.add_argument("--session", help="セッションの識別子（既定は最も新しいセッション）")
     prompts.add_argument("--json", action="store_true", help="JSON で出す")
     _add_location(prompts)
+
+    baseline = commands.add_parser("baseline", help="導入の時点を扱う")
+    baseline_commands = baseline.add_subparsers(dest="baseline_command", required=True, metavar="操作")
+    baseline_set = baseline_commands.add_parser("set", help="導入の時点のコミットを設定ファイルに保存する")
+    baseline_set.add_argument("commit", nargs="?", help="導入の時点のコミット（既定は現在のコミット）")
+    _add_location(baseline_set)
 
     register = commands.add_parser("register", help="記述のノードを登録して UID を返す")
     register.add_argument("--doc", required=True, help="記述を書く文書のパス")
@@ -173,7 +181,13 @@ def _run_with_provenance(args, prov):
             ref = ref or source
         elif args.text is None:
             raise LedgerError("--text か --prompt のどちらかが要ります")
-        print(records.answer(prov, args.origin, text, args.to, args.premise, args.doc, ref))
+        print(
+            records.answer(
+                prov, args.origin, text, args.to, args.premise, args.doc, ref, said_at=args.said_at, source=args.source
+            )
+        )
+    elif args.command == "baseline":
+        print(f"導入の時点のコミットを保存しました: {records.baseline_set(prov, args.commit)}")
     elif args.command == "register":
         print(records.register(prov, args.doc, args.origin, args.text, args.parent))
     elif args.command == "import":

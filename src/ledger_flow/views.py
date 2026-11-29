@@ -1,8 +1,9 @@
 import json
 from collections import defaultdict
 
-from ledger_flow import journal
+from ledger_flow import history, journal
 from ledger_flow.marks import commit_phrase, index_recorded, one_line, reason_lines, recorded_entry, run_check
+from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
     MARK_REVISED,
@@ -140,7 +141,7 @@ def show(prov, uid):
             item["current_text"] = prov.body_of(parent) if parent is not None else None
         parents.append(item)
 
-    return {
+    data = {
         "uid": uid,
         "origin": node.origin,
         "unit": node.unit,
@@ -150,10 +151,41 @@ def show(prov, uid):
         "recorded_at": node.recorded_at,
         "text": _node_text(prov, node),
         "parents": parents,
-        "mark": marks.get(uid),
+        "mark": _mark_with_diffs(prov, node, marks.get(uid), recorded),
         "children": sorted(children.get(uid, ())),
         "journal": [{"ts": row["ts"], "op": row["op"]} for row in journal.read_all(prov.store) if row["uid"] == uid],
     }
+    if node.said_at:
+        data["said_at"] = node.said_at
+    return data
+
+
+def _mark_with_diffs(prov, node, mark, recorded):
+    """親が文書のノードの理由に、記録した時点のコミットの文書と、現在の文書の差分を足す。"""
+    if not mark:
+        return mark
+    stored = dict(node.links)
+    reasons = []
+    for reason in mark["reasons"]:
+        if "path" in reason:
+            entry = recorded_entry(recorded, node.uid, reason["parent"], stored.get(reason["parent"], ""))
+            diff, note = _document_diff(prov, reason["path"], reason["recorded_commit"], bool(entry and entry.get("fallback")))
+            reason = {**reason, "diff": diff, "diff_note": note}
+        reasons.append(reason)
+    return {**mark, "reasons": reasons}
+
+
+def _document_diff(prov, path, commit, fallback):
+    if fallback:
+        return None, "発言の時点の文書を取得できなかったため、差分は出せません（現在の内容から計算した値を保存しています）"
+    if not commit:
+        return None, "記録した時点のコミットがないため、差分は出せません"
+    out = history.diff_since(prov.repo, commit, path) if prov.inside_repo(path) else None
+    if out is None:
+        return None, "差分を取得できませんでした"
+    if not out.strip():
+        return None, "コミットと作業ツリーに差分がありません（記録した時点の文書に、コミットされていない内容が含まれていた可能性があります）"
+    return out, None
 
 
 def format_show(data):
@@ -169,8 +201,10 @@ def format_show(data):
         f"  場所: {location}",
         f"  原文の出どころ: {data['verbatim_ref'] or 'なし'}",
         f"  記録の時刻: {data['recorded_at']}",
-        f"  本文: {data['text']}",
     ]
+    if data.get("said_at"):
+        lines.append(f"  発言の時点: {data['said_at']}")
+    lines.append(f"  本文: {data['text']}")
     if data["parents"]:
         lines.append("  親:")
         for parent in data["parents"]:
@@ -188,12 +222,22 @@ def format_show(data):
         lines.append(f"  印: 覆される可能性あり（{mark['kind']}）")
         for reason in mark["reasons"]:
             lines.extend(f"    {line}" for line in reason_lines(reason))
+            lines.extend(f"    {line}" for line in _diff_lines(reason))
     else:
         lines.append("  印: なし")
     lines.append(f"  子: {', '.join(data['children']) if data['children'] else 'なし'}")
     lines.append("  経緯:")
     lines.extend(f"    {row['ts']} {row['op']}" for row in data["journal"])
     return "\n".join(lines)
+
+
+def _diff_lines(reason):
+    if "path" not in reason:
+        return []
+    if reason.get("diff"):
+        head = f"  差分（{commit_phrase(reason['recorded_commit'])} と現在の作業ツリー）:"
+        return [head, *(f"    {line}" for line in reason["diff"].rstrip("\n").split("\n"))]
+    return [f"  差分: {reason['diff_note']}"] if reason.get("diff_note") else []
 
 
 def documents(prov):
@@ -209,11 +253,14 @@ def documents(prov):
     for entry in prov.config()["documents"]:
         path = entry["path"]
         belonging = [node for node in nodes.values() if node.path == path and node.unit != UNIT_DOCUMENT]
+        text = prov.document_text(path)
+        before_introduction = prov.baseline_untagged(path, split_statements(text)) if text is not None else []
         result.append(
             {
                 "path": path,
                 "document": prov.document_node(path).uid,
                 "upstream": list(entry.get("upstream") or []),
+                "baseline_statements": len(before_introduction),
                 "marked": sorted(node.uid for node in belonging if node.uid in marked),
                 "unapproved_supplements": [
                     {"uid": node.uid, "text": _node_text(prov, node)}
@@ -229,6 +276,7 @@ def format_documents(data):
     lines = []
     for entry in data["documents"]:
         lines.append(f"文書 {entry['path']}（{entry['document']}）")
+        lines.append(f"  出所の記録なし（導入前）の記述: {entry['baseline_statements']}")
         if entry["marked"]:
             lines.append(f"  覆される可能性のあるノード: あり（{', '.join(entry['marked'])}）")
         else:

@@ -18,6 +18,8 @@ from ledger_flow.vocab import (
 REPORT_NO_TARGET = "承認が対象を持たない"
 REPORT_NO_PARENT = "整理が親を持たない"
 REPORT_BAD_ORIGIN = "出所が不正"
+REPORT_BAD_KEEPS = "維持の根拠が不正"
+REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
 
 
 @dataclass
@@ -54,6 +56,14 @@ class CheckResult:
         return "\n".join(lines)
 
 
+def valid_keeps(nodes, node):
+    """印の計算から外す条件を満たす keeps か。出所が承認で、keeps の各 UID のノードがあり、そのノードを対象に持つ。"""
+    if not node.keeps or node.origin != APPROVAL:
+        return False
+    targets = {uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET}
+    return all(uid in nodes and uid in targets for uid in node.keeps)
+
+
 def run_check(prov):
     """印の計算と出所の形の報告。ファイルは保存しない。"""
     nodes = prov.nodes()
@@ -78,7 +88,7 @@ def run_check(prov):
         if uid in stack:
             return None
         node = nodes[uid]
-        if node.state in INACTIVE_STATES or node.keeps:
+        if node.state in INACTIVE_STATES or valid_keeps(nodes, node):
             done[uid] = None
             return None
         stack.add(uid)
@@ -142,6 +152,14 @@ def _shape_reports(nodes):
     for uid in sorted(nodes):
         node = nodes[uid]
         parents = {parent for parent, _ in node.links}
+        if node.keeps and not valid_keeps(nodes, node):
+            reports.append(
+                {
+                    "kind": REPORT_BAD_KEEPS,
+                    "uid": uid,
+                    "detail": f"keeps が、承認のノードの、対象に持つノードを指していません: {'、'.join(node.keeps)}",
+                }
+            )
         if node.origin not in ORIGINS:
             if node.origin or not (node.unit == UNIT_DOCUMENT or node.baseline):
                 reports.append(
@@ -153,7 +171,16 @@ def _shape_reports(nodes):
                 )
         elif node.origin == APPROVAL:
             if not any(node.roles.get(parent) == ROLE_TARGET for parent in parents):
-                reports.append({"kind": REPORT_NO_TARGET, "uid": uid, "detail": "承認に、対象がありません"})
+                if node.said_at:
+                    reports.append(
+                        {
+                            "kind": REPORT_ORPHAN_APPROVAL,
+                            "uid": uid,
+                            "detail": f"導入前の承認（発言の時点 {node.said_at}）の、対象の提案が残っていません",
+                        }
+                    )
+                else:
+                    reports.append({"kind": REPORT_NO_TARGET, "uid": uid, "detail": "承認に、対象がありません"})
         elif node.origin == ORGANIZED and not parents:
             reports.append({"kind": REPORT_NO_PARENT, "uid": uid, "detail": "整理に、親がありません"})
     return reports

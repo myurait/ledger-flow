@@ -77,7 +77,7 @@ def test_A4_承認されていない補完を報告し承認が付くと消え�
 
 def test_A4_承認が取り下げられた補完は承認されていない補完に戻る(sample):
     u = sample.uids
-    sample.ledger("resolve", u["approval"], "--withdraw")
+    sample.withdraw(u["approval"])
     _, reports = sample.check()
     assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [u["plan"]]
 
@@ -108,7 +108,7 @@ def test_A4_8_すべての保存の操作が経緯のログに行を足す(sampl
     replacement = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し")
     _, row = run_and_count("resolve", answer, "--replaced-by", replacement)
     assert row["after"]["replaced_by"] == replacement
-    _, row = run_and_count("resolve", question, "--withdraw")
+    _, row = run_and_count("resolve", question, "--withdraw", "--ai-reason", "不要になった")
     assert row["after"]["state"] == "取り下げ"
 
 
