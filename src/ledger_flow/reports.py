@@ -6,6 +6,7 @@ from ledger_flow import journal
 from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
+    ORGANIZED,
     PRIMARY,
     ROLE_TARGET,
     STATE_VALID,
@@ -21,6 +22,7 @@ REPORT_LINK = "リンク"
 REPORT_UNAPPROVED = "承認されていない補完"
 REPORT_UNFOUNDED_RESAVE = "根拠の無い保存し直し"
 REPORT_JOURNAL_CHANGED = "経緯のログの変更"
+REPORT_UNCONFIRMED_ORGANIZE = "親との確認が無い整理の変更"
 
 SNIPPET_LIMIT = 40
 
@@ -35,6 +37,7 @@ def collect(prov):
     reports += _link_reports(prov, nodes)
     reports += _unapproved_supplement_reports(prov, nodes)
     reports += _unfounded_resave_reports(nodes, rows)
+    reports += _unconfirmed_organize_reports(nodes, rows)
     reports += _journal_reports(prov.store)
     return reports
 
@@ -163,6 +166,28 @@ def _unfounded_resave_reports(nodes, rows):
                 reports.append(
                     _report(REPORT_UNFOUNDED_RESAVE, uid, f"{parent_uid} へのリンクのフィンガープリントが、経緯のログに残る最後の値と違います")
                 )
+    return reports
+
+
+def _unconfirmed_organize_reports(nodes, rows):
+    pending = {}
+    for row in rows:
+        uid = row["uid"]
+        if row["op"] == "import" and row.get("before") is not None:
+            before_text = (row["before"] or {}).get("text")
+            after_text = (row.get("after") or {}).get("text")
+            if before_text != after_text:
+                pending.setdefault(uid, (before_text, after_text))
+        elif row["op"] == "resolve" and row.get("parents"):
+            pending.pop(uid, None)
+    reports = []
+    for uid in sorted(pending):
+        node = nodes.get(uid)
+        if node is not None and node.origin == ORGANIZED and node.state == STATE_VALID:
+            before_text, after_text = pending[uid]
+            reports.append(
+                _report(REPORT_UNCONFIRMED_ORGANIZE, uid, f"{_snippet(before_text)} → {_snippet(after_text)}")
+            )
     return reports
 
 
