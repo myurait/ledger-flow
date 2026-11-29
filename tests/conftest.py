@@ -16,11 +16,12 @@ def run_git(directory, *args):
     ).stdout
 
 
-def run_ledger(*args, cwd=None, env=None):
+def run_ledger(*args, cwd=None, env=None, input=None):
     return subprocess.run(
         [sys.executable, "-m", "ledger_flow", *args],
         cwd=cwd,
         env=env,
+        input=input,
         capture_output=True,
         text=True,
     )

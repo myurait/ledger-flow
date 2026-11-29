@@ -99,7 +99,35 @@ def _link_reports(prov, nodes):
         paths = {node.path} | ({node.text} if node.unit == UNIT_DOCUMENT else set())
         for path in sorted(item for item in paths if item and not prov.inside_repo(item)):
             reports.append(_report(REPORT_LINK, uid, f"文書のパスがリポジトリの外を指しています（取得していません）: {path}"))
+    reports += _cycle_reports(nodes)
     return reports
+
+
+def _cycle_reports(nodes):
+    """リンクをたどって自分に戻るノードごとに、戻る経路を 1 つ報告する。"""
+    reports = []
+    for start in sorted(nodes):
+        route = _route_back(nodes, start)
+        if route:
+            reports.append(_report(REPORT_LINK, start, f"リンクをたどると自分に戻ります: {' → '.join(route)}"))
+    return reports
+
+
+def _route_back(nodes, start):
+    came_from = {}
+    queue = [start]
+    while queue:
+        uid = queue.pop(0)
+        for parent_uid, _ in nodes[uid].links:
+            if parent_uid == start:
+                route = [uid]
+                while route[-1] != start:
+                    route.append(came_from[route[-1]])
+                return [*reversed(route), start]
+            if parent_uid in nodes and parent_uid not in came_from:
+                came_from[parent_uid] = uid
+                queue.append(parent_uid)
+    return None
 
 
 def _unapproved_supplement_reports(prov, nodes):
