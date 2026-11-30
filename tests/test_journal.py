@@ -66,11 +66,12 @@ def test_保存の操作を増やすとログの行も増える(sample):
     sample.ledger("ask", "--doc", "docs/rules.md", "--text", "もう1つの質問")
     approval = sample.withdraw(sample.uids["a5"])
     rows = journal.read_all(sample.store)
-    assert len(rows) == before + 3
-    assert rows[-1]["basis"] == approval
-    last = rows[-1]
+    assert len(rows) == before + 4
+    last = rows[-2]
+    assert last["basis"] == approval
     assert (last["op"], last["uid"]) == ("resolve", sample.uids["a5"])
     assert (last["before"]["state"], last["after"]["state"]) == ("有効", "取り下げ")
+    assert (rows[-1]["op"], rows[-1]["uid"]) == ("resolve", approval)
 
 
 def test_ログは複数のファイルの行をtsの順にまとめる(tmp_path):

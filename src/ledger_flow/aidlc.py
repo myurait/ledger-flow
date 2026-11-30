@@ -103,7 +103,8 @@ def import_record(prov, record):
 
     rows = []
     for file in sorted((record_dir / "audit").glob("*.md")):
-        rows += parse_audit(file.read_text(encoding="utf-8"), normalize_document_path(str(file.resolve()), prov.repo))
+        file_rel = normalize_document_path(str(file.resolve()), prov.repo)
+        rows += parse_audit(file.read_text(encoding="utf-8"), file_rel)
     answered_rows = _answer_rows(rows)
 
     lines = []

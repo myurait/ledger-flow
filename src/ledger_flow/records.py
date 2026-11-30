@@ -1,4 +1,4 @@
-from ledger_flow import history
+from ledger_flow import history, journal
 from ledger_flow.config import find_document_entry, normalize_document_path, save_config
 from ledger_flow.errors import LedgerError
 from ledger_flow.resolver import descendants
@@ -27,6 +27,8 @@ def doc_add(prov, path, upstream=()):
     config = prov.config()
     if any(entry.get("path") == path for entry in config["documents"]):
         raise LedgerError(f"文書はすでに登録されています: {path}")
+    if not prov.inside_repo(path):
+        raise LedgerError(f"文書がリポジトリの外を指しています: {path}")
     if not (prov.repo / path).is_file():
         raise LedgerError(f"文書のファイルがありません: {prov.repo / path}")
     for item in upstream:
@@ -69,6 +71,7 @@ def baseline_set(prov, commit=None):
     config = prov.config()
     config["baseline_commit"] = resolved
     save_config(prov.store, config)
+    journal.append(prov.store, "baseline", "", None, {"baseline_commit": resolved})
     return resolved
 
 

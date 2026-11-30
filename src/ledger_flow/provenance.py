@@ -317,7 +317,16 @@ class Provenance:
 
     def add_basis_for(self, node, uid):
         """承認のノードに、解消の根拠にしたノードの UID を足して保存する。"""
-        self._edit(node, {"basis_for": sorted({*node.basis_for, uid})})
+        before = node.basis_for
+        self._edit(node, {"basis_for": sorted({*before, uid})})
+        journal.append(
+            self.store,
+            "resolve",
+            node.uid,
+            {"basis_for": before},
+            {"basis_for": node.basis_for},
+            basis=uid,
+        )
 
     @staticmethod
     def _edit(node, attributes):

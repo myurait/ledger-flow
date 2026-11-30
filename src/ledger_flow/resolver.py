@@ -73,7 +73,7 @@ def _replace(prov, node, replaced_by):
             f"{node.uid} は {node.origin} のため、置き換え先は一次回答か承認のノードにしてください"
             f"（{replaced_by} は {target.origin or '出所なし'}）"
         )
-    prov.change_state(node, STATE_REPLACED, "resolve", replaced_by=replaced_by)
+    prov.change_state(node, STATE_REPLACED, "resolve", basis=target.uid, replaced_by=replaced_by)
     return f"置き換え済みにしました: {node.uid}（置き換え先 {replaced_by}）"
 
 

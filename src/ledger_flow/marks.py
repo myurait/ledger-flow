@@ -1,6 +1,6 @@
 import json
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from ledger_flow import journal, reports
 from ledger_flow.vocab import (
@@ -20,13 +20,6 @@ REPORT_NO_PARENT = "整理が親を持たない"
 REPORT_BAD_ORIGIN = "出所が不正"
 REPORT_BAD_BASIS = "解消の根拠が不正"
 REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
-
-
-@dataclass
-class _Mark:
-    revised: list = field(default_factory=list)
-    inherited: set = field(default_factory=set)
-    sources: set = field(default_factory=set)
 
 
 @dataclass
@@ -80,67 +73,68 @@ def run_check(prov):
         if node.prefix == PREFIX_STATEMENT and node.path:
             statements_of[node.path].append(node.uid)
 
-    done = {}
+    active = {
+        uid for uid, node in nodes.items() if node.state not in INACTIVE_STATES and not valid_basis_for(nodes, node)
+    }
 
-    def evaluate(uid, stack):
-        if uid in done:
-            return done[uid]
-        if uid in stack:
-            return None
+    revised = {}
+    for uid in active:
         node = nodes[uid]
-        if node.state in INACTIVE_STATES or valid_basis_for(nodes, node):
-            done[uid] = None
-            return None
-        stack.add(uid)
-        mark = _Mark()
-        inherited = set()
+        reasons = []
         for parent_uid, stored in node.links:
             if parent_uid not in nodes:
                 continue
             parent = nodes[parent_uid]
-            now = current(parent_uid)
-            if stored and stored != now:
-                entry = recorded_entry(recorded, uid, parent_uid, stored)
-                reason = {"kind": MARK_REVISED, "parent": parent_uid, "role": node.roles.get(parent_uid, "")}
-                if parent.unit == UNIT_DOCUMENT:
-                    reason["path"] = parent.text
-                    reason["recorded_commit"] = entry.get("commit") if entry else None
-                else:
-                    reason["recorded_text"] = entry.get("text") if entry else None
-                    reason["current_text"] = prov.body_of(parent)
-                mark.revised.append(reason)
-            parent_mark = evaluate(parent_uid, stack)
-            if parent_mark:
-                inherited |= parent_mark.sources
+            if not stored or stored == current(parent_uid):
+                continue
+            entry = recorded_entry(recorded, uid, parent_uid, stored)
+            reason = {"kind": MARK_REVISED, "parent": parent_uid, "role": node.roles.get(parent_uid, "")}
+            if parent.unit == UNIT_DOCUMENT:
+                reason["path"] = parent.text
+                reason["recorded_commit"] = entry.get("commit") if entry else None
+            else:
+                reason["recorded_text"] = entry.get("text") if entry else None
+                reason["current_text"] = prov.body_of(parent)
+            reasons.append(reason)
+        if reasons:
+            revised[uid] = sorted(reasons, key=lambda reason: reason["parent"])
+
+    above = {}
+    for uid in active:
+        node = nodes[uid]
+        uids = {parent_uid for parent_uid, _ in node.links}
         if node.unit == UNIT_DOCUMENT:
-            for statement_uid in statements_of.get(node.text, []):
-                statement_mark = evaluate(statement_uid, stack)
-                if statement_mark:
-                    inherited |= statement_mark.sources
-        stack.discard(uid)
-        inherited.discard(uid)
-        mark.revised.sort(key=lambda reason: reason["parent"])
-        mark.sources = set(inherited)
-        if mark.revised:
-            mark.sources.add(uid)
-        mark.inherited = inherited
-        done[uid] = mark if (mark.revised or inherited) else None
-        return done[uid]
+            uids.update(statements_of.get(node.text, []))
+        above[uid] = sorted(up for up in uids if up in active)
+
+    inherited = {uid: set() for uid in active}
+    changed = True
+    while changed:
+        changed = False
+        for uid in active:
+            gained = set()
+            for up in above[uid]:
+                gained |= inherited[up]
+                if up in revised:
+                    gained.add(up)
+            gained.discard(uid)
+            if not gained <= inherited[uid]:
+                inherited[uid] |= gained
+                changed = True
 
     marks = []
-    for uid in sorted(nodes):
-        mark = evaluate(uid, set())
-        if not mark:
+    for uid in sorted(active):
+        if uid not in revised and not inherited[uid]:
             continue
-        reasons = list(mark.revised)
-        reasons += [{"kind": MARK_ANCESTOR, "ancestor": source} for source in sorted(mark.inherited)]
+        reasons = list(revised.get(uid, []))
+        reasons += [{"kind": MARK_ANCESTOR, "ancestor": source} for source in sorted(inherited[uid])]
         node = nodes[uid]
         marks.append(
             {
                 "uid": uid,
                 "origin": node.origin,
                 "unit": node.unit,
-                "kind": MARK_REVISED if mark.revised else MARK_ANCESTOR,
+                "kind": MARK_REVISED if uid in revised else MARK_ANCESTOR,
                 "reasons": reasons,
             }
         )
