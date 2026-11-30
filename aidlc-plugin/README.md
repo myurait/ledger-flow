@@ -15,7 +15,9 @@ AI-DLC (awslabs/aidlc-workflows) のセンサーから、Python のツール `le
   1. `ledger aidlc import --record <記録ディレクトリ>` (保存されたパスから記録ディレクトリが分かるときだけ)
   2. `ledger import`
   3. `ledger check --json`
-- `ledger` が入っていない、または失敗したときも、ワーカーは終了コード 0 で終わり、その内容を `findings` に出す
+- 印か報告があるときは `pass` が偽になる。AI-DLC が AI に返すのは不合格の結果だけで、`advisory` のセンサーは不合格でも作業を止めない
+- `ledger` が入っていないときは、標準出力に何も出さず、終了コード 127 で終わる (AI-DLC は、ツールが無い場合の合格として記録する)
+- `ledger` が失敗したときは、`pass` を偽にして失敗の内容を `findings` に出し、終了コード 0 で終わる
 - `contributions/` で、Markdown の成果物と質問ファイルを作る既存のステージに、2 つのセンサーを足す
 - `memory/rules.md` で、全ステージに共通の規則 (前提の宣言、記述のタグ、一次回答と承認の分け方、印の扱い) を足す
 

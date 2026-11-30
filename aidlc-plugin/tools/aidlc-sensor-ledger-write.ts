@@ -1,12 +1,10 @@
-// aidlc-sensor-ledger-write.ts: advisory sensor (ledger-flow plugin).
-// Runs `ledger` to import the AI-DLC record and the documents, then prints the marks and reports of `ledger check --json`.
-// It always prints one JSON line and exits 0, so a missing or failing ledger never stops the work.
 // Self-contained on purpose: a plugin tool must not import a sibling file (the native engine imports this file and calls main).
 import { spawnSync } from "node:child_process";
 
 const SENSOR_ID = "ledger-write";
 const COMMAND_TIMEOUT_MS = 60_000;
-const NOT_INSTALLED = "ledgerが入っていないので、出所と因果の記録を行っていない";
+// AI-DLC records exit code 127 as a pass for a tool that is not installed.
+const EXIT_NOT_INSTALLED = 127;
 
 interface Result {
   pass: boolean;
@@ -45,6 +43,8 @@ interface Report {
 
 type Step = { ok: true; stdout: string } | { ok: false; notInstalled: boolean; message: string };
 
+const failed = (message: string): Result => ({ pass: false, findings: [message], findings_count: 1 });
+
 function parseFlags(argv: string[]): Flags {
   const out: Flags = {};
   for (let i = 0; i < argv.length; i++) {
@@ -55,7 +55,6 @@ function parseFlags(argv: string[]): Flags {
 
 const oneLine = (text: unknown): string => String(text).split(/\s+/).filter(Boolean).join(" ");
 
-// A record dir keeps the prefix of the given path, so an absolute path stays absolute.
 export function recordDirOf(outputPath: string): string | undefined {
   const normalized = outputPath.replace(/\\/g, "/");
   const match = /(?:^|\/)aidlc\/spaces\/[^/]+\/intents\/[^/]+(?=\/|$)/.exec(normalized);
@@ -72,7 +71,7 @@ function runLedger(args: string[]): Step {
   const child = spawnSync("ledger", args, { encoding: "utf8", timeout: COMMAND_TIMEOUT_MS });
   if (child.error) {
     const code = (child.error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") return { ok: false, notInstalled: true, message: NOT_INSTALLED };
+    if (code === "ENOENT") return { ok: false, notInstalled: true, message: "ledger が入っていない" };
     if (code === "ETIMEDOUT") return { ok: false, notInstalled: false, message: `ledger ${args.join(" ")} が ${COMMAND_TIMEOUT_MS / 1000} 秒で終わらなかった` };
     return { ok: false, notInstalled: false, message: `ledger ${args.join(" ")} を起動できなかった: ${child.error.message}` };
   }
@@ -132,7 +131,11 @@ export function main(argv: string[]): void {
   for (const args of commands) {
     const step = runLedger(args);
     if (!step.ok) {
-      print({ pass: true, findings: [step.message], findings_count: 0 });
+      if (step.notInstalled) {
+        process.exitCode = EXIT_NOT_INSTALLED;
+      } else {
+        print(failed(step.message));
+      }
       return;
     }
     if (args[0] === "check") checkOutput = step.stdout;
@@ -142,16 +145,11 @@ export function main(argv: string[]): void {
   try {
     parsed = JSON.parse(checkOutput);
   } catch {
-    print({ pass: true, findings: ["ledger check --json の出力をJSONとして取得できなかった"], findings_count: 0 });
+    print(failed("ledger check --json の出力をJSONとして取得できなかった"));
     return;
   }
-  const marks = parsed.marks ?? [];
-  const reports = parsed.reports ?? [];
-  print({
-    pass: true,
-    findings: [...marks.map(markLine), ...reports.map(reportLine)],
-    findings_count: marks.length,
-  });
+  const findings = [...(parsed.marks ?? []).map(markLine), ...(parsed.reports ?? []).map(reportLine)];
+  print({ pass: findings.length === 0, findings, findings_count: findings.length });
 }
 
 if (import.meta.main) main(process.argv.slice(2));

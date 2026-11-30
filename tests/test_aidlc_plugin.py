@@ -15,7 +15,6 @@ PLUGIN = Path(__file__).resolve().parent.parent / "aidlc-plugin"
 PHASES = ["ideation", "inception", "construction", "operation"]
 SENSOR_IDS = ["ledger-write", "ledger-gate"]
 ANCHORS = {"end-of-steps", "end-of-body", "after-preflight"}
-NOT_INSTALLED = "ledgerが入っていないので、出所と因果の記録を行っていない"
 
 # Markdown の成果物と質問ファイルを、記録ディレクトリの下に作るステージ。
 # 除いたもの: 初期化の 3 ステージ（エージェントが書く Markdown が無い）、
@@ -238,12 +237,12 @@ def fire(worker, tmp_path, bin_dir, output_path, check=None, fail=None, args=Non
     return done, calls
 
 
-def assert_one_json_line(done):
+def assert_one_json_line(done, passed=True):
     assert done.returncode == 0, done.stderr
     lines = done.stdout.splitlines()
     assert len(lines) == 1, done.stdout
     result = json.loads(lines[0])
-    assert result["pass"] is True
+    assert result["pass"] is passed
     assert isinstance(result["findings"], list)
     assert isinstance(result["findings_count"], int)
     return result
@@ -251,15 +250,23 @@ def assert_one_json_line(done):
 
 @pytest.mark.skipif(BUN is None, reason="bun が見つからない")
 class TestWorker:
-    def test_marks_and_reports_become_findings_and_pass_stays_true(self, worker, tmp_path, bin_dir):
+    def test_marks_and_reports_fail_the_sensor_and_become_findings(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, calls = fire(worker, tmp_path, bin_dir, REQ, check=CHECK_WITH_MARK)
-        result = assert_one_json_line(done)
+        result = assert_one_json_line(done, passed=False)
         assert result["findings"] == [MARK_LINE, ANCESTOR_LINE, REPORT_LINE]
-        assert result["findings_count"] == 2
+        assert result["findings_count"] == 3
         assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
 
-    def test_clean_check_gives_no_findings(self, worker, tmp_path, bin_dir):
+    def test_reports_only_fail_the_sensor(self, worker, tmp_path, bin_dir):
+        install_fake_ledger(bin_dir)
+        check = {"marks": [], "reports": [{"kind": "k", "uid": "u1", "detail": "d"}]}
+        done, _ = fire(worker, tmp_path, bin_dir, REQ, check=check)
+        result = assert_one_json_line(done, passed=False)
+        assert len(result["findings"]) == 1
+        assert result["findings_count"] == 1
+
+    def test_clean_check_passes_with_no_findings(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, _ = fire(worker, tmp_path, bin_dir, REQ)
         result = assert_one_json_line(done)
@@ -292,18 +299,17 @@ class TestWorker:
         assert result["findings"] == []
         assert calls == []
 
-    def test_missing_ledger(self, worker, tmp_path, bin_dir):
+    def test_missing_ledger_exits_127_with_empty_stdout(self, worker, tmp_path, bin_dir):
         done, calls = fire(worker, tmp_path, bin_dir, REQ)
-        result = assert_one_json_line(done)
-        assert result["findings"] == [NOT_INSTALLED]
-        assert result["findings_count"] == 0
+        assert done.returncode == 127, done.stderr
+        assert done.stdout == ""
         assert calls == []
 
     @pytest.mark.parametrize("failing", ["aidlc", "import", "check"])
     def test_failing_ledger(self, worker, tmp_path, bin_dir, failing):
         install_fake_ledger(bin_dir)
         done, calls = fire(worker, tmp_path, bin_dir, REQ, fail=failing)
-        result = assert_one_json_line(done)
+        result = assert_one_json_line(done, passed=False)
         assert len(result["findings"]) == 1
         assert "失敗した" in result["findings"][0]
         assert "エラー: 壊れた" in result["findings"][0]
@@ -312,10 +318,10 @@ class TestWorker:
     def test_check_output_that_is_not_json(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, _ = fire(worker, tmp_path, bin_dir, REQ, check="これはJSONではない")
-        result = assert_one_json_line(done)
+        result = assert_one_json_line(done, passed=False)
         assert len(result["findings"]) == 1
         assert "JSON" in result["findings"][0]
-        assert result["findings_count"] == 0
+        assert result["findings_count"] == 1
 
     def test_missing_output_path(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
