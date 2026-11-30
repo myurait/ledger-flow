@@ -189,6 +189,8 @@ def _run_with_provenance(args, prov):
             ref = ref or source
         elif args.text is None:
             raise LedgerError("--text か --prompt のどちらかが要ります")
+        if not text.strip():
+            raise LedgerError("回答・承認の本文が空です。保存しません")
         print(
             records.answer(
                 prov, args.origin, text, args.to, args.premise, args.doc, ref,

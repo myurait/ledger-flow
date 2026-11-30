@@ -33,7 +33,7 @@ def normalize_document_path(value, repo):
         except ValueError:
             raise LedgerError(f"文書がリポジトリの外にあります: {value}") from None
     normalized = posixpath.normpath(path.as_posix())
-    if normalized.startswith("..") or normalized == ".":
+    if ".." in path.parts or normalized == ".":
         raise LedgerError(f"文書のパスが不正です: {value}")
     return normalized
 
