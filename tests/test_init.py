@@ -49,6 +49,14 @@ def test_gitignoreに3行が足される(git_repo):
     assert lines == ["__pycache__/", "provenance/.clone-id", "provenance/.view/", "provenance/.inbox/"]
 
 
+def test_gitattributesにノードを生成されたファイルとして宣言する行が足される(git_repo):
+    (git_repo / ".gitattributes").write_text("*.png binary\n", encoding="utf-8")
+    run_ledger("init", cwd=git_repo)
+    run_ledger("init", cwd=git_repo)
+    lines = (git_repo / ".gitattributes").read_text(encoding="utf-8").splitlines()
+    assert lines == ["*.png binary", "provenance/** linguist-generated=true"]
+
+
 def test_初期化は2回実行しても壊れない(git_repo):
     run_ledger("init", cwd=git_repo)
     first = snapshot(git_repo)
@@ -67,6 +75,7 @@ def test_store指定の保存場所に作る(git_repo, tmp_path):
     assert result.returncode == 0, result.stderr
     assert (store / "QA" / ".doorstop.yml").is_file()
     assert not (git_repo / ".gitignore").exists()
+    assert not (git_repo / ".gitattributes").exists()
 
 
 def test_環境変数で保存場所を指定できる(git_repo, tmp_path):

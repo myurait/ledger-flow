@@ -36,8 +36,13 @@ def init_store(store, repo=None):
     created.extend(_create_documents(store))
 
     repo = Path(repo) if repo else store.parent
-    if _add_gitignore_lines(repo, store):
-        created.append(".gitignore")
+    relative = _relative_to_repo(repo, store)
+    if relative is not None:
+        ignored = [f"{relative}/.clone-id", f"{relative}/.view/", f"{relative}/.inbox/"]
+        if _add_lines(repo / ".gitignore", ignored):
+            created.append(".gitignore")
+        if _add_lines(repo / ".gitattributes", [f"{relative}/** linguist-generated=true"]):
+            created.append(".gitattributes")
     return created
 
 
@@ -66,23 +71,20 @@ def _save_document_config(config):
     )
 
 
-def _add_gitignore_lines(repo, store):
+def _relative_to_repo(repo, store):
     try:
-        relative = store.resolve().relative_to(repo.resolve())
+        return store.resolve().relative_to(repo.resolve()).as_posix()
     except ValueError:
-        return False
-    wanted = [
-        f"{relative.as_posix()}/.clone-id",
-        f"{relative.as_posix()}/.view/",
-        f"{relative.as_posix()}/.inbox/",
-    ]
-    gitignore = repo / ".gitignore"
-    text = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
+        return None
+
+
+def _add_lines(path, wanted):
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
     present = set(text.splitlines())
     missing = [line for line in wanted if line not in present]
     if not missing:
         return False
     if text and not text.endswith("\n"):
         text += "\n"
-    gitignore.write_text(text + "\n".join(missing) + "\n", encoding="utf-8")
+    path.write_text(text + "\n".join(missing) + "\n", encoding="utf-8")
     return True
