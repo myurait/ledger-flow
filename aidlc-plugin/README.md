@@ -1,0 +1,39 @@
+# ledger-flow の AI-DLC plugin
+
+AI-DLC (awslabs/aidlc-workflows) のセンサーから、Python のツール `ledger` を起動するための薄い plugin です。AI-DLC の `core/` は編集せず、センサー・ステージへの追加・規則だけを足します。
+
+## 状態
+
+**AI-DLC の実物では未確認の下書きです。** AI-DLC のタグ `v2.11.5` の文書と、plugin の見本 `plugins/test-pro/` の書式に合わせて作りました。AI-DLC を入れたプロジェクトでは、動かしていません。上流の公式の手順 (`aidlc plugin validate`・`build`・`test`) での確認も、まだです。
+
+## 何をするか
+
+- センサー `ledger-write` (保存で起動): 成果物と質問ファイルの保存のたびに、取り込みと検査を起動する
+- センサー `ledger-gate` (ゲートで起動): ゲートの直前に、取り込みと検査を起動する
+- どちらも `advisory` で、作業を止めない。印や報告は `findings` に 1 行ずつ出る
+- ワーカーは、次の順に `ledger` を起動する
+  1. `ledger aidlc import --record <記録ディレクトリ>` (保存されたパスから記録ディレクトリが分かるときだけ)
+  2. `ledger import`
+  3. `ledger check --json`
+- `ledger` が入っていない、または失敗したときも、ワーカーは終了コード 0 で終わり、その内容を `findings` に出す
+- `contributions/` で、Markdown の成果物と質問ファイルを作る既存のステージに、2 つのセンサーを足す
+- `memory/rules.md` で、全ステージに共通の規則 (前提の宣言、記述のタグ、一次回答と承認の分け方、印の扱い) を足す
+
+## 構成
+
+```
+aidlc-plugin/
+├── .aidlc-plugin/plugin.json
+├── sensors/aidlc-ledger-write.md, aidlc-ledger-gate.md
+├── tools/aidlc-sensor-ledger-write.ts, aidlc-sensor-ledger-gate.ts
+├── contributions/<phase>/<stage>.md
+└── memory/rules.md
+```
+
+## 前提
+
+- AI-DLC のセンサーが on であること
+- 導入先に `ledger` コマンド (ledger-flow のツール) が入っていて、`provenance/` が作ってあること
+- plugin とツールは同じバージョン番号でリリースする (`design/11_統合の管理.md`)
+
+試験は、リポジトリの `tests/test_aidlc_plugin.py` にあります。
