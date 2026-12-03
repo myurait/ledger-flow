@@ -35,7 +35,7 @@ def test_条件1_改定の前に記録した承認を根拠にするとエラー
     assert u["fr1"] in message and u["doc_requirements"] in message
     assert snapshot(sample.store) == before
     marks, _ = sample.check()
-    assert marks[u["a5"]]["kind"] == REVISED
+    assert marks[u["a5"]]["reasons"]
 
 
 def test_条件1_改定された親の一部だけを前提にした承認はどの親が足りないかを示してエラーになる(sample):

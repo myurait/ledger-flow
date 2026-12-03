@@ -119,9 +119,8 @@ def test_A3_2_ノードごとに出所と印の有無が出る(sample):
     for key in expected_origin:
         assert (MARK_LABEL in line_of(text, u[key])) is (key in marked), key
 
-    assert f"前提の{u['fr1']}が改定された" in line_of(text, u["q5"])
-    ancestor_ids = "、".join(sorted([u["a5"], u["q5"]]))
-    assert f"上位の{ancestor_ids}が失効した" in line_of(text, u["br1_1"])
+    assert line_of(text, u["q5"]).endswith("⚠ 失効")
+    assert line_of(text, u["br1_1"]).endswith("⚠ 失効")
 
     by_uid = {}
     stack = [tree(sample, u["approval"], "--up")]
@@ -130,7 +129,7 @@ def test_A3_2_ノードごとに出所と印の有無が出る(sample):
         by_uid[entry["uid"]] = entry
         stack.extend(entry["children"])
     assert by_uid[u["a5"]]["origin"] == "承認"
-    assert by_uid[u["a5"]]["mark"]["kind"] == "premise-revised"
+    assert by_uid[u["a5"]]["mark"]["reasons"]
     assert by_uid[u["fr1"]]["mark"] is None
 
 
@@ -164,20 +163,21 @@ def test_A3_3_印の理由に記録した時点の文と現在の文が並ぶ(sa
     block = text.split("  親:\n")[1].split("  印:")[0]
     assert f"{u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in block
     reasons = text.split("  印:")[1]
-    assert f"前提が改定された: {u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in reasons
-    assert f"上位の失効: {u['q5']}" in reasons
+    assert f"改定された上位: {u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in reasons
+    assert u["q5"] not in reasons
 
     data = json.loads(sample.ledger("show", u["a5"], "--json"))
-    reason = next(item for item in data["mark"]["reasons"] if item["kind"] == "premise-revised" and item["parent"] == u["fr1"])
+    reason = next(item for item in data["mark"]["reasons"] if item["parent"] == u["fr1"])
     assert (reason["recorded_text"], reason["current_text"]) == (FR1_TEXT, NEW_FR1_TEXT)
 
 
-def test_A3_3_上位の失効印の理由は上位のUIDが出る(sample):
+def test_A3_3_下位として失効したノードの印には理由が付かない(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     text = sample.ledger("show", u["br1_1"])
-    assert "印: 失効（上位の失効）" in text
-    assert f"上位の失効: {u['a5']}" in text
+    assert "印: 失効\n" in text
+    assert "改定された上位" not in text
+    assert json.loads(sample.ledger("show", u["br1_1"], "--json"))["mark"]["reasons"] == []
 
 
 def test_A3_3_親が文書のノードのときは文ではなく文書のパスと記録した時点のコミットが出る(sample):
@@ -188,7 +188,7 @@ def test_A3_3_親が文書のノードのときは文ではなく文書のパス
 
     committed = sample.ledger("show", after_commit)
     assert f"{u['doc_requirements']}（前提） 文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in committed
-    assert f"前提が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in committed
+    assert f"改定された上位: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in committed
 
     uncommitted = sample.ledger("show", u["a5"])
     assert f"{u['doc_requirements']}（前提） 文書 docs/requirements.md（記録した時点のコミットなし）" in uncommitted

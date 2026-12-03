@@ -6,9 +6,6 @@ from ledger_flow import journal, reports
 from ledger_flow.vocab import (
     APPROVAL,
     INACTIVE_STATES,
-    MARK_ANCESTOR,
-    MARK_LABELS,
-    MARK_REVISED,
     ORGANIZED,
     ORIGINS,
     PREFIX_STATEMENT,
@@ -39,9 +36,7 @@ class CheckResult:
             return "失効したノードも、出所の形の報告もありません。"
         lines = []
         for mark in self.marks:
-            lines.append(
-                f"失効（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
-            )
+            lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
         for report in self.reports:
@@ -89,7 +84,7 @@ def run_check(prov):
             if not stored or stored == current(parent_uid):
                 continue
             entry = recorded_entry(recorded, uid, parent_uid, stored)
-            reason = {"kind": MARK_REVISED, "parent": parent_uid, "role": node.roles.get(parent_uid, "")}
+            reason = {"parent": parent_uid, "role": node.roles.get(parent_uid, "")}
             if parent.unit == UNIT_DOCUMENT:
                 reason["path"] = parent.text
                 reason["recorded_commit"] = entry.get("commit") if entry else None
@@ -127,16 +122,13 @@ def run_check(prov):
     for uid in sorted(active):
         if uid not in revised and not inherited[uid]:
             continue
-        reasons = list(revised.get(uid, []))
-        reasons += [{"kind": MARK_ANCESTOR, "ancestor": source} for source in sorted(inherited[uid])]
         node = nodes[uid]
         marks.append(
             {
                 "uid": uid,
                 "origin": node.origin,
                 "unit": node.unit,
-                "kind": MARK_REVISED if uid in revised else MARK_ANCESTOR,
-                "reasons": reasons,
+                "reasons": revised.get(uid, []),
             }
         )
     return CheckResult(marks, _shape_reports(nodes) + reports.collect(prov))
@@ -205,16 +197,14 @@ def commit_phrase(commit):
 
 def reason_lines(reason):
     """印の理由 1 つを、テキストの行にする。"""
-    if reason["kind"] == MARK_REVISED:
-        head = f"前提が改定された: {reason['parent']}（{reason['role']}）"
-        if "path" in reason:
-            return [f"{head}文書 {reason['path']}（{commit_phrase(reason['recorded_commit'])}）"]
-        return [
-            head,
-            f"  記録した時点: {one_line(reason['recorded_text'])}",
-            f"  現在: {one_line(reason['current_text'])}",
-        ]
-    return [f"上位の失効: {reason['ancestor']}"]
+    head = f"改定された上位: {reason['parent']}（{reason['role']}）"
+    if "path" in reason:
+        return [f"{head}文書 {reason['path']}（{commit_phrase(reason['recorded_commit'])}）"]
+    return [
+        head,
+        f"  記録した時点: {one_line(reason['recorded_text'])}",
+        f"  現在: {one_line(reason['current_text'])}",
+    ]
 
 
 def one_line(text):

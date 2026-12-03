@@ -1,7 +1,7 @@
 """答え直し（ledger answer --replaces）と、付け替えを伴う承認での維持（13_コマンドとファイルの形.md の 7 章）。"""
 
 from sample import BR_TEXT, FR1_TEXT
-from test_resolve import ANCESTOR, NEW_BR_TEXT, NEW_FR1_TEXT, REVISED, kinds_of, last_row, node_of, rewrite, snapshot
+from test_resolve import DOWNSTREAM, NEW_BR_TEXT, NEW_FR1_TEXT, REVISED, kinds_of, last_row, node_of, rewrite, snapshot
 from test_resolve import keep_q5
 
 
@@ -120,15 +120,15 @@ def test_答え直しの流れを通す_設計5章の5(sample):
     marks, reports = sample.check()
     assert reports == []
     assert kinds_of(marks) == {
-        u["q5"]: REVISED, u["a5"]: REVISED, u["br1_1"]: ANCESTOR, u["plan"]: ANCESTOR,
-        u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["q5"]: REVISED, u["a5"]: REVISED, u["br1_1"]: DOWNSTREAM, u["plan"]: DOWNSTREAM,
+        u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
 
     keep_q5(sample)
     marks, _ = sample.check()
     assert kinds_of(marks) == {
-        u["a5"]: REVISED, u["br1_1"]: ANCESTOR, u["plan"]: ANCESTOR,
-        u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["a5"]: REVISED, u["br1_1"]: DOWNSTREAM, u["plan"]: DOWNSTREAM,
+        u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
 
     new = sample.ledger(
@@ -140,14 +140,14 @@ def test_答え直しの流れを通す_設計5章の5(sample):
     assert reports == []
     assert new not in marks
     assert kinds_of(marks) == {
-        u["br1_1"]: REVISED, u["plan"]: ANCESTOR, u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["br1_1"]: REVISED, u["plan"]: DOWNSTREAM, u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
-    assert [(r["parent"], r["role"]) for r in marks[u["br1_1"]]["reasons"] if r["kind"] == REVISED] == [(u["a5"], "前提")]
+    assert [(r["parent"], r["role"]) for r in marks[u["br1_1"]]["reasons"]] == [(u["a5"], "前提")]
 
     rewrite(sample, "docs/rules.md", BR_TEXT, NEW_BR_TEXT)
     marks, _ = sample.check()
     assert kinds_of(marks) == {
-        u["br1_1"]: REVISED, u["plan"]: REVISED, u["approval"]: REVISED, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["br1_1"]: REVISED, u["plan"]: REVISED, u["approval"]: REVISED, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
 
     sample.ledger(
@@ -156,7 +156,7 @@ def test_答え直しの流れを通す_設計5章の5(sample):
     marks, reports = sample.check()
     assert reports == []
     assert u["br1_1"] not in marks
-    assert kinds_of(marks) == {u["plan"]: REVISED, u["approval"]: REVISED, u["doc_plan"]: ANCESTOR}
+    assert kinds_of(marks) == {u["plan"]: REVISED, u["approval"]: REVISED, u["doc_plan"]: DOWNSTREAM}
     moved = node_of(sample, u["br1_1"])
     assert set(moved["links"]) == {new}
     assert moved["links"] == moved["fingerprints"]

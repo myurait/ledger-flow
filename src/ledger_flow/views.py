@@ -6,8 +6,6 @@ from ledger_flow.marks import commit_phrase, index_recorded, one_line, reason_li
 from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
-    MARK_LABELS,
-    MARK_REVISED,
     PREFIX_STATEMENT,
     ROLE_TARGET,
     STATE_VALID,
@@ -39,19 +37,6 @@ def _children_map(nodes):
 
 def _node_text(prov, node):
     return node.text if node.unit == UNIT_DOCUMENT else prov.body_of(node)
-
-
-def _mark_summary(mark):
-    clauses = []
-    ancestors = []
-    for reason in mark["reasons"]:
-        if reason["kind"] == MARK_REVISED:
-            clauses.append(f"{reason['role']}の{reason['parent']}が改定された")
-        else:
-            ancestors.append(reason["ancestor"])
-    if ancestors:
-        clauses.append(f"上位の{'、'.join(ancestors)}が失効した")
-    return "／".join(clauses)
 
 
 def tree(prov, uid, up=False):
@@ -94,7 +79,7 @@ def _tree_line(entry):
         text = text[:TREE_TEXT_LIMIT] + "…"
     line = f"{entry['uid']} [{label}] {text}"
     if entry["mark"]:
-        line += f"   ⚠ 失効: {_mark_summary(entry['mark'])}"
+        line += "   ⚠ 失効"
     if entry["repeated"]:
         line += "   （この枝で既出）"
     return line
@@ -220,7 +205,7 @@ def format_show(data):
         lines.append("  親: なし")
     mark = data["mark"]
     if mark:
-        lines.append(f"  印: 失効（{MARK_LABELS[mark['kind']]}）")
+        lines.append("  印: 失効")
         for reason in mark["reasons"]:
             lines.extend(f"    {line}" for line in reason_lines(reason))
             lines.extend(f"    {line}" for line in _diff_lines(reason))
