@@ -214,7 +214,7 @@ def test_A6_3_発言の日付より後に上位の文書が改定されている
     fresh = history.answer(AFTER_D3, SAID_2, "承認", "--premise", doc)
 
     marks, _ = sample.check()
-    assert marks[stale]["kind"] == "親が改定された"
+    assert marks[stale]["kind"] == "premise-revised"
     assert [reason["parent"] for reason in marks[stale]["reasons"]] == [doc]
     assert fresh not in marks
 
@@ -234,7 +234,7 @@ def test_A6_3_発言の時点の文書を取得できなかった回答は差分
     sample = history.sample
     uid = history.answer(BEFORE_D1)
     (sample.repo / "docs/requirements.md").write_text(REQUIREMENTS_V3 + "- 追加の要件\n", encoding="utf-8")
-    assert sample.check()[0][uid]["kind"] == "親が改定された"
+    assert sample.check()[0][uid]["kind"] == "premise-revised"
     assert "差分: 発言の時点の文書を取得できなかったため、差分は出せません" in sample.ledger("show", uid)
     assert json.loads(sample.ledger("show", uid, "--json"))["mark"]["reasons"][0]["diff"] is None
 
