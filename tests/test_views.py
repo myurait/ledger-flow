@@ -6,7 +6,7 @@ from conftest import run_git, run_ledger
 from sample import FR1_TEXT
 from test_marks import NEW_FR1_TEXT, rewrite_fr1, snapshot
 
-MARK_LABEL = "覆った"
+MARK_LABEL = "失効"
 
 
 def tree(sample, uid, *options):
@@ -121,7 +121,7 @@ def test_A3_2_ノードごとに出所と印の有無が出る(sample):
 
     assert f"前提の{u['fr1']}が改定された" in line_of(text, u["q5"])
     ancestor_ids = "、".join(sorted([u["a5"], u["q5"]]))
-    assert f"上位の{ancestor_ids}が覆った" in line_of(text, u["br1_1"])
+    assert f"上位の{ancestor_ids}が失効した" in line_of(text, u["br1_1"])
 
     by_uid = {}
     stack = [tree(sample, u["approval"], "--up")]
@@ -165,19 +165,19 @@ def test_A3_3_印の理由に記録した時点の文と現在の文が並ぶ(sa
     assert f"{u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in block
     reasons = text.split("  印:")[1]
     assert f"前提が改定された: {u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in reasons
-    assert f"上位が覆った: {u['q5']}" in reasons
+    assert f"上位の失効: {u['q5']}" in reasons
 
     data = json.loads(sample.ledger("show", u["a5"], "--json"))
     reason = next(item for item in data["mark"]["reasons"] if item["kind"] == "premise-revised" and item["parent"] == u["fr1"])
     assert (reason["recorded_text"], reason["current_text"]) == (FR1_TEXT, NEW_FR1_TEXT)
 
 
-def test_A3_3_上位が覆った印の理由は上位のUIDが出る(sample):
+def test_A3_3_上位の失効印の理由は上位のUIDが出る(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     text = sample.ledger("show", u["br1_1"])
-    assert "印: 覆った（上位が覆った）" in text
-    assert f"上位が覆った: {u['a5']}" in text
+    assert "印: 失効（上位の失効）" in text
+    assert f"上位の失効: {u['a5']}" in text
 
 
 def test_A3_3_親が文書のノードのときは文ではなく文書のパスと記録した時点のコミットが出る(sample):
@@ -247,8 +247,8 @@ def test_A3_4_文書ごとに印の有無と承認されていない補完が出
 
     text = sample.ledger("docs")
     assert "文書 docs/requirements.md" in text
-    assert "覆ったノード: なし" in text
-    assert f"覆ったノード: あり（{', '.join(by_path['docs/plan.md']['marked'])}）" in text
+    assert "失効したノード: なし" in text
+    assert f"失効したノード: あり（{', '.join(by_path['docs/plan.md']['marked'])}）" in text
     assert f"{unapproved} キーの形式を UUID にするか" in text
 
 

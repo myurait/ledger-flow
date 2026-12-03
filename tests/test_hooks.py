@@ -166,7 +166,7 @@ def test_A5_3_対象の文書の保存後に取り込みと検査が動き結果
     context = output["additionalContext"]
     assert sample.uids["fr1"] in context
     assert "本文を文書に合わせて保存しました" in context
-    assert "覆った" in context
+    assert "失効" in context
     assert sample.uids["q5"] in context
     assert json.loads(sample.ledger("show", sample.uids["fr1"], "--json"))["text"] == "検索の単位は投稿とコメントにする。"
 
@@ -254,7 +254,7 @@ def test_A5_stopは印があればノードのUIDと種類を表示し止めな�
     output = json.loads(result.stdout)
     assert set(output) == {"systemMessage"}
     assert sample.uids["q5"] in output["systemMessage"]
-    assert "前提が改定された" in output["systemMessage"]
+    assert "前提の改定" in output["systemMessage"]
 
 
 def test_A5_stopは印が無ければ何も出さない(sample):

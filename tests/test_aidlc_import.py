@@ -408,7 +408,7 @@ def test_回答の時点の上位の文書の内容から計算したフィン�
     assert req not in {reason.get("parent") for reason in marks[no_row["uid"]]["reasons"]}
 
 
-def test_取り込んだ後に上位の文書を書き直すと取り込んだ回答に覆ったの印が立つ(record):
+def test_取り込んだ後に上位の文書を書き直すと取り込んだ回答に失効の印が立つ(record):
     record.run()
     assert record.marks() == {}
 
@@ -421,7 +421,7 @@ def test_取り込んだ後に上位の文書を書き直すと取り込んだ�
         assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"] if r["kind"] == "premise-revised"}, tag
     approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
     assert marks[approval["uid"]]["kind"] == "premise-revised"
-    assert "覆った（前提が改定された）" in record.sample.ledger("check")
+    assert "失効（前提の改定）" in record.sample.ledger("check")
 
 
 def test_記録ディレクトリが無ければエラーになる(record):

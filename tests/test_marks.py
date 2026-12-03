@@ -8,7 +8,7 @@ from sample import FR1_TEXT, UNCONFIRMED_ORGANIZE, Sample
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
 REVISED = "premise-revised"
-ANCESTOR = "upstream-overturned"
+ANCESTOR = "upstream-invalidated"
 
 
 def check(sample):
@@ -38,7 +38,7 @@ def test_上位が改定されていなければ印も報告も出ない(sample)
     assert reports == []
 
 
-def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち下流に上位が覆った印が立つ(sample):
+def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち下流に上位の失効印が立つ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     sample.ledger("import")
@@ -70,8 +70,8 @@ def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち
 def test_A2_3_印の理由は取得できる形で出力される(sample):
     rewrite_fr1(sample.repo)
     text = sample.ledger("check")
-    assert "覆った（前提が改定された）" in text
-    assert "覆った（上位が覆った）" in text
+    assert "失効（前提の改定）" in text
+    assert "失効（上位の失効）" in text
     assert FR1_TEXT in text
     assert NEW_FR1_TEXT in text
 
@@ -259,7 +259,7 @@ def test_印や報告があっても終了コードは0で出力は日本語に�
         prov.create_node("QA", text="対象なし", origin="承認", unit="記述", parents=[], op="answer")
     result = run_ledger("check", "--store", str(sample.store), "--repo", str(sample.repo))
     assert result.returncode == 0, result.stderr
-    assert "覆った" in result.stdout
+    assert "失効" in result.stdout
     assert "報告（承認が対象を持たない）" in result.stdout
 
     as_json = run_ledger("check", "--json", "--store", str(sample.store), "--repo", str(sample.repo))
