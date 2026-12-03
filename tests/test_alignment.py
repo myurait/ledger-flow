@@ -9,7 +9,6 @@ from ledger_flow import journal
 from ledger_flow.config import normalize_document_path
 from ledger_flow.errors import LedgerError
 from ledger_flow.provenance import open_provenance
-from ledger_flow.vocab import MARK_ANCESTOR, MARK_REVISED
 from sample import tag_statement
 from test_aidlc_import import AUDIT, RECORD, build
 
@@ -210,13 +209,11 @@ def test_循環のある構成の印はノードの名前の並びに依らず�
     answer, statement, marks = cycle_marks(sample, names)
     document = sample.uids["doc_rules"]
 
-    assert marks[answer]["kind"] == MARK_REVISED
-    assert [reason["kind"] for reason in marks[answer]["reasons"]] == [MARK_REVISED]
-    assert marks[answer]["reasons"][0]["parent"] == document
-    assert marks[statement]["kind"] == MARK_ANCESTOR
-    assert marks[statement]["reasons"] == [{"kind": MARK_ANCESTOR, "ancestor": answer}]
-    assert marks[document]["kind"] == MARK_ANCESTOR
-    assert marks[document]["reasons"] == [{"kind": MARK_ANCESTOR, "ancestor": answer}]
+    assert [reason["parent"] for reason in marks[answer]["reasons"]] == [document]
+    assert statement in marks
+    assert marks[statement]["reasons"] == []
+    assert document in marks
+    assert marks[document]["reasons"] == []
 
 
 def test_循環のある構成の印の集合は名前を入れ替えても変わらない(sample_template, tmp_path):
@@ -229,5 +226,5 @@ def test_循環のある構成の印の集合は名前を入れ替えても変�
         sample = sample_template.moved_to(destination)
         answer, statement, marks = cycle_marks(sample, names)
         label = {answer: "answer", statement: "statement"}
-        results.append({(label.get(uid, uid), mark["kind"]) for uid, mark in marks.items()})
+        results.append({(label.get(uid, uid), bool(mark["reasons"])) for uid, mark in marks.items()})
     assert results[0] == results[1]

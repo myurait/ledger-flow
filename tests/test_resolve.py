@@ -6,8 +6,8 @@ from sample import BR_TEXT, FR1_TEXT
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
 NEW_BR_TEXT = "投稿グループごとに一意のキーを持つ。"
-REVISED = "premise-revised"
-ANCESTOR = "upstream-invalidated"
+REVISED = "理由あり"
+DOWNSTREAM = "理由なし"
 
 
 def rewrite(sample, path, old, new):
@@ -21,7 +21,7 @@ def snapshot(directory):
 
 
 def kinds_of(marks):
-    return {uid: mark["kind"] for uid, mark in marks.items()}
+    return {uid: REVISED if mark["reasons"] else DOWNSTREAM for uid, mark in marks.items()}
 
 
 def node_of(sample, uid):
@@ -85,7 +85,7 @@ def test_A4_4_ノードのファイルのリンクのフィンガープリント
     marks, reports = sample.check()
     assert [(r["kind"], r["uid"]) for r in reports] == [("根拠の無い保存し直し", u["a5"])]
     assert u["fr1"] in reports[0]["detail"]
-    assert marks[u["a5"]]["kind"] == REVISED
+    assert marks[u["a5"]]["reasons"]
 
 
 def test_A4_4_正しい解消の後には根拠の無い保存し直しが報告されない(sample):
@@ -106,22 +106,22 @@ def test_A4_5_上のノードを維持にすると下のノードの印が消え
     marks, reports = sample.check()
     assert reports == []
     assert kinds_of(marks) == {
-        u["q5"]: REVISED, u["a5"]: REVISED, u["br1_1"]: ANCESTOR, u["plan"]: ANCESTOR,
-        u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["q5"]: REVISED, u["a5"]: REVISED, u["br1_1"]: DOWNSTREAM, u["plan"]: DOWNSTREAM,
+        u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
 
     keep_q5(sample)
     marks, _ = sample.check()
     assert kinds_of(marks) == {
-        u["a5"]: REVISED, u["br1_1"]: ANCESTOR, u["plan"]: ANCESTOR,
-        u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["a5"]: REVISED, u["br1_1"]: DOWNSTREAM, u["plan"]: DOWNSTREAM,
+        u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
 
     approval = sample.ledger(
         "answer", "--origin", "承認", "--to", u["a5"], "--premise", u["fr1"], "--doc", "docs/rules.md", "--text", "維持してよい",
     )
     marks, _ = sample.check()
-    assert approval in marks and marks[approval]["kind"] == ANCESTOR
+    assert approval in marks and marks[approval]["reasons"] == []
 
     sample.ledger("resolve", u["a5"], "--keep", "--by", approval)
     marks, reports = sample.check()
@@ -134,7 +134,7 @@ def test_A4_5_上のノードを維持にすると下のノードの印が消え
     assert node_of(sample, approval)["basis_for"] == [u["a5"]]
 
 
-def test_A4_5_上のノードを答え直すと直接の子の印が前提が改定されたに変わる(sample):
+def test_A4_5_上のノードを答え直すと直接の子の印に改定された親が理由として出る(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
     keep_q5(sample)
@@ -148,27 +148,26 @@ def test_A4_5_上のノードを答え直すと直接の子の印が前提が改
     marks, reports = sample.check()
     assert reports == []
     assert kinds_of(marks) == {
-        u["br1_1"]: REVISED, u["plan"]: ANCESTOR, u["approval"]: ANCESTOR, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["br1_1"]: REVISED, u["plan"]: DOWNSTREAM, u["approval"]: DOWNSTREAM, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
-    assert [(r["parent"], r["role"]) for r in marks[u["br1_1"]]["reasons"] if r["kind"] == REVISED] == [(u["a5"], "前提")]
+    assert [(r["parent"], r["role"]) for r in marks[u["br1_1"]]["reasons"]] == [(u["a5"], "前提")]
     assert node_of(sample, u["a5"])["state"] == "置き換え済み"
     assert node_of(sample, u["a5"])["replaced_by"] == new_answer
 
     rewrite(sample, "docs/rules.md", BR_TEXT, NEW_BR_TEXT)
     marks, _ = sample.check()
     assert kinds_of(marks) == {
-        u["br1_1"]: REVISED, u["plan"]: REVISED, u["approval"]: REVISED, u["doc_rules"]: ANCESTOR, u["doc_plan"]: ANCESTOR,
+        u["br1_1"]: REVISED, u["plan"]: REVISED, u["approval"]: REVISED, u["doc_rules"]: DOWNSTREAM, u["doc_plan"]: DOWNSTREAM,
     }
     sample.ledger(
         "resolve", u["br1_1"], "--rewritten", "--ai-reason", "新しい回答から書き直した", "--replace-parent", u["a5"], new_answer,
     )
     marks, reports = sample.check()
     assert reports == []
-    assert kinds_of(marks) == {u["plan"]: REVISED, u["approval"]: REVISED, u["doc_plan"]: ANCESTOR}
-    reason = next(r for r in marks[u["plan"]]["reasons"] if r["kind"] == REVISED)
+    assert kinds_of(marks) == {u["plan"]: REVISED, u["approval"]: REVISED, u["doc_plan"]: DOWNSTREAM}
+    reason = marks[u["plan"]]["reasons"][0]
     assert (reason["parent"], reason["recorded_text"], reason["current_text"]) == (u["br1_1"], BR_TEXT, NEW_BR_TEXT)
-    assert marks[u["approval"]]["kind"] == REVISED
-    assert {r["parent"] for r in marks[u["approval"]]["reasons"] if r["kind"] == REVISED} == {u["doc_rules"]}
+    assert {r["parent"] for r in marks[u["approval"]]["reasons"]} == {u["doc_rules"]}
 
     moved = node_of(sample, u["br1_1"])
     assert set(moved["links"]) == {new_answer}
@@ -236,8 +235,8 @@ def test_A4_6_解消の根拠にした承認のノードは印の計算の対象
     rewrite(sample, "docs/requirements.md", NEW_FR1_TEXT, "検索の単位は会話とする。")
     marks, _ = sample.check()
     assert approval not in marks
-    assert marks[u["a5"]]["kind"] == REVISED
-    assert marks[u["q5"]]["kind"] == REVISED
+    assert marks[u["a5"]]["reasons"]
+    assert marks[u["q5"]]["reasons"]
 
 
 @pytest.mark.parametrize(

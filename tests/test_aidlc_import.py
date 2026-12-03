@@ -400,8 +400,8 @@ def test_回答の時点の上位の文書の内容から計算したフィン�
     assert answer["baseline"] is False
 
     marks = record.marks()
-    assert marks[answer["uid"]]["kind"] == "premise-revised"
-    assert req in {reason["parent"] for reason in marks[answer["uid"]]["reasons"] if reason["kind"] == "premise-revised"}
+    assert marks[answer["uid"]]["reasons"]
+    assert req in {reason["parent"] for reason in marks[answer["uid"]]["reasons"]}
 
     no_row = record.answer_to(UNITS_Q, "Q4")
     assert no_row["links"][req] == str(Stamp(UID(req), document_body(REQ_V2), "有効"))
@@ -417,11 +417,11 @@ def test_取り込んだ後に上位の文書を書き直すと取り込んだ�
     req = record.document_uid(REQ)
     for tag in ("Q1", "Q2", "Q4", "Q5", "Q6"):
         answer = record.answer_to(UNITS_Q, tag)
-        assert marks[answer["uid"]]["kind"] == "premise-revised", tag
-        assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"] if r["kind"] == "premise-revised"}, tag
+        assert marks[answer["uid"]]["reasons"], tag
+        assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"]}, tag
     approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
-    assert marks[approval["uid"]]["kind"] == "premise-revised"
-    assert "失効（前提の改定）" in record.sample.ledger("check")
+    assert marks[approval["uid"]]["reasons"]
+    assert f"失効: {approval['uid']}" in record.sample.ledger("check")
 
 
 def test_記録ディレクトリが無ければエラーになる(record):

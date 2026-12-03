@@ -243,7 +243,7 @@ def test_A5_フックの処理が失敗しても内容を表示して終了コ�
     assert "処理に失敗しました" in json.loads(broken_input.stdout)["systemMessage"]
 
 
-def test_A5_stopは印があればノードのUIDと種類を表示し止めない(sample):
+def test_A5_stopは印があればノードのUIDを表示し止めない(sample):
     document = sample.repo / "docs" / "requirements.md"
     document.write_text(
         document.read_text(encoding="utf-8").replace(FR1_TEXT, "検索の単位は投稿とコメントにする。"),
@@ -254,7 +254,7 @@ def test_A5_stopは印があればノードのUIDと種類を表示し止めな�
     output = json.loads(result.stdout)
     assert set(output) == {"systemMessage"}
     assert sample.uids["q5"] in output["systemMessage"]
-    assert "前提の改定" in output["systemMessage"]
+    assert f"{sample.uids['q5']}（" not in output["systemMessage"]
 
 
 def test_A5_stopは印が無ければ何も出さない(sample):

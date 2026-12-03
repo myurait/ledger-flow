@@ -11,7 +11,8 @@ from ledger_flow.importer import import_documents
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
 from ledger_flow.store import find_store
-from ledger_flow.vocab import MARK_LABELS, UNIT_DOCUMENT
+from ledger_flow.views import _children_map
+from ledger_flow.vocab import UNIT_DOCUMENT
 
 MISSING_MESSAGE = "ledgerが入っていないので、出所と因果の記録を行っていない"
 WRITE_MATCHER = "Write|Edit|MultiEdit"
@@ -109,15 +110,17 @@ def _post_tool_use(store, data):
             return ""
         saved = import_documents(prov, [path])
         result = run_check(prov)
-        own = {node.uid for node in prov.nodes().values() if node.path == path or (node.unit == UNIT_DOCUMENT and node.text == path)}
+        nodes = prov.nodes()
+        own = {node.uid for node in nodes.values() if node.path == path or (node.unit == UNIT_DOCUMENT and node.text == path)}
+        children = _children_map(nodes)
     lines = [f"ledger: {path} の取り込みと検査を行いました。"]
     lines += [f"保存: {line}" for line in saved] or ["保存したものはありません。"]
-    marks = [mark for mark in result.marks if mark["uid"] in own or _caused_by(mark, own)]
+    marks = _related_marks(result.marks, own, children)
     reports = [r for r in result.reports if r["uid"] in own or r["detail"].startswith(f"{path}:")]
     if not marks and not reports:
         lines.append("この文書に関わる印も報告もありません。")
     for mark in marks:
-        lines.append(f"失効（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
+        lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
     for report in reports:
         subject = f"{report['uid']} " if report["uid"] else ""
         lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
@@ -125,8 +128,19 @@ def _post_tool_use(store, data):
     return json.dumps(output)
 
 
-def _caused_by(mark, own):
-    return any(reason.get("parent") in own or reason.get("ancestor") in own for reason in mark["reasons"])
+def _related_marks(marks, own, children):
+    """この文書のノードの印と、この文書のノードが親として改定された印と、それらの下位の印。"""
+    by_uid = {mark["uid"]: mark for mark in marks}
+    related = {
+        uid for uid, mark in by_uid.items() if uid in own or any(reason["parent"] in own for reason in mark["reasons"])
+    }
+    pending = [uid for uid in related if by_uid[uid]["reasons"] and uid in own]
+    while pending:
+        for child in children.get(pending.pop(), ()):
+            if child in by_uid and child not in related:
+                related.add(child)
+                pending.append(child)
+    return [mark for mark in marks if mark["uid"] in related]
 
 
 def _stop(store, data):
@@ -135,7 +149,7 @@ def _stop(store, data):
     if not result.marks:
         return ""
     lines = ["失効したノードがあります。"]
-    lines += [f"  {mark['uid']}（{MARK_LABELS[mark['kind']]}）" for mark in result.marks]
+    lines += [f"  {mark['uid']}" for mark in result.marks]
     return json.dumps({"systemMessage": "\n".join(lines)})
 
 

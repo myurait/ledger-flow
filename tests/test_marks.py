@@ -7,9 +7,6 @@ from ledger_flow.provenance import open_provenance
 from sample import FR1_TEXT, UNCONFIRMED_ORGANIZE, Sample
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
-REVISED = "premise-revised"
-ANCESTOR = "upstream-invalidated"
-
 
 def check(sample):
     result = json.loads(sample.ledger("check", "--json"))
@@ -25,11 +22,7 @@ def rewrite_fr1(repo):
 
 
 def revised_parents(mark):
-    return {reason["parent"] for reason in mark["reasons"] if reason["kind"] == REVISED}
-
-
-def ancestors(mark):
-    return {reason["ancestor"] for reason in mark["reasons"] if reason["kind"] == ANCESTOR}
+    return {reason["parent"] for reason in mark["reasons"]}
 
 
 def test_上位が改定されていなければ印も報告も出ない(sample):
@@ -38,7 +31,7 @@ def test_上位が改定されていなければ印も報告も出ない(sample)
     assert reports == []
 
 
-def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち下流に上位の失効印が立つ(sample):
+def test_A2_3_FR1を書き直すと回答に理由付きの失効印が立ち下流に理由の無い失効印が立つ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     sample.ledger("import")
@@ -50,7 +43,7 @@ def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち
     }
 
     answer = marks[u["a5"]]
-    assert answer["kind"] == REVISED
+    assert answer["reasons"]
     assert (answer["origin"], answer["unit"]) == ("承認", "記述")
     assert revised_parents(answer) == {u["fr1"], u["doc_requirements"]}
     fr1_reason = next(reason for reason in answer["reasons"] if reason["parent"] == u["fr1"])
@@ -59,8 +52,7 @@ def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち
     assert fr1_reason["current_text"] == NEW_FR1_TEXT
 
     for key in ("br1_1", "plan", "approval"):
-        assert marks[u[key]]["kind"] == ANCESTOR, key
-        assert u["a5"] in ancestors(marks[u[key]]), key
+        assert marks[u[key]]["reasons"] == [], key
     assert revised_parents(marks[u["br1_1"]]) == set()
 
     for key in ("first", "fr1", "doc_requirements"):
@@ -70,8 +62,10 @@ def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち
 def test_A2_3_印の理由は取得できる形で出力される(sample):
     rewrite_fr1(sample.repo)
     text = sample.ledger("check")
-    assert "失効（前提の改定）" in text
-    assert "失効（上位の失効）" in text
+    assert f"失効: {sample.uids['a5']} [承認・記述]" in text
+    assert f"失効: {sample.uids['br1_1']} [整理・記述]" in text
+    assert "改定された上位:" in text
+    assert "失効（" not in text
     assert FR1_TEXT in text
     assert NEW_FR1_TEXT in text
 
@@ -86,10 +80,9 @@ def test_A2_3_親が文書のノードのときの理由は文書のパスと記
     for uid, commit in ((after_commit, head), (u["a5"], None)):
         reason = next(
             reason for reason in marks[uid]["reasons"]
-            if reason["kind"] == REVISED and reason["parent"] == u["doc_requirements"]
+            if reason["parent"] == u["doc_requirements"]
         )
         assert reason == {
-            "kind": REVISED,
             "parent": u["doc_requirements"],
             "role": "前提",
             "path": "docs/requirements.md",
@@ -97,8 +90,8 @@ def test_A2_3_親が文書のノードのときの理由は文書のパスと記
         }
 
     text = sample.ledger("check")
-    assert f"前提が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in text
-    assert f"前提が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミットなし）" in text
+    assert f"改定された上位: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in text
+    assert f"改定された上位: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミットなし）" in text
 
 
 def test_A2_4_記述の単位の前提を宣言していない回答にも上位の文書が変われば印が立つ(sample):
@@ -108,7 +101,7 @@ def test_A2_4_記述の単位の前提を宣言していない回答にも上位
     requirements.write_text(requirements.read_text(encoding="utf-8") + "\n- 追加の要件。\n", encoding="utf-8")
 
     marks, _ = check(sample)
-    assert marks[undeclared]["kind"] == REVISED
+    assert marks[undeclared]["reasons"]
     assert revised_parents(marks[undeclared]) == {u["doc_requirements"]}
     assert revised_parents(marks[u["a5"]]) == {u["doc_requirements"]}
     assert u["fr1"] not in marks
@@ -122,14 +115,13 @@ def test_A2_5_置き換え済みのノードには印が立たずその子には
     marks, _ = check(sample)
     assert u["a5"] not in marks
     assert u["q5"] in marks
-    assert marks[u["br1_1"]]["kind"] == REVISED
     reason = marks[u["br1_1"]]["reasons"][0]
     assert (reason["parent"], reason["role"]) == (u["a5"], "前提")
-    assert u["br1_1"] in ancestors(marks[u["plan"]])
+    assert marks[u["plan"]]["reasons"] == []
 
 
 @pytest.mark.parametrize("state", ["置き換え済み", "取り下げ"])
-def test_A2_5_状態だけが変わっても子の前提が改定された印になる(sample, state):
+def test_A2_5_状態だけが変わっても子の印に改定された親が理由として出る(sample, state):
     u = sample.uids
     if state == "取り下げ":
         approval = sample.withdraw(u["a5"])
@@ -139,10 +131,8 @@ def test_A2_5_状態だけが変わっても子の前提が改定された印に
     marks, _ = check(sample)
     assert approval not in marks
     assert set(marks) == {u["br1_1"], u["plan"], u["approval"], u["doc_rules"], u["doc_plan"]}
-    assert marks[u["br1_1"]]["kind"] == REVISED
     assert revised_parents(marks[u["br1_1"]]) == {u["a5"]}
-    assert marks[u["plan"]]["kind"] == ANCESTOR
-    assert ancestors(marks[u["plan"]]) == {u["br1_1"]}
+    assert marks[u["plan"]]["reasons"] == []
 
 
 def test_A2_5_取り下げたノードは印の計算で子へ印を伝えない(sample):
@@ -152,7 +142,6 @@ def test_A2_5_取り下げたノードは印の計算で子へ印を伝えない
     marks, _ = check(sample)
     assert u["br1_1"] not in marks
     assert revised_parents(marks[u["plan"]]) == {u["br1_1"]}
-    assert ancestors(marks[u["plan"]]) == set()
 
 
 def snapshot(directory):
@@ -213,11 +202,11 @@ def test_A2_7_2つのクローンで取り込んでも衝突せず取り込み�
     marks, reports = check(merged)
     assert reports == []
     mark = marks[side_b]
-    assert mark["kind"] == REVISED
+    assert mark["reasons"]
     reason = next(reason for reason in mark["reasons"] if reason["parent"] == u["fr1"])
     assert reason["recorded_text"] == FR1_TEXT
     assert reason["current_text"] == NEW_FR1_TEXT
-    assert marks[u["a5"]]["kind"] == REVISED
+    assert marks[u["a5"]]["reasons"]
 
 
 def test_A2_8_出所の形の不備を検査が報告する(sample):
@@ -266,4 +255,4 @@ def test_印や報告があっても終了コードは0で出力は日本語に�
     assert as_json.returncode == 0
     data = json.loads(as_json.stdout)
     assert set(data) == {"marks", "reports"}
-    assert all(set(mark) == {"uid", "origin", "unit", "kind", "reasons"} for mark in data["marks"])
+    assert all(set(mark) == {"uid", "origin", "unit", "reasons"} for mark in data["marks"])

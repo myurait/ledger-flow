@@ -68,10 +68,8 @@ CHECK_WITH_MARK = {
             "uid": "QA-abc12345",
             "origin": "承認",
             "unit": "記述",
-            "kind": "premise-revised",
             "reasons": [
                 {
-                    "kind": "premise-revised",
                     "parent": "ST-def67890",
                     "role": "前提",
                     "recorded_text": "検索の単位は投稿とする",
@@ -83,17 +81,16 @@ CHECK_WITH_MARK = {
             "uid": "ST-zzz00000",
             "origin": "整理",
             "unit": "記述",
-            "kind": "upstream-invalidated",
-            "reasons": [{"kind": "upstream-invalidated", "ancestor": "QA-abc12345"}],
+            "reasons": [],
         },
     ],
     "reports": [{"kind": "タグの無い記述", "uid": "", "detail": "docs/x.md の 3 行目"}],
 }
 MARK_LINE = (
-    "失効（前提の改定）: QA-abc12345 [承認・記述] "
-    "前提が改定された: ST-def67890（前提） 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
+    "失効: QA-abc12345 [承認・記述] "
+    "改定された上位: ST-def67890（前提） 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
 )
-ANCESTOR_LINE = "失効（上位の失効）: ST-zzz00000 [整理・記述] 上位の失効: QA-abc12345"
+DOWNSTREAM_LINE = "失効: ST-zzz00000 [整理・記述]"
 REPORT_LINE = "報告（タグの無い記述）: docs/x.md の 3 行目"
 
 
@@ -254,7 +251,7 @@ class TestWorker:
         install_fake_ledger(bin_dir)
         done, calls = fire(worker, tmp_path, bin_dir, REQ, check=CHECK_WITH_MARK)
         result = assert_one_json_line(done, passed=False)
-        assert result["findings"] == [MARK_LINE, ANCESTOR_LINE, REPORT_LINE]
+        assert result["findings"] == [MARK_LINE, DOWNSTREAM_LINE, REPORT_LINE]
         assert result["findings_count"] == 3
         assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
 

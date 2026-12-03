@@ -17,21 +17,18 @@ interface Flags {
 }
 
 interface Reason {
-  kind?: string;
   parent?: string;
   role?: string;
   path?: string;
   recorded_commit?: string | null;
   recorded_text?: string | null;
   current_text?: string | null;
-  ancestor?: string;
 }
 
 interface Mark {
   uid: string;
   origin?: string;
   unit?: string;
-  kind?: string;
   reasons?: Reason[];
 }
 
@@ -82,24 +79,19 @@ function runLedger(args: string[]): Step {
   return { ok: true, stdout: child.stdout };
 }
 
-const MARK_LABELS: Record<string, string> = { "premise-revised": "前提の改定", "upstream-invalidated": "上位の失効" };
-
 function reasonText(reason: Reason): string {
-  if (reason.kind === "premise-revised") {
-    const head = `前提が改定された: ${reason.parent}（${reason.role ?? ""}）`;
-    if (reason.path !== undefined) {
-      const commit = reason.recorded_commit ? `記録した時点のコミット ${reason.recorded_commit}` : "記録した時点のコミットの記録なし";
-      return `${head}文書 ${reason.path}（${commit}）`;
-    }
-    const recorded = reason.recorded_text == null ? "（経緯のログに記録がありません）" : oneLine(reason.recorded_text);
-    const current = reason.current_text == null ? "（取得できません）" : oneLine(reason.current_text);
-    return `${head} 記録した時点: 「${recorded}」 現在: 「${current}」`;
+  const head = `改定された上位: ${reason.parent}（${reason.role ?? ""}）`;
+  if (reason.path !== undefined) {
+    const commit = reason.recorded_commit ? `記録した時点のコミット ${reason.recorded_commit}` : "記録した時点のコミットの記録なし";
+    return `${head}文書 ${reason.path}（${commit}）`;
   }
-  return `上位の失効: ${reason.ancestor}`;
+  const recorded = reason.recorded_text == null ? "（経緯のログに記録がありません）" : oneLine(reason.recorded_text);
+  const current = reason.current_text == null ? "（取得できません）" : oneLine(reason.current_text);
+  return `${head} 記録した時点: 「${recorded}」 現在: 「${current}」`;
 }
 
 function markLine(mark: Mark): string {
-  const head = `失効（${MARK_LABELS[mark.kind] ?? mark.kind}）: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
+  const head = `失効: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
   const reasons = (mark.reasons ?? []).map(reasonText);
   return reasons.length > 0 ? `${head} ${reasons.join(" / ")}` : head;
 }
