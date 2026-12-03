@@ -400,15 +400,15 @@ def test_回答の時点の上位の文書の内容から計算したフィン�
     assert answer["baseline"] is False
 
     marks = record.marks()
-    assert marks[answer["uid"]]["kind"] == "親が改定された"
-    assert req in {reason["parent"] for reason in marks[answer["uid"]]["reasons"] if reason["kind"] == "親が改定された"}
+    assert marks[answer["uid"]]["kind"] == "premise-revised"
+    assert req in {reason["parent"] for reason in marks[answer["uid"]]["reasons"] if reason["kind"] == "premise-revised"}
 
     no_row = record.answer_to(UNITS_Q, "Q4")
     assert no_row["links"][req] == str(Stamp(UID(req), document_body(REQ_V2), "有効"))
     assert req not in {reason.get("parent") for reason in marks[no_row["uid"]]["reasons"]}
 
 
-def test_取り込んだ後に上位の文書を書き直すと取り込んだ回答に覆される可能性ありの印が立つ(record):
+def test_取り込んだ後に上位の文書を書き直すと取り込んだ回答に覆ったの印が立つ(record):
     record.run()
     assert record.marks() == {}
 
@@ -417,11 +417,11 @@ def test_取り込んだ後に上位の文書を書き直すと取り込んだ�
     req = record.document_uid(REQ)
     for tag in ("Q1", "Q2", "Q4", "Q5", "Q6"):
         answer = record.answer_to(UNITS_Q, tag)
-        assert marks[answer["uid"]]["kind"] == "親が改定された", tag
-        assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"] if r["kind"] == "親が改定された"}, tag
+        assert marks[answer["uid"]]["kind"] == "premise-revised", tag
+        assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"] if r["kind"] == "premise-revised"}, tag
     approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
-    assert marks[approval["uid"]]["kind"] == "親が改定された"
-    assert "覆される可能性あり（親が改定された）" in record.sample.ledger("check")
+    assert marks[approval["uid"]]["kind"] == "premise-revised"
+    assert "覆った（前提が改定された）" in record.sample.ledger("check")
 
 
 def test_記録ディレクトリが無ければエラーになる(record):

@@ -7,6 +7,7 @@ from ledger_flow.vocab import (
     APPROVAL,
     INACTIVE_STATES,
     MARK_ANCESTOR,
+    MARK_LABELS,
     MARK_REVISED,
     ORGANIZED,
     ORIGINS,
@@ -35,11 +36,11 @@ class CheckResult:
 
     def format_text(self):
         if not self.marks and not self.reports:
-            return "覆される可能性のあるノードも、出所の形の報告もありません。"
+            return "覆ったノードも、出所の形の報告もありません。"
         lines = []
         for mark in self.marks:
             lines.append(
-                f"覆される可能性あり（{mark['kind']}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
+                f"覆った（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
             )
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
@@ -205,7 +206,7 @@ def commit_phrase(commit):
 def reason_lines(reason):
     """印の理由 1 つを、テキストの行にする。"""
     if reason["kind"] == MARK_REVISED:
-        head = f"親が改定された: {reason['parent']}（{reason['role']}）"
+        head = f"前提が改定された: {reason['parent']}（{reason['role']}）"
         if "path" in reason:
             return [f"{head}文書 {reason['path']}（{commit_phrase(reason['recorded_commit'])}）"]
         return [
@@ -213,7 +214,7 @@ def reason_lines(reason):
             f"  記録した時点: {one_line(reason['recorded_text'])}",
             f"  現在: {one_line(reason['current_text'])}",
         ]
-    return [f"祖先の印が解消されていない: {reason['ancestor']}"]
+    return [f"上位が覆った: {reason['ancestor']}"]
 
 
 def one_line(text):

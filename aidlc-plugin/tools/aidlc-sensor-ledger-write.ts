@@ -82,9 +82,11 @@ function runLedger(args: string[]): Step {
   return { ok: true, stdout: child.stdout };
 }
 
+const MARK_LABELS: Record<string, string> = { "premise-revised": "前提が改定された", "upstream-overturned": "上位が覆った" };
+
 function reasonText(reason: Reason): string {
-  if (reason.kind === "親が改定された") {
-    const head = `親が改定された: ${reason.parent}（${reason.role ?? ""}）`;
+  if (reason.kind === "premise-revised") {
+    const head = `前提が改定された: ${reason.parent}（${reason.role ?? ""}）`;
     if (reason.path !== undefined) {
       const commit = reason.recorded_commit ? `記録した時点のコミット ${reason.recorded_commit}` : "記録した時点のコミットの記録なし";
       return `${head}文書 ${reason.path}（${commit}）`;
@@ -93,11 +95,11 @@ function reasonText(reason: Reason): string {
     const current = reason.current_text == null ? "（取得できません）" : oneLine(reason.current_text);
     return `${head} 記録した時点: 「${recorded}」 現在: 「${current}」`;
   }
-  return `祖先の印が解消されていない: ${reason.ancestor}`;
+  return `上位が覆った: ${reason.ancestor}`;
 }
 
 function markLine(mark: Mark): string {
-  const head = `覆される可能性あり（${mark.kind}）: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
+  const head = `覆った（${MARK_LABELS[mark.kind] ?? mark.kind}）: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
   const reasons = (mark.reasons ?? []).map(reasonText);
   return reasons.length > 0 ? `${head} ${reasons.join(" / ")}` : head;
 }

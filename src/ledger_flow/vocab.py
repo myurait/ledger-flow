@@ -20,5 +20,6 @@ PREFIX_DOCUMENT = "DOC"
 PREFIX_QA = "QA"
 PREFIX_STATEMENT = "ST"
 
-MARK_REVISED = "親が改定された"
-MARK_ANCESTOR = "祖先の印が解消されていない"
+MARK_REVISED = "premise-revised"
+MARK_ANCESTOR = "upstream-overturned"
+MARK_LABELS = {MARK_REVISED: "前提が改定された", MARK_ANCESTOR: "上位が覆った"}

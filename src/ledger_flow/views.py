@@ -6,6 +6,7 @@ from ledger_flow.marks import commit_phrase, index_recorded, one_line, reason_li
 from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
+    MARK_LABELS,
     MARK_REVISED,
     PREFIX_STATEMENT,
     ROLE_TARGET,
@@ -49,7 +50,7 @@ def _mark_summary(mark):
         else:
             ancestors.append(reason["ancestor"])
     if ancestors:
-        clauses.append(f"祖先の{'、'.join(ancestors)}の印が解消されていない")
+        clauses.append(f"上位の{'、'.join(ancestors)}が覆った")
     return "／".join(clauses)
 
 
@@ -93,7 +94,7 @@ def _tree_line(entry):
         text = text[:TREE_TEXT_LIMIT] + "…"
     line = f"{entry['uid']} [{label}] {text}"
     if entry["mark"]:
-        line += f"   ⚠ 覆される可能性あり: {_mark_summary(entry['mark'])}"
+        line += f"   ⚠ 覆った: {_mark_summary(entry['mark'])}"
     if entry["repeated"]:
         line += "   （この枝で既出）"
     return line
@@ -219,7 +220,7 @@ def format_show(data):
         lines.append("  親: なし")
     mark = data["mark"]
     if mark:
-        lines.append(f"  印: 覆される可能性あり（{mark['kind']}）")
+        lines.append(f"  印: 覆った（{MARK_LABELS[mark['kind']]}）")
         for reason in mark["reasons"]:
             lines.extend(f"    {line}" for line in reason_lines(reason))
             lines.extend(f"    {line}" for line in _diff_lines(reason))
@@ -278,9 +279,9 @@ def format_documents(data):
         lines.append(f"文書 {entry['path']}（{entry['document']}）")
         lines.append(f"  出所の記録なし（導入前）の記述: {entry['baseline_statements']}")
         if entry["marked"]:
-            lines.append(f"  覆される可能性のあるノード: あり（{', '.join(entry['marked'])}）")
+            lines.append(f"  覆ったノード: あり（{', '.join(entry['marked'])}）")
         else:
-            lines.append("  覆される可能性のあるノード: なし")
+            lines.append("  覆ったノード: なし")
         if entry["unapproved_supplements"]:
             lines.append("  承認されていない補完:")
             lines.extend(f"    {item['uid']} {one_line(item['text'])}" for item in entry["unapproved_supplements"])

@@ -68,10 +68,10 @@ CHECK_WITH_MARK = {
             "uid": "QA-abc12345",
             "origin": "承認",
             "unit": "記述",
-            "kind": "親が改定された",
+            "kind": "premise-revised",
             "reasons": [
                 {
-                    "kind": "親が改定された",
+                    "kind": "premise-revised",
                     "parent": "ST-def67890",
                     "role": "前提",
                     "recorded_text": "検索の単位は投稿とする",
@@ -83,17 +83,17 @@ CHECK_WITH_MARK = {
             "uid": "ST-zzz00000",
             "origin": "整理",
             "unit": "記述",
-            "kind": "祖先の印が解消されていない",
-            "reasons": [{"kind": "祖先の印が解消されていない", "ancestor": "QA-abc12345"}],
+            "kind": "upstream-overturned",
+            "reasons": [{"kind": "upstream-overturned", "ancestor": "QA-abc12345"}],
         },
     ],
     "reports": [{"kind": "タグの無い記述", "uid": "", "detail": "docs/x.md の 3 行目"}],
 }
 MARK_LINE = (
-    "覆される可能性あり（親が改定された）: QA-abc12345 [承認・記述] "
-    "親が改定された: ST-def67890（前提） 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
+    "覆った（前提が改定された）: QA-abc12345 [承認・記述] "
+    "前提が改定された: ST-def67890（前提） 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
 )
-ANCESTOR_LINE = "覆される可能性あり（祖先の印が解消されていない）: ST-zzz00000 [整理・記述] 祖先の印が解消されていない: QA-abc12345"
+ANCESTOR_LINE = "覆った（上位が覆った）: ST-zzz00000 [整理・記述] 上位が覆った: QA-abc12345"
 REPORT_LINE = "報告（タグの無い記述）: docs/x.md の 3 行目"
 
 
@@ -180,7 +180,7 @@ def test_rules_have_no_lock_or_setting_lines():
     for line in text.splitlines():
         assert not re.match(r"\s*(Mode|Methodology|Ordering):", line)
     assert not re.search(r"^# ", text, re.MULTILINE)
-    for needle in ("ledger ask", "--premise", "ledger register", "一次回答", "承認", "覆される可能性あり"):
+    for needle in ("ledger ask", "--premise", "ledger register", "一次回答", "承認", "覆った"):
         assert needle in text
 
 

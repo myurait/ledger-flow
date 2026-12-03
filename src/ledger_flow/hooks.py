@@ -11,7 +11,7 @@ from ledger_flow.importer import import_documents
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
 from ledger_flow.store import find_store
-from ledger_flow.vocab import UNIT_DOCUMENT
+from ledger_flow.vocab import MARK_LABELS, UNIT_DOCUMENT
 
 MISSING_MESSAGE = "ledgerが入っていないので、出所と因果の記録を行っていない"
 WRITE_MATCHER = "Write|Edit|MultiEdit"
@@ -117,7 +117,7 @@ def _post_tool_use(store, data):
     if not marks and not reports:
         lines.append("この文書に関わる印も報告もありません。")
     for mark in marks:
-        lines.append(f"覆される可能性あり（{mark['kind']}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
+        lines.append(f"覆った（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
     for report in reports:
         subject = f"{report['uid']} " if report["uid"] else ""
         lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
@@ -134,8 +134,8 @@ def _stop(store, data):
         result = run_check(prov)
     if not result.marks:
         return ""
-    lines = ["覆される可能性のあるノードがあります。"]
-    lines += [f"  {mark['uid']}（{mark['kind']}）" for mark in result.marks]
+    lines = ["覆ったノードがあります。"]
+    lines += [f"  {mark['uid']}（{MARK_LABELS[mark['kind']]}）" for mark in result.marks]
     return json.dumps({"systemMessage": "\n".join(lines)})
 
 

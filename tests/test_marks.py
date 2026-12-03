@@ -7,8 +7,8 @@ from ledger_flow.provenance import open_provenance
 from sample import FR1_TEXT, UNCONFIRMED_ORGANIZE, Sample
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
-REVISED = "親が改定された"
-ANCESTOR = "祖先の印が解消されていない"
+REVISED = "premise-revised"
+ANCESTOR = "upstream-overturned"
 
 
 def check(sample):
@@ -38,7 +38,7 @@ def test_上位が改定されていなければ印も報告も出ない(sample)
     assert reports == []
 
 
-def test_A2_3_FR1を書き直すと回答に親が改定された印が立ち下流に祖先の印が立つ(sample):
+def test_A2_3_FR1を書き直すと回答に前提が改定された印が立ち下流に上位が覆った印が立つ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     sample.ledger("import")
@@ -70,8 +70,8 @@ def test_A2_3_FR1を書き直すと回答に親が改定された印が立ち下
 def test_A2_3_印の理由は取得できる形で出力される(sample):
     rewrite_fr1(sample.repo)
     text = sample.ledger("check")
-    assert "覆される可能性あり（親が改定された）" in text
-    assert "覆される可能性あり（祖先の印が解消されていない）" in text
+    assert "覆った（前提が改定された）" in text
+    assert "覆った（上位が覆った）" in text
     assert FR1_TEXT in text
     assert NEW_FR1_TEXT in text
 
@@ -97,8 +97,8 @@ def test_A2_3_親が文書のノードのときの理由は文書のパスと記
         }
 
     text = sample.ledger("check")
-    assert f"親が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in text
-    assert f"親が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミットなし）" in text
+    assert f"前提が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in text
+    assert f"前提が改定された: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミットなし）" in text
 
 
 def test_A2_4_記述の単位の前提を宣言していない回答にも上位の文書が変われば印が立つ(sample):
@@ -129,7 +129,7 @@ def test_A2_5_置き換え済みのノードには印が立たずその子には
 
 
 @pytest.mark.parametrize("state", ["置き換え済み", "取り下げ"])
-def test_A2_5_状態だけが変わっても子の親が改定された印になる(sample, state):
+def test_A2_5_状態だけが変わっても子の前提が改定された印になる(sample, state):
     u = sample.uids
     if state == "取り下げ":
         approval = sample.withdraw(u["a5"])
@@ -259,7 +259,7 @@ def test_印や報告があっても終了コードは0で出力は日本語に�
         prov.create_node("QA", text="対象なし", origin="承認", unit="記述", parents=[], op="answer")
     result = run_ledger("check", "--store", str(sample.store), "--repo", str(sample.repo))
     assert result.returncode == 0, result.stderr
-    assert "覆される可能性あり" in result.stdout
+    assert "覆った" in result.stdout
     assert "報告（承認が対象を持たない）" in result.stdout
 
     as_json = run_ledger("check", "--json", "--store", str(sample.store), "--repo", str(sample.repo))

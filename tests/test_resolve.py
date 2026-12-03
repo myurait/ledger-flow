@@ -6,8 +6,8 @@ from sample import BR_TEXT, FR1_TEXT
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
 NEW_BR_TEXT = "投稿グループごとに一意のキーを持つ。"
-REVISED = "親が改定された"
-ANCESTOR = "祖先の印が解消されていない"
+REVISED = "premise-revised"
+ANCESTOR = "upstream-overturned"
 
 
 def rewrite(sample, path, old, new):
@@ -134,7 +134,7 @@ def test_A4_5_上のノードを維持にすると下のノードの印が消え
     assert node_of(sample, approval)["basis_for"] == [u["a5"]]
 
 
-def test_A4_5_上のノードを答え直すと直接の子の印が親が改定されたに変わる(sample):
+def test_A4_5_上のノードを答え直すと直接の子の印が前提が改定されたに変わる(sample):
     u = sample.uids
     rewrite(sample, "docs/requirements.md", FR1_TEXT, NEW_FR1_TEXT)
     keep_q5(sample)
