@@ -21,5 +21,5 @@ PREFIX_QA = "QA"
 PREFIX_STATEMENT = "ST"
 
 MARK_REVISED = "premise-revised"
-MARK_ANCESTOR = "upstream-overturned"
-MARK_LABELS = {MARK_REVISED: "前提が改定された", MARK_ANCESTOR: "上位が覆った"}
+MARK_ANCESTOR = "upstream-invalidated"
+MARK_LABELS = {MARK_REVISED: "前提の改定", MARK_ANCESTOR: "上位の失効"}

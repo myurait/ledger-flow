@@ -117,7 +117,7 @@ def _post_tool_use(store, data):
     if not marks and not reports:
         lines.append("この文書に関わる印も報告もありません。")
     for mark in marks:
-        lines.append(f"覆った（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
+        lines.append(f"失効（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
     for report in reports:
         subject = f"{report['uid']} " if report["uid"] else ""
         lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
@@ -134,7 +134,7 @@ def _stop(store, data):
         result = run_check(prov)
     if not result.marks:
         return ""
-    lines = ["覆ったノードがあります。"]
+    lines = ["失効したノードがあります。"]
     lines += [f"  {mark['uid']}（{MARK_LABELS[mark['kind']]}）" for mark in result.marks]
     return json.dumps({"systemMessage": "\n".join(lines)})
 

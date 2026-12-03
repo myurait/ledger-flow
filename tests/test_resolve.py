@@ -7,7 +7,7 @@ from sample import BR_TEXT, FR1_TEXT
 NEW_FR1_TEXT = "検索の単位はタスクグループとする。"
 NEW_BR_TEXT = "タスクグループごとに一意のキーを持つ。"
 REVISED = "premise-revised"
-ANCESTOR = "upstream-overturned"
+ANCESTOR = "upstream-invalidated"
 
 
 def rewrite(sample, path, old, new):

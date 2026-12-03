@@ -82,7 +82,7 @@ function runLedger(args: string[]): Step {
   return { ok: true, stdout: child.stdout };
 }
 
-const MARK_LABELS: Record<string, string> = { "premise-revised": "前提が改定された", "upstream-overturned": "上位が覆った" };
+const MARK_LABELS: Record<string, string> = { "premise-revised": "前提の改定", "upstream-invalidated": "上位の失効" };
 
 function reasonText(reason: Reason): string {
   if (reason.kind === "premise-revised") {
@@ -95,11 +95,11 @@ function reasonText(reason: Reason): string {
     const current = reason.current_text == null ? "（取得できません）" : oneLine(reason.current_text);
     return `${head} 記録した時点: 「${recorded}」 現在: 「${current}」`;
   }
-  return `上位が覆った: ${reason.ancestor}`;
+  return `上位の失効: ${reason.ancestor}`;
 }
 
 function markLine(mark: Mark): string {
-  const head = `覆った（${MARK_LABELS[mark.kind] ?? mark.kind}）: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
+  const head = `失効（${MARK_LABELS[mark.kind] ?? mark.kind}）: ${mark.uid} [${mark.origin || "出所なし"}・${mark.unit}]`;
   const reasons = (mark.reasons ?? []).map(reasonText);
   return reasons.length > 0 ? `${head} ${reasons.join(" / ")}` : head;
 }

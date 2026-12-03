@@ -36,11 +36,11 @@ class CheckResult:
 
     def format_text(self):
         if not self.marks and not self.reports:
-            return "覆ったノードも、出所の形の報告もありません。"
+            return "失効したノードも、出所の形の報告もありません。"
         lines = []
         for mark in self.marks:
             lines.append(
-                f"覆った（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
+                f"失効（{MARK_LABELS[mark['kind']]}）: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]"
             )
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
@@ -214,7 +214,7 @@ def reason_lines(reason):
             f"  記録した時点: {one_line(reason['recorded_text'])}",
             f"  現在: {one_line(reason['current_text'])}",
         ]
-    return [f"上位が覆った: {reason['ancestor']}"]
+    return [f"上位の失効: {reason['ancestor']}"]
 
 
 def one_line(text):
