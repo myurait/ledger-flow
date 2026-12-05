@@ -5,7 +5,7 @@ from ledger_flow.provenance import open_provenance
 from test_marks import snapshot
 
 
-def test_answerのreplacesは旧い回答を破棄にして置き換え先を保存し経緯のログに旧い回答の破棄の行を足す(sample):
+def test_A4_9_answerのreplacesは旧い回答を破棄にして置き換え先を保存し経緯のログに旧い回答の破棄の行を足す(sample):
     u = sample.uids
     new = sample.ledger(
         "answer", "--origin", "承認", "--to", u["q5"], "--text", "B", "--verbatim-ref", "新しい発言",
@@ -27,7 +27,7 @@ def test_answerのreplacesは旧い回答を破棄にして置き換え先を保
     assert journal.read_all(sample.store)[-2]["uid"] == new
 
 
-def test_答え直しは一次回答でも行え旧い回答の下位には破棄を理由にした失効が立つ(sample):
+def test_A4_9_答え直しは一次回答でも行え旧い回答の下位には破棄を理由にした失効が立つ(sample):
     u = sample.uids
     new = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し", "--replaces", u["first"])
     marks, _ = sample.check()
@@ -37,7 +37,7 @@ def test_答え直しは一次回答でも行え旧い回答の下位には破�
     assert u["first"] not in marks
 
 
-def test_replacesを使えない場合はエラーで何も保存しない(sample):
+def test_A4_9_replacesを使えない場合はエラーで何も保存しない(sample):
     u = sample.uids
     done = sample.ledger("answer", "--origin", "承認", "--to", u["q5"], "--text", "B", "--replaces", u["a5"])
     gone = sample.ledger("answer", "--origin", "承認", "--to", u["q5"], "--text", "破棄する回答")
@@ -59,7 +59,7 @@ def test_replacesを使えない場合はエラーで何も保存しない(sampl
     assert snapshot(sample.store) == before
 
 
-def test_旧い回答の子孫を親にする答え直しはエラーで何も保存しない(sample):
+def test_A4_9_旧い回答の子孫を親にする答え直しはエラーで何も保存しない(sample):
     u = sample.uids
     before = snapshot(sample.store)
     message = sample.ledger_error(

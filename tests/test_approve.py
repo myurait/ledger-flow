@@ -12,7 +12,7 @@ def approve_rows(sample, uid):
     return [row for row in journal.read_all(sample.store) if row["op"] == "approve" and row["uid"] == uid]
 
 
-def test_approveは親の指定の承認を保存し経緯のログにユーザーの発言の原文を残す(sample):
+def test_A2_3_approveは親の指定の承認を保存し経緯のログにユーザーの発言の原文を残す(sample):
     u = sample.uids
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
     before = len(approve_rows(sample, uid))
@@ -35,7 +35,7 @@ def test_approveは親の指定の承認を保存し経緯のログにユーザ�
     assert [(entry["uid"], entry["role"], entry["text"]) for entry in row["parents"]] == [(u["plan"], "前提", "キーの列を足すマイグレーションを作る。")]
 
 
-def test_1つの発言で複数のノードを承認しUIDを1行ずつ出力する(sample):
+def test_A2_3_1つの発言で複数のノードを承認しUIDを1行ずつ出力する(sample):
     u = sample.uids
     first = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "計画の1")
     second = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", first, "--text", "計画の2")
@@ -43,7 +43,7 @@ def test_1つの発言で複数のノードを承認しUIDを1行ずつ出力す
     assert out.splitlines() == [first, second]
 
 
-def test_approveのpromptは発言の置き場所から原文と出どころを取る(sample):
+def test_A2_3_approveのpromptは発言の置き場所から原文と出どころを取る(sample):
     u = sample.uids
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
     inbox = sample.store / ".inbox"
@@ -60,13 +60,13 @@ def test_approveのpromptは発言の置き場所から原文と出どころを�
         assert prov.node(uid).parents_approved["ref"] == "セッション s1 発言 1"
 
 
-def test_approveは発言の指定が足りないときエラーにする(sample):
+def test_A4_8_approveは発言の指定が足りないときエラーにする(sample):
     uid = sample.uids["q5"]
     assert "--prompt" in sample.ledger_error("approve", uid)
     assert "--prompt" in sample.ledger_error("approve", uid, "--text", "原文だけ")
 
 
-def test_approveは条件に合わない指定をするとどのノードも保存せずエラーにする(sample):
+def test_A2_4_approveは条件に合わない指定をするとどのノードも保存せずエラーにする(sample):
     u = sample.uids
     discarded_parent = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["approval"], "--text", "破棄される親の下")
     sample.ledger("discard", u["approval"], "--text", "破棄", "--verbatim-ref", "発言")
@@ -87,7 +87,7 @@ def test_approveは条件に合わない指定をするとどのノードも保�
         assert snapshot(sample.store) == before, name
 
 
-def test_approveは親が失効しているノードをエラーにするが同じ操作で承認される親は認める(sample):
+def test_A2_4_approveは親が失効しているノードをエラーにするが同じ操作で承認される親は認める(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     sample.ledger("import")
@@ -104,7 +104,7 @@ def test_approveは親が失効しているノードをエラーにするが同�
     assert u["q5"] not in marks and u["a5"] not in marks
 
 
-def test_承認の後に本文を改めた記述は承認待ちに戻り下位の記述に本文の改定の失効が立つ(sample):
+def test_A2_8_承認の後に本文を改めた記述は承認待ちに戻り下位の記述に本文の改定の失効が立つ(sample):
     u = sample.uids
     upper = add_statement(sample, u["fr1"], "承認する記述")
     lower = add_statement(sample, upper, "下位の記述")

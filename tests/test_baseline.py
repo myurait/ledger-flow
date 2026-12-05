@@ -126,7 +126,7 @@ def test_A6_1_導入の時点にその文書が無ければ導入前の記述は
     assert "コミットを取得できません" in sample.ledger_error("baseline", "set", "no-such-commit")
 
 
-def test_A6_2_said_atは発言の時点とbaselineを保存するだけで親を自動では結ばない(history):
+def test_A6_3_said_atは発言の時点とbaselineを保存するだけで親を自動では結ばない(history):
     uid = history.answer(BETWEEN)
     node = history.node(uid)
 
@@ -137,7 +137,7 @@ def test_A6_2_said_atは発言の時点とbaselineを保存するだけで親を
     assert history.journal_parents(uid) == {}
 
 
-def test_A6_2_said_atを付けた回答の親は指定したノードだけで承認待ちから始まる(history):
+def test_A6_3_said_atを付けた回答の親は指定したノードだけで承認待ちから始まる(history):
     first = history.answer(BETWEEN)
     second = history.answer(LATER, SAID_2, "一次回答", "--premise", first)
     assert history.node(second)["roles"] == {first: "前提"}
@@ -148,7 +148,7 @@ def test_A6_2_said_atを付けた回答の親は指定したノードだけで�
     assert reports_of(history.sample, "親の指定の承認待ち") == []
 
 
-def test_A6_2_発言の原文の文書は現在の内容にそのまま現れリポジトリの中のファイルに限る(history):
+def test_A6_3_発言の原文の文書は現在の内容にそのまま現れリポジトリの中のファイルに限る(history):
     sample = history.sample
     base = ("answer", "--origin", "一次回答", "--said-at", BETWEEN)
     assert "そのまま現れません" in sample.ledger_error(*base, "--text", "文書に無い文", "--source", "docs/decisions.md")
@@ -164,7 +164,7 @@ def test_A6_2_発言の原文の文書は現在の内容にそのまま現れリ
     assert history.node(uid)["verbatim_ref"] == "memo.md"
 
 
-def test_A6_2_日付だけの発言の時点はその日の終わりになり日時はUTCに直す(monkeypatch):
+def test_A6_3_日付だけの発言の時点はその日の終わりになり日時はUTCに直す(monkeypatch):
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     try:
@@ -224,7 +224,7 @@ def adopt_history(history, commit="d2"):
     return history.sample
 
 
-def test_adoptは導入前の記述だけをノードにして文書の記述にタグを付ける(history):
+def test_A6_2_adoptは導入前の記述だけをノードにして文書の記述にタグを付ける(history):
     sample = adopt_history(history)
     uids = sample.ledger("adopt", "docs/requirements.md").split()
     assert len(uids) == 1
@@ -244,7 +244,7 @@ def test_adoptは導入前の記述だけをノードにして文書の記述に
     assert kinds == set()
 
 
-def test_adoptのtextは指定した導入前の記述だけをノードにする(history):
+def test_A6_2_adoptのtextは指定した導入前の記述だけをノードにする(history):
     sample = adopt_history(history)
     uid = sample.ledger("adopt", "docs/decisions.md", "--text", "オーナー: 検索の単位は投稿でよい。")
     assert uid.startswith("ST-")
@@ -252,7 +252,7 @@ def test_adoptのtextは指定した導入前の記述だけをノードにす�
     assert documents["docs/decisions.md"]["baseline_statements"] == 1
 
 
-def test_adoptはbaseline_commitが無いときと導入前の記述でないtextのときエラーで何も保存しない(history):
+def test_A6_2_adoptはbaseline_commitが無いときと導入前の記述でないtextのときエラーで何も保存しない(history):
     sample = history.sample
     docs_before = (sample.repo / "docs/requirements.md").read_bytes()
     assert "導入の時点のコミット" in sample.ledger_error("adopt", "docs/requirements.md")
@@ -269,7 +269,7 @@ def test_adoptはbaseline_commitが無いときと導入前の記述でないtex
     assert history.commits["d2"] in config
 
 
-def test_adoptしたノードの記述を文書で改めて取り込むとユーザーへの提案が要る仕様に出る(history):
+def test_A4_3_adoptしたノードの記述を文書で改めて取り込むとユーザーへの提案が要る仕様に出る(history):
     sample = adopt_history(history)
     uid = sample.ledger("adopt", "docs/requirements.md")
     assert reports_of(sample, "ユーザーへの提案が要る仕様") == []

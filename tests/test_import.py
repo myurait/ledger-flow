@@ -68,7 +68,7 @@ def test_A4_2_文書の記述を書き直して取り込むとノードの本文
     assert rows[-1]["after"]["links"] == rows[-1]["before"]["links"]
 
 
-def test_A4_2_取り込みは文書を指定するとその文書だけを対象にする(sample):
+def test_取り込みは文書を指定するとその文書だけを対象にする(sample):
     u = sample.uids
     new_rule = "キーは文書ごとに一意とする。"
     for name, old, new in (("requirements", FR1_TEXT, NEW_FR1_TEXT), ("rules", BR_TEXT, new_rule)):
@@ -82,7 +82,7 @@ def test_A4_2_取り込みは文書を指定するとその文書だけを対象
     assert node_text(sample, u["fr1"]) == NEW_FR1_TEXT
 
 
-def test_A4_2_対象の文書の一覧に無い文書の取り込みはエラーで何も保存しない(sample):
+def test_対象の文書の一覧に無い文書の取り込みはエラーで何も保存しない(sample):
     (sample.repo / "docs/other.md").write_text("- 別の文書\n", encoding="utf-8")
     rows_before = len(journal.read_all(sample.store))
     result = run_ledger("import", "docs/other.md", "--store", str(sample.store), "--repo", str(sample.repo))
@@ -91,7 +91,7 @@ def test_A4_2_対象の文書の一覧に無い文書の取り込みはエラー
     assert len(journal.read_all(sample.store)) == rows_before
 
 
-def test_A4_2_一次回答のノードの本文は取り込みで変わらない(sample):
+def test_一次回答のノードの本文は取り込みで変わらない(sample):
     with open_provenance(sample.store, sample.repo) as prov:
         uid = prov.create_node(
             "ST", text="原文", origin="一次回答", parents=[], op="answer",
@@ -149,7 +149,7 @@ def test_A4_3_登録の無い記述は取り込みで親を持たない補完に
 
 
 @pytest.mark.parametrize("path, key", [("docs/requirements.md", "fr1"), ("docs/plan.md", "plan")])
-def test_A4_9_要件の文書と作業の定義の文書の記述を同じ操作で登録し取り込み検査できる(sample, path, key):
+def test_A4_12_要件の文書と作業の定義の文書の記述を同じ操作で登録し取り込み検査できる(sample, path, key):
     u = sample.uids
     document = sample.repo / path
     uid = sample.ledger("register", "--doc", path, "--origin", "整理", "--text", "追加の記述", "--parent", u[key])
