@@ -3,18 +3,9 @@ from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
 from ledger_flow import history, records
-from ledger_flow.config import find_document_entry, normalize_document_path
+from ledger_flow.config import normalize_document_path
 from ledger_flow.errors import LedgerError
-from ledger_flow.vocab import (
-    APPROVAL,
-    PREFIX_QA,
-    PRIMARY,
-    ROLE_PREMISE,
-    ROLE_TARGET,
-    STATE_VALID,
-    SUPPLEMENT,
-    UNIT_STATEMENT,
-)
+from ledger_flow.vocab import APPROVAL, PREFIX_QA, PRIMARY, ROLE_PREMISE, ROLE_TARGET, STATE_VALID, SUPPLEMENT
 
 _QUESTION_HEADING = re.compile(r"^##\s+Q(\d+)\.\s*(.*?)\s*$")
 _SECTION_END = re.compile(r"^#{1,2}\s")
@@ -26,8 +17,6 @@ _FIELD = re.compile(r"^\*\*([^*]+)\*\*:[ \t]*(.*)$")
 _BLOCK_END = re.compile(r"\n---[ \t]*(?:\n|$)")
 _QUESTION_TOKEN = re.compile(r"(?:^|,)\s*Q(\d+)\s*:")
 _QUESTION_UID = re.compile(r"\[(" + PREFIX_QA + r"-[a-z][a-z0-9]{7})\]")
-_FRONT_MATTER = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.DOTALL)
-_CONSUMES_ITEM = re.compile(r"^\s*-\s+(?:artifact:\s*)?[\"']?([A-Za-z0-9][A-Za-z0-9._-]*)[\"']?\s*$")
 
 _HARNESS_DIRS = (".claude", ".codex", ".kiro", ".cursor")
 _NOT_PHASES = ("audit", "verification")
@@ -108,31 +97,11 @@ def person_reply(row):
     return value.replace("\\n", "\n") if value else None
 
 
-def stage_consumes(repo, phase, stage):
-    """ステージの定義の consumes の成果物の名前。ステージの定義が見つからなければ None。"""
-    for harness in _HARNESS_DIRS:
-        file = Path(repo) / harness / "aidlc-common" / "stages" / phase / f"{stage}.md"
-        if file.is_file():
-            front = _FRONT_MATTER.match(file.read_text(encoding="utf-8").replace("\r\n", "\n"))
-            return _consumes_of(front.group(1)) if front else []
-    return None
-
-
-def _consumes_of(front):
-    """frontmatter の consumes の項目。AI-DLC の frontmatter は、値に `: ` を含む行があり YAML として取得できないので、行の形で取得する。"""
-    names = []
-    inside = False
-    for line in front.splitlines():
-        if line.strip() and not line.startswith((" ", "\t", "-")):
-            key, _, value = line.partition(":")
-            inside = key.strip() == "consumes"
-            if inside and value.strip().startswith("["):
-                names += [item.strip(" \"'") for item in value.strip().strip("[]").split(",") if item.strip(" \"'")]
-        elif inside:
-            item = _CONSUMES_ITEM.match(line)
-            if item:
-                names.append(item.group(1))
-    return names
+def stage_defined(repo, phase, stage):
+    """ステージの定義のファイルがあるか。"""
+    return any(
+        (Path(repo) / harness / "aidlc-common" / "stages" / phase / f"{stage}.md").is_file() for harness in _HARNESS_DIRS
+    )
 
 
 class _Record:
@@ -145,7 +114,7 @@ class _Record:
         self.stages = {}
         self.artifacts = {}
         self.by_name = defaultdict(list)
-        self._consumes = {}
+        self._defined = {}
         for phase in _folders(record_dir):
             if phase.name in _NOT_PHASES:
                 continue
@@ -160,27 +129,16 @@ class _Record:
 
     def _stage_dirs(self, phase, folder):
         """フェーズの直下のディレクトリの、(ユニット, ステージのディレクトリ)。ステージの定義が無く、定義のあるステージのディレクトリを下に持つディレクトリは、ユニット。"""
-        if self.consumes(phase, folder.name) is None:
-            inside = [item for item in _folders(folder) if self.consumes(phase, item.name) is not None]
+        if not self.defined(phase, folder.name):
+            inside = [item for item in _folders(folder) if self.defined(phase, item.name)]
             if inside:
                 return [(folder.name, stage) for stage in inside]
         return [(None, folder)]
 
-    def consumes(self, phase, stage):
-        if (phase, stage) not in self._consumes:
-            self._consumes[(phase, stage)] = stage_consumes(self.prov.repo, phase, stage)
-        return self._consumes[(phase, stage)]
-
-    def consumed_artifacts(self, phase, stage, unit=None):
-        """ステージの consumes の成果物のうち、この記録ディレクトリにあるファイル。ユニットのステージは、同じユニットの成果物を使い、無ければユニットに属さない成果物を使う。"""
-        found = []
-        for name in self.consumes(phase, stage) or []:
-            paths = self.by_name.get(name, [])
-            if unit is not None:
-                own = [path for path in paths if self.artifacts[path][2] == unit]
-                paths = own or [path for path in paths if self.artifacts[path][2] is None]
-            found += paths
-        return found
+    def defined(self, phase, stage):
+        if (phase, stage) not in self._defined:
+            self._defined[(phase, stage)] = stage_defined(self.prov.repo, phase, stage)
+        return self._defined[(phase, stage)]
 
     def stage_dir(self, path):
         """記録ディレクトリの下のパスが属する、ステージの記録のディレクトリ。無ければ None。"""
@@ -214,7 +172,7 @@ def _stage_artifacts(stage_dir):
 
 
 def import_record(prov, record):
-    """AI-DLC の 1 つの intent の記録ディレクトリから、対象の文書の登録と、質問・回答・ゲートの承認のノードを保存する。保存した内容と報告を日本語の行で返す。"""
+    """AI-DLC の 1 つの intent の記録ディレクトリから、対象の文書の登録と、質問・回答のノードを保存する。保存した内容と報告を日本語の行で返す。"""
     record_dir = Path(record).resolve()
     if not record_dir.is_dir():
         raise LedgerError(f"記録ディレクトリがありません: {record}")
@@ -238,23 +196,13 @@ def import_record(prov, record):
 
 
 def _register_documents(rec):
-    """ステージの成果物を、対象の文書の一覧に登録する。上位の文書が先に登録されるように、consumes の順に登録する。"""
-    prov = rec.prov
+    """ステージの成果物を、対象の文書の一覧に登録する。"""
     listed = set(rec.listed())
-    pending = [path for path in rec.artifacts if path not in listed]
     lines = []
-    while pending:
-        waiting = set(pending)
-        ready = [path for path in pending if not waiting & (set(rec.consumed_artifacts(*rec.artifacts[path])) - {path})]
-        for path in ready or pending[:1]:
-            phase, stage, unit = rec.artifacts[path]
-            upstream = [up for up in rec.consumed_artifacts(phase, stage, unit) if up in listed and up != path]
-            uid = records.doc_add(prov, path, upstream)
-            listed.add(path)
-            pending.remove(path)
-            lines.append(f"文書を登録しました: {path}（{uid}）")
-            if rec.consumes(phase, stage) is None:
-                lines.append(f"報告: ステージ {stage} の定義が見つからないため、上位の文書なしで登録しました: {path}")
+    for path in rec.artifacts:
+        if path not in listed:
+            records.doc_add(rec.prov, path)
+            lines.append(f"文書を登録しました: {path}")
     return lines
 
 
@@ -289,7 +237,6 @@ def _import_questions(rec, file, answered_rows):
                 PREFIX_QA,
                 text=question_text(question),
                 origin=SUPPLEMENT,
-                unit=UNIT_STATEMENT,
                 parents=[],
                 op="import",
                 path=path,
@@ -324,8 +271,6 @@ def _import_answer(rec, question_node, question, path, tag, where, answered_rows
     origin = answer_origin(question["answer"], question["options"])
     stamp = _normalized(row["timestamp"]) if row else None
     source = f"{row['file']}#{row['timestamp']}" if reply else f"{path}#{tag}"
-    listed = rec.listed()
-    consumed = [doc for doc in rec.consumed_artifacts(*where) if doc in listed] if where else []
     uid = records.answer(
         prov,
         origin,
@@ -333,61 +278,22 @@ def _import_answer(rec, question_node, question, path, tag, where, answered_rows
         to=[question_node.uid],
         premises=[parent for parent, _ in question_node.links if question_node.roles.get(parent) == ROLE_PREMISE],
         thread=path,
-        consumed=consumed,
         verbatim_ref=source,
-        answered_at=stamp,
         op="import",
         ref={"file": source.split("#")[0], "position": source.split("#", 1)[1], "question": f"{path}#{tag}", "answered_at": stamp},
     )
-    lines = [f"{origin}を保存しました: {uid}（{path}#{tag}）"]
-    if where is None or rec.consumes(*where[:2]) is None:
-        lines.append(f"報告: ステージの定義が見つからないため、上位の文書への前提を結んでいません: {uid}（{path}#{tag}）")
-    return lines
+    return [f"{origin}を保存しました: {uid}（{path}#{tag}）"]
 
 
 def _import_gate(rec, row):
-    prov = rec.prov
+    """ユーザーのゲートの承認はノードにせず、対象の記述の指定が要る承認として報告する。AI-DLC が自分で出した承認は、何も出さない。"""
     fields = row["fields"]
-    stage = fields.get("Stage", "")
-    where = f"{row['file']}#{row['timestamp']}"
-    listed = rec.listed()
-    unit = _unit_of(row)
-    targets = [
-        doc
-        for doc in listed
-        if doc in rec.artifacts and rec.artifacts[doc][1] == stage and unit in (None, rec.artifacts[doc][2])
-    ]
-    if not targets:
-        return []
-    target_uids = [prov.document_node(doc).uid for doc in targets]
     if "User Input" not in fields or fields.get("Autonomous", "").lower() == "true":
-        if _all_approved(prov, target_uids):
-            return []
-        return [f"報告: ステージ {stage} のゲートは AI-DLC が自分で承認しています。ユーザーの承認として保存していません: {where}"]
-    if _gate_imported(prov, where, target_uids):
         return []
-    if len({rec.artifacts[doc][2] for doc in targets}) > 1:
-        if _all_approved(prov, target_uids):
-            return []
-        return [f"報告: ステージ {stage} のゲートの承認は、どのユニットの文書への承認かが監査ログから分からないため、保存していません: {where}"]
-    config = prov.config()
-    upstream = {up for doc in targets for up in find_document_entry(config, doc).get("upstream") or []} - set(targets)
-    questions = f"{rec.stage_dir(targets[0])}/{stage}-questions.md"
-    summary = "\n".join(f"{name}: {fields[name]}" for name in ("Stage", "User Input") if name in fields)
-    stamp = _normalized(row["timestamp"])
-    uid = records.answer(
-        prov,
-        APPROVAL,
-        person_reply(row) or summary,
-        to=target_uids,
-        thread=questions if (prov.repo / questions).is_file() else None,
-        consumed=sorted(upstream),
-        verbatim_ref=where,
-        answered_at=stamp,
-        op="import",
-        ref={"file": row["file"], "position": row["timestamp"], "answered_at": stamp},
-    )
-    return [f"承認を保存しました: {uid}（ゲート {where}）"]
+    where = f"{row['file']}#{row['timestamp']}"
+    if _gate_approved(rec.prov, where):
+        return []
+    return [f"報告: 対象の記述の指定が要るゲートの承認です（ステージ {fields.get('Stage', '')}）: {where}"]
 
 
 def _is_answered(prov, question_node):
@@ -399,20 +305,13 @@ def _is_answered(prov, question_node):
     )
 
 
-def _all_approved(prov, target_uids):
-    approved = set()
-    for node in prov.nodes().values():
-        if node.origin == APPROVAL and node.state == STATE_VALID:
-            approved.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
-    return set(target_uids) <= approved
-
-
-def _gate_imported(prov, where, target_uids):
+def _gate_approved(prov, where):
     return any(
         node.prefix == PREFIX_QA
         and node.origin == APPROVAL
+        and node.state == STATE_VALID
         and node.verbatim_ref == where
-        and set(target_uids) & {uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET}
+        and not prov.is_pending(node)
         for node in prov.nodes().values()
     )
 

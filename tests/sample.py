@@ -1,4 +1,4 @@
-"""10_設計.md の 5 章の例を、見本のデータとして作る。"""
+"""見本のデータ。最初の依頼から計画までの 7 つのノードを作り、親の指定を承認する。"""
 
 import contextlib
 import io
@@ -10,7 +10,8 @@ from conftest import run_git
 from ledger_flow.cli import main
 from ledger_flow.statements import split_statements
 
-UNCONFIRMED_ORGANIZE = "親との確認が無い整理の変更"
+APPROVE_TEXT = "親の指定でよい。"
+APPROVE_REF = "試験の発言"
 FIRST_REQUEST ="検索は、投稿をまとめて扱えるようにしたい。"
 FR1_TEXT = "検索の単位は投稿とする。"
 Q5_TEXT = "Q5 選択肢A: 検索結果は投稿ごとに出す。"
@@ -57,15 +58,14 @@ class Sample:
     def ledger_error(self, *args):
         return ledger_error(*args, "--store", self.store, "--repo", self.repo)
 
-    def check(self, with_unconfirmed_organize=False):
-        """検査の結果を、印の UID ごとの辞書と、報告の一覧にして返す。既定では「親との確認が無い整理の変更」を除く。"""
+    def check(self):
+        """検査の結果を、印の UID ごとの辞書と、報告の一覧にして返す。"""
         result = json.loads(self.ledger("check", "--json"))
-        reports = [
-            report
-            for report in result["reports"]
-            if with_unconfirmed_organize or report["kind"] != UNCONFIRMED_ORGANIZE
-        ]
-        return {mark["uid"]: mark for mark in result["marks"]}, reports
+        return {mark["uid"]: mark for mark in result["marks"]}, result["reports"]
+
+    def approve(self, *uids):
+        """uids の親の指定を、1 つの発言で承認する。標準出力の UID の並びを返す。"""
+        return self.ledger("approve", *uids, "--text", APPROVE_TEXT, "--verbatim-ref", APPROVE_REF).split()
 
     def edit_node(self, uid, attributes):
         """ノードのファイルの属性を、ツールを通さずに書き換える。"""
@@ -81,21 +81,6 @@ class Sample:
 
         with open_provenance(self.store, self.repo) as prov:
             return prov.node(uid).origin
-
-    def withdraw(self, uid):
-        """uid を取り下げる。一次回答・承認は、対象にした承認を記録して根拠にする。根拠にした承認の UID を返す（AI の判定のときは None）。"""
-        if self.origin_of(uid) in ("一次回答", "承認"):
-            approval = self.ledger("answer", "--origin", "承認", "--to", uid, "--text", "取り下げてよい")
-            self.ledger("resolve", uid, "--withdraw", "--by", approval)
-            return approval
-        self.ledger("resolve", uid, "--withdraw", "--ai-reason", "不要になった")
-        return None
-
-    def replace(self, uid):
-        """文書にも親にも結ばない一次回答を作り、uid をその置き換え済みにする。作った UID を返す。"""
-        new = self.ledger("answer", "--origin", "一次回答", "--text", "答え直し")
-        self.ledger("resolve", uid, "--replaced-by", new)
-        return new
 
     def moved_to(self, repo):
         return Sample(Path(repo), self.uids)
@@ -125,8 +110,8 @@ def build_sample(repo):
     sample = Sample(repo, {})
     ledger("init", "--store", sample.store, "--repo", repo)
     sample.ledger("doc", "add", "docs/requirements.md")
-    sample.ledger("doc", "add", "docs/rules.md", "--upstream", "docs/requirements.md")
-    sample.ledger("doc", "add", "docs/plan.md", "--upstream", "docs/rules.md")
+    sample.ledger("doc", "add", "docs/rules.md")
+    sample.ledger("doc", "add", "docs/plan.md")
     uids = sample.uids
 
     uids["first"] = sample.ledger(
@@ -157,17 +142,9 @@ def build_sample(repo):
     uids["approval"] = sample.ledger(
         "answer", "--origin", "承認", "--to", uids["plan"], "--doc", "docs/plan.md", "--text", "この計画でよい。",
     )
-    uids["doc_requirements"] = _document_uid(sample, "docs/requirements.md")
-    uids["doc_rules"] = _document_uid(sample, "docs/rules.md")
-    uids["doc_plan"] = _document_uid(sample, "docs/plan.md")
+    sample.approve(*(uids[key] for key in ("approval", "plan", "br1_1", "a5", "q5", "fr1")))
 
     run_git(repo, "add", "-A")
     run_git(repo, "commit", "-q", "-m", "見本")
     return sample
 
-
-def _document_uid(sample, path):
-    from ledger_flow.provenance import open_provenance
-
-    with open_provenance(sample.store, sample.repo) as prov:
-        return prov.document_node(path).uid

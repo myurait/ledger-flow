@@ -1,7 +1,7 @@
 from ledger_flow.config import find_document_entry, normalize_document_path
 from ledger_flow.errors import LedgerError
 from ledger_flow.statements import split_statements
-from ledger_flow.vocab import APPROVAL, PREFIX_STATEMENT, PRIMARY, SUPPLEMENT, UNIT_STATEMENT
+from ledger_flow.vocab import APPROVAL, PREFIX_STATEMENT, PRIMARY, SUPPLEMENT
 
 
 def import_documents(prov, paths=()):
@@ -32,7 +32,6 @@ def import_documents(prov, paths=()):
                     PREFIX_STATEMENT,
                     text=statement.body,
                     origin=SUPPLEMENT,
-                    unit=UNIT_STATEMENT,
                     parents=[],
                     op="import",
                     path=path,

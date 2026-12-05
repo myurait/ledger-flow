@@ -5,14 +5,14 @@ import sys
 from pathlib import Path
 
 from ledger_flow import inbox
-from ledger_flow.config import normalize_document_path
+from ledger_flow.config import check_schema, normalize_document_path
 from ledger_flow.errors import LedgerError
 from ledger_flow.importer import import_documents
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
+from ledger_flow.reports import REPORT_NEEDS_PROPOSAL, REPORT_PENDING
 from ledger_flow.store import find_store
 from ledger_flow.views import _children_map
-from ledger_flow.vocab import UNIT_DOCUMENT
 
 MISSING_MESSAGE = "ledgerが入っていないので、出所と因果の記録を行っていない"
 WRITE_MATCHER = "Write|Edit|MultiEdit"
@@ -84,6 +84,10 @@ def run_hook(name, stdin_text):
             store = find_store(None, {}, cwd)
         except LedgerError:
             return ""
+        try:
+            check_schema(store)
+        except LedgerError as error:
+            return json.dumps({"systemMessage": str(error)}, ensure_ascii=False)
         with contextlib.redirect_stdout(io.StringIO()):
             return _HANDLERS[name](store, data)
     except Exception as error:
@@ -111,7 +115,7 @@ def _post_tool_use(store, data):
         saved = import_documents(prov, [path])
         result = run_check(prov)
         nodes = prov.nodes()
-        own = {node.uid for node in nodes.values() if node.path == path or (node.unit == UNIT_DOCUMENT and node.text == path)}
+        own = {node.uid for node in nodes.values() if node.path == path}
         children = _children_map(nodes)
     lines = [f"ledger: {path} の取り込みと検査を行いました。"]
     lines += [f"保存: {line}" for line in saved] or ["保存したものはありません。"]
@@ -120,7 +124,7 @@ def _post_tool_use(store, data):
     if not marks and not reports:
         lines.append("この文書に関わる印も報告もありません。")
     for mark in marks:
-        lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
+        lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}]")
     for report in reports:
         subject = f"{report['uid']} " if report["uid"] else ""
         lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
@@ -129,15 +133,12 @@ def _post_tool_use(store, data):
 
 
 def _related_marks(marks, own, children):
-    """この文書のノードの印と、この文書のノードが親として改定された印と、それらの下位の印。"""
-    by_uid = {mark["uid"]: mark for mark in marks}
-    related = {
-        uid for uid, mark in by_uid.items() if uid in own or any(reason["parent"] in own for reason in mark["reasons"])
-    }
-    pending = [uid for uid in related if by_uid[uid]["reasons"] and uid in own]
+    """この文書に場所があるノードの印と、それらの下位のノードの印。"""
+    related = set(own)
+    pending = list(own)
     while pending:
         for child in children.get(pending.pop(), ()):
-            if child in by_uid and child not in related:
+            if child not in related:
                 related.add(child)
                 pending.append(child)
     return [mark for mark in marks if mark["uid"] in related]
@@ -146,11 +147,20 @@ def _related_marks(marks, own, children):
 def _stop(store, data):
     with open_provenance(store, store.parent) as prov:
         result = run_check(prov)
-    if not result.marks:
-        return ""
-    lines = ["失効したノードがあります。"]
-    lines += [f"  {mark['uid']}" for mark in result.marks]
-    return json.dumps({"systemMessage": "\n".join(lines)})
+    groups = [
+        ("失効したノードがあります。", [mark["uid"] for mark in result.marks]),
+        ("親の指定の承認待ちのノードがあります。", [r["uid"] for r in result.reports if r["kind"] == REPORT_PENDING]),
+        (
+            "ユーザーへの提案が要る仕様があります。",
+            [r["uid"] for r in result.reports if r["kind"] == REPORT_NEEDS_PROPOSAL],
+        ),
+    ]
+    lines = []
+    for heading, uids in groups:
+        if uids:
+            lines.append(heading)
+            lines += [f"  {uid}" for uid in uids]
+    return json.dumps({"systemMessage": "\n".join(lines)}, ensure_ascii=False) if lines else ""
 
 
 _HANDLERS = {"user-prompt-submit": _user_prompt_submit, "post-tool-use": _post_tool_use, "stop": _stop}

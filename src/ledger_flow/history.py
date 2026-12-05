@@ -46,25 +46,11 @@ def resolve_commit(repo, name):
     return out.strip() or None if out is not None else None
 
 
-def commit_before(repo, path, said_at):
-    """said_at（UTC の正規形）より前で、path を最後に変えたコミット。無ければ None。"""
-    moment = datetime.strptime(said_at, _UTC_FORMAT)
-    out = git(repo, "log", "-1", f"--before={moment:%Y-%m-%d %H:%M:%S} +0000", "--format=%H", "--", path)
-    return out.strip() or None if out is not None else None
-
-
 def file_at(repo, commit, path):
     """コミットの時点のファイルの内容。取得できなければ None。"""
     if not is_commit_hash(commit):
         return None
     return git(repo, "show", f"{commit}:./{path}")
-
-
-def diff_since(repo, commit, path):
-    """コミットから作業ツリーまでの path の差分。取得できなければ None。"""
-    if not is_commit_hash(commit):
-        return None
-    return git(repo, "diff", "--no-color", "--no-ext-diff", "--no-textconv", commit, "--", path)
 
 
 def statement_bodies(repo, commit, path):

@@ -1,17 +1,15 @@
-"""12_実装の計画.md の A6（導入前の記録からの取り込み）の試験 1〜5。日付の違うコミットの履歴を持つリポジトリを作って確認する。"""
+"""導入前の記録からの取り込み（導入の時点・導入前の記述の adopt・導入前の回答と承認）の試験。日付の違うコミットの履歴を持つリポジトリを作って確認する。"""
 
 import json
 import time
 from dataclasses import dataclass
 
 import pytest
-from doorstop.core.types import UID, Stamp
 
 from conftest import commit_at, run_git
 from ledger_flow.errors import LedgerError
 from ledger_flow.history import parse_said_at
 from ledger_flow.provenance import open_provenance
-from ledger_flow.statements import document_body
 from sample import Sample, ledger
 
 D1 = "2026-01-10T12:00:00+00:00"
@@ -83,14 +81,8 @@ def history(tmp_path):
     sample = Sample(repo, {})
     ledger("init", "--store", sample.store, "--repo", repo)
     sample.ledger("doc", "add", "docs/requirements.md")
-    sample.ledger("doc", "add", "docs/decisions.md", "--upstream", "docs/requirements.md")
-    with open_provenance(sample.store, repo) as prov:
-        sample.uids["doc_requirements"] = prov.document_node("docs/requirements.md").uid
+    sample.ledger("doc", "add", "docs/decisions.md")
     return History(sample, commits)
-
-
-def requirements_stamp(history, body):
-    return str(Stamp(UID(history.sample.uids["doc_requirements"]), document_body(body), "有効"))
 
 
 def reports_of(sample, kind):
@@ -134,46 +126,26 @@ def test_A6_1_導入の時点にその文書が無ければ導入前の記述は
     assert "コミットを取得できません" in sample.ledger_error("baseline", "set", "no-such-commit")
 
 
-def test_A6_2_発言の時点の上位の文書の内容によるフィンガープリントが前提に入る(history):
+def test_A6_2_said_atは発言の時点とbaselineを保存するだけで親を自動では結ばない(history):
     uid = history.answer(BETWEEN)
     node = history.node(uid)
-    doc = history.sample.uids["doc_requirements"]
 
     assert node["baseline"] is True
     assert node["said_at"] == "2026-02-15T12:00:00Z"
     assert node["verbatim_ref"] == "docs/decisions.md"
-    assert node["roles"][doc] == "前提"
-    assert node["links"][doc] == requirements_stamp(history, REQUIREMENTS_V1)
-    entry = history.journal_parents(uid)[doc]
-    assert entry["commit"] == history.commits["d1"]
-    assert "fallback" not in entry
-
-    later = history.answer(AFTER_D3, SAID_2, "承認", "--premise", doc)
-    assert history.node(later)["links"][doc] == requirements_stamp(history, REQUIREMENTS_V3)
-    assert history.journal_parents(later)[doc]["commit"] == history.commits["d3"]
+    assert node["links"] == {} and node["roles"] == {}
+    assert history.journal_parents(uid) == {}
 
 
-def test_A6_2_履歴から取得できなかったノードは現在の値になり経緯のログのfallbackで区別できる(history):
-    uid = history.answer(BEFORE_D1)
-    doc = history.sample.uids["doc_requirements"]
-    assert history.node(uid)["links"][doc] == requirements_stamp(history, REQUIREMENTS_V3)
-    entry = history.journal_parents(uid)[doc]
-    assert entry["fallback"] is True and entry["commit"] is None
-
-
-def test_A6_2_既定2は発言の時点がそのノードより前の同じ文書の導入前の回答と承認だけを結ぶ(history):
-    doc = history.sample.uids["doc_requirements"]
+def test_A6_2_said_atを付けた回答の親は指定したノードだけで承認待ちから始まる(history):
     first = history.answer(BETWEEN)
-    second = history.answer(LATER, SAID_2)
-    earlier = history.answer(EARLIER)
-    ordinary = history.sample.ledger(
-        "answer", "--origin", "一次回答", "--text", "あとで答え直す", "--doc", "docs/decisions.md"
-    )
-
-    assert set(history.node(first)["roles"]) == {doc}
-    assert history.node(second)["roles"] == {doc: "前提", first: "前提"}
-    assert history.node(earlier)["roles"] == {doc: "前提"}
-    assert {first, second, earlier} <= set(history.node(ordinary)["roles"])
+    second = history.answer(LATER, SAID_2, "一次回答", "--premise", first)
+    assert history.node(second)["roles"] == {first: "前提"}
+    assert history.node(second)["baseline"] is True
+    pending = {r["uid"] for r in reports_of(history.sample, "親の指定の承認待ち")}
+    assert pending == {second}
+    history.sample.approve(second)
+    assert reports_of(history.sample, "親の指定の承認待ち") == []
 
 
 def test_A6_2_発言の原文の文書は現在の内容にそのまま現れリポジトリの中のファイルに限る(history):
@@ -207,38 +179,6 @@ def test_A6_2_日付だけの発言の時点はその日の終わりになり日
         parse_said_at("来週")
 
 
-def test_A6_3_発言の日付より後に上位の文書が改定されている回答に印が立ち発言の時点との差分がshowに出る(history):
-    sample = history.sample
-    doc = sample.uids["doc_requirements"]
-    stale = history.answer(BETWEEN)
-    fresh = history.answer(AFTER_D3, SAID_2, "承認", "--premise", doc)
-
-    marks, _ = sample.check()
-    assert marks[stale]["reasons"]
-    assert [reason["parent"] for reason in marks[stale]["reasons"]] == [doc]
-    assert fresh not in marks
-
-    output = sample.ledger("show", stale)
-    assert f"差分（記録した時点のコミット {history.commits['d1'][:7]} と現在の作業ツリー）" in output
-    assert "-- 検索の単位は投稿とする。" in output
-    assert "+- 検索の単位は投稿とコメントとする。" in output
-    assert "+- 検索結果は100件までにする。" in output
-    assert "発言の時点: 2026-02-15T12:00:00Z" in output
-
-    shown = json.loads(sample.ledger("show", stale, "--json"))
-    assert "+- 検索結果は100件までにする。" in shown["mark"]["reasons"][0]["diff"]
-    assert json.loads(sample.ledger("show", fresh, "--json"))["mark"] is None
-
-
-def test_A6_3_発言の時点の文書を取得できなかった回答は差分を出さずその旨を出す(history):
-    sample = history.sample
-    uid = history.answer(BEFORE_D1)
-    (sample.repo / "docs/requirements.md").write_text(REQUIREMENTS_V3 + "- 追加の要件\n", encoding="utf-8")
-    assert sample.check()[0][uid]["reasons"]
-    assert "差分: 発言の時点の文書を取得できなかったため、差分は出せません" in sample.ledger("show", uid)
-    assert json.loads(sample.ledger("show", uid, "--json"))["mark"]["reasons"][0]["diff"] is None
-
-
 def test_A6_4_提案が残っていない承認は対象の提案が残っていない承認と表示される(history):
     sample = history.sample
     uid = history.answer(BETWEEN, SAID, "承認")
@@ -264,20 +204,84 @@ def test_A6_5_ノードをリポジトリの外に保存する指定で実行し
     assert run_git(repo, "status", "--porcelain") == ""
     run("init")
     run("doc", "add", "docs/requirements.md")
-    run("doc", "add", "docs/decisions.md", "--upstream", "docs/requirements.md")
+    run("doc", "add", "docs/decisions.md")
     run("baseline", "set", commits["d2"])
     uid = run(
         "answer", "--origin", "承認", "--text", SAID, "--doc", "docs/decisions.md",
         "--source", "docs/decisions.md", "--said-at", BETWEEN,
     )
     assert uid in run("check")
-    assert "差分" in run("show", uid)
     assert uid in run("tree", uid)
     assert "docs/decisions.md" in run("docs")
-    with open_provenance(store, repo) as prov:
-        document = prov.document_node("docs/requirements.md").uid
-    assert document in run("tree", document)
 
     assert (store / "config.yml").is_file() and (store / "log").is_dir()
     assert run_git(repo, "status", "--porcelain") == ""
     assert not (repo / "provenance").exists()
+
+
+def adopt_history(history, commit="d2"):
+    history.sample.ledger("baseline", "set", history.commits[commit])
+    return history.sample
+
+
+def test_adoptは導入前の記述だけをノードにして文書の記述にタグを付ける(history):
+    sample = adopt_history(history)
+    uids = sample.ledger("adopt", "docs/requirements.md").split()
+    assert len(uids) == 1
+
+    with open_provenance(sample.store, sample.repo) as prov:
+        node = prov.node(uids[0])
+        assert (node.origin, node.baseline, node.links, node.state) == ("", True, [], "有効")
+        assert node.text == "検索結果は新しい順に出す。"
+        assert (node.path, node.tag) == ("docs/requirements.md", f"[{uids[0]}]")
+    lines = (sample.repo / "docs/requirements.md").read_text(encoding="utf-8").splitlines()
+    assert f"- 検索結果は新しい順に出す。 [{uids[0]}]" in lines
+    assert "- 検索結果は100件までにする。" in lines
+
+    documents = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
+    assert documents["docs/requirements.md"]["baseline_statements"] == 0
+    kinds = {report["kind"] for report in sample.check()[1] if report["uid"] == uids[0]}
+    assert kinds == set()
+
+
+def test_adoptのtextは指定した導入前の記述だけをノードにする(history):
+    sample = adopt_history(history)
+    uid = sample.ledger("adopt", "docs/decisions.md", "--text", "オーナー: 検索の単位は投稿でよい。")
+    assert uid.startswith("ST-")
+    documents = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
+    assert documents["docs/decisions.md"]["baseline_statements"] == 1
+
+
+def test_adoptはbaseline_commitが無いときと導入前の記述でないtextのときエラーで何も保存しない(history):
+    sample = history.sample
+    docs_before = (sample.repo / "docs/requirements.md").read_bytes()
+    assert "導入の時点のコミット" in sample.ledger_error("adopt", "docs/requirements.md")
+
+    adopt_history(history)
+    assert "導入前の記述ではありません" in sample.ledger_error(
+        "adopt", "docs/requirements.md", "--text", "検索結果は100件までにする。"
+    )
+    assert "導入前の記述ではありません" in sample.ledger_error("adopt", "docs/requirements.md", "--text", "文書に無い文")
+    assert (sample.repo / "docs/requirements.md").read_bytes() == docs_before
+    config = (sample.store / "config.yml").read_text(encoding="utf-8")
+    with open_provenance(sample.store, sample.repo) as prov:
+        assert prov.nodes() == {}
+    assert history.commits["d2"] in config
+
+
+def test_adoptしたノードの記述を文書で改めて取り込むとユーザーへの提案が要る仕様に出る(history):
+    sample = adopt_history(history)
+    uid = sample.ledger("adopt", "docs/requirements.md")
+    assert reports_of(sample, "ユーザーへの提案が要る仕様") == []
+
+    path = sample.repo / "docs/requirements.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("新しい順に出す。", "古い順に出す。"), encoding="utf-8")
+    assert "本文を文書に合わせて保存しました" in sample.ledger("import")
+    found = reports_of(sample, "ユーザーへの提案が要る仕様")
+    assert [(report["uid"], report["detail"]) for report in found] == [(uid, "検索結果は古い順に出す。")]
+    docs = json.loads(sample.ledger("docs", "--json"))["documents"]
+    assert {entry["path"]: entry["needs_proposal"] for entry in docs}["docs/requirements.md"] == 1
+
+    approval = sample.ledger("answer", "--origin", "承認", "--to", uid, "--text", "古い順でよい")
+    sample.approve(approval)
+    assert reports_of(sample, "ユーザーへの提案が要る仕様") == []

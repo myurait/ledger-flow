@@ -62,26 +62,13 @@ def test_A3_1_選んだノードから上のツリーが出る(sample):
     root = tree(sample, u["approval"], "--up")
 
     assert root["uid"] == u["approval"]
-    assert {child["uid"] for child in root["children"]} == {u["plan"], u["doc_rules"]}
-    assert set(descendants(root)) == {
-        u["plan"], u["doc_rules"], u["br1_1"], u["a5"], u["q5"], u["fr1"], u["doc_requirements"], u["first"],
-    }
+    assert [child["uid"] for child in root["children"]] == [u["plan"]]
+    assert set(descendants(root)) == {u["plan"], u["br1_1"], u["a5"], u["q5"], u["fr1"], u["first"]}
     assert [child["uid"] for child in find(root, u["fr1"])["children"]] == [u["first"]]
     assert find(root, u["first"])["children"] == []
 
     text = sample.ledger("tree", u["approval"], "--up")
     assert text.splitlines()[0].startswith(f"{u['approval']} [承認] この計画でよい。")
-
-
-def test_A3_1_文書のノードを選ぶと下は文書を親に持つノードと属する記述になる(sample):
-    u = sample.uids
-    root = tree(sample, u["doc_requirements"])
-    assert {child["uid"] for child in root["children"]} == {u["fr1"], u["a5"]}
-    assert root["unit"] == "文書"
-    assert root["text"] == "docs/requirements.md"
-
-    line = sample.ledger("tree", u["doc_requirements"]).splitlines()[0]
-    assert line == f"{u['doc_requirements']} [文書] docs/requirements.md"
 
 
 def test_A3_1_同じ枝で同じノードに戻ったらそこで止める(sample):
@@ -103,24 +90,24 @@ def test_A3_1_存在しないUIDは実行できないエラーになる(sample):
     assert "ノードが見つかりません" in result.stderr
 
 
-def test_A3_2_ノードごとに出所と印の有無が出る(sample):
+def test_A3_2_ノードごとに出所と印の有無と承認待ちが出る(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     text = sample.ledger("tree", u["approval"], "--up")
 
     expected_origin = {
         "approval": "承認", "plan": "補完", "br1_1": "整理", "a5": "承認", "q5": "補完", "fr1": "整理", "first": "一次回答",
-        "doc_rules": "文書", "doc_requirements": "文書",
     }
     for key, origin in expected_origin.items():
         assert f"{u[key]} [{origin}]" in text, key
 
-    marked = {"approval", "plan", "br1_1", "a5", "q5", "doc_rules"}
+    marked = {"approval", "plan", "br1_1", "a5", "q5"}
     for key in expected_origin:
         assert (MARK_LABEL in line_of(text, u[key])) is (key in marked), key
+        assert ("承認待ち" in line_of(text, u[key])) is (key == "fr1"), key
 
     assert line_of(text, u["q5"]).endswith("⚠ 失効")
-    assert line_of(text, u["br1_1"]).endswith("⚠ 失効")
+    assert line_of(text, u["fr1"]).endswith("承認待ち")
 
     by_uid = {}
     stack = [tree(sample, u["approval"], "--up")]
@@ -131,13 +118,15 @@ def test_A3_2_ノードごとに出所と印の有無が出る(sample):
     assert by_uid[u["a5"]]["origin"] == "承認"
     assert by_uid[u["a5"]]["mark"]["reasons"]
     assert by_uid[u["fr1"]]["mark"] is None
+    assert by_uid[u["fr1"]]["pending"] is True and by_uid[u["a5"]]["pending"] is False
+    assert "unit" not in by_uid[u["a5"]]
 
 
-def test_A3_2_置き換え済みのノードは出所の後ろに状態が出る(sample):
+def test_A3_2_破棄したノードは出所の後ろに破棄が出る(sample):
     u = sample.uids
-    sample.withdraw(u["a5"])
+    sample.ledger("discard", u["a5"], "--text", "破棄", "--verbatim-ref", "発言")
     text = sample.ledger("tree", u["br1_1"], "--up")
-    assert f"{u['a5']} [承認・取り下げ]" in text
+    assert f"{u['a5']} [承認・破棄]" in text
     assert f"{u['br1_1']} [整理]" in text
 
 
@@ -155,7 +144,7 @@ def test_A3_2_長い本文は切り文書の記述は現在の文を出す(sampl
     assert FR1_TEXT not in sample.ledger("tree", u["fr1"])
 
 
-def test_A3_3_印の理由に記録した時点の文と現在の文が並ぶ(sample):
+def test_A3_3_印の理由に原因と記録した時点の文と現在の文が並ぶ(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     text = sample.ledger("show", u["a5"])
@@ -163,12 +152,12 @@ def test_A3_3_印の理由に記録した時点の文と現在の文が並ぶ(sa
     block = text.split("  親:\n")[1].split("  印:")[0]
     assert f"{u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in block
     reasons = text.split("  印:")[1]
-    assert f"改定された上位: {u['fr1']}（前提）\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in reasons
+    assert f"改定された上位: {u['fr1']}（前提）理由: 本文の改定\n      記録した時点: {FR1_TEXT}\n      現在: {NEW_FR1_TEXT}" in reasons
     assert u["q5"] not in reasons
 
     data = json.loads(sample.ledger("show", u["a5"], "--json"))
     reason = next(item for item in data["mark"]["reasons"] if item["parent"] == u["fr1"])
-    assert (reason["recorded_text"], reason["current_text"]) == (FR1_TEXT, NEW_FR1_TEXT)
+    assert (reason["cause"], reason["recorded_text"], reason["current_text"]) == ("本文の改定", FR1_TEXT, NEW_FR1_TEXT)
 
 
 def test_A3_3_下位として失効したノードの印には理由が付かない(sample):
@@ -180,42 +169,43 @@ def test_A3_3_下位として失効したノードの印には理由が付かな
     assert json.loads(sample.ledger("show", u["br1_1"], "--json"))["mark"]["reasons"] == []
 
 
-def test_A3_3_親が文書のノードのときは文ではなく文書のパスと記録した時点のコミットが出る(sample):
+def test_A3_3_親の指定の承認の出どころと時刻と承認待ちが出る(sample):
     u = sample.uids
-    head = run_git(sample.repo, "rev-parse", "HEAD").strip()
-    after_commit = sample.ledger("answer", "--origin", "一次回答", "--text", "コミットの後の回答", "--doc", "docs/rules.md")
-    rewrite_fr1(sample.repo)
+    data = json.loads(sample.ledger("show", u["a5"], "--json"))
+    assert set(data["parents_approved"]) == {"ref", "at"}
+    assert data["parents_approved"]["ref"] == "試験の発言"
+    assert data["pending"] is False
+    text = sample.ledger("show", u["a5"])
+    assert f"親の指定の承認: {data['parents_approved']['at']}（試験の発言）" in text
+    assert "承認待ち" not in text
 
-    committed = sample.ledger("show", after_commit)
-    assert f"{u['doc_requirements']}（前提） 文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in committed
-    assert f"改定された上位: {u['doc_requirements']}（前提）文書 docs/requirements.md（記録した時点のコミット {head[:7]}）" in committed
+    fresh = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
+    data = json.loads(sample.ledger("show", fresh, "--json"))
+    assert (data["parents_approved"], data["pending"]) == (None, True)
+    text = sample.ledger("show", fresh)
+    assert "親の指定の承認: なし" in text and "  承認待ち" in text
 
-    uncommitted = sample.ledger("show", u["a5"])
-    assert f"{u['doc_requirements']}（前提） 文書 docs/requirements.md（記録した時点のコミットなし）" in uncommitted
-
-    data = json.loads(sample.ledger("show", after_commit, "--json"))
-    parent = next(item for item in data["parents"] if item["uid"] == u["doc_requirements"])
-    assert parent["path"] == "docs/requirements.md"
-    assert parent["recorded_commit"] == head
-    assert "recorded_text" not in parent and "current_text" not in parent
+    assert json.loads(sample.ledger("show", u["first"], "--json"))["pending"] is False
+    assert "親の指定の承認" not in sample.ledger("show", u["first"])
 
 
 def test_A3_3_ノードの詳細に出所から経緯までが出る(sample):
     u = sample.uids
     data = json.loads(sample.ledger("show", u["fr1"], "--json"))
     assert data["uid"] == u["fr1"]
-    assert (data["origin"], data["unit"], data["state"]) == ("整理", "記述", "有効")
+    assert (data["origin"], data["state"]) == ("整理", "有効")
+    assert "unit" not in data
     assert data["location"] == {"path": "docs/requirements.md", "tag": f"[{u['fr1']}]"}
     assert data["text"] == FR1_TEXT
     assert data["recorded_at"]
     assert [parent["uid"] for parent in data["parents"]] == [u["first"]]
     assert data["mark"] is None
     assert data["children"] == sorted([u["q5"], u["a5"]])
-    assert [row["op"] for row in data["journal"]] == ["register"]
+    assert [row["op"] for row in data["journal"]] == ["register", "approve"]
     assert data["journal"][0]["ts"].endswith("Z")
 
     text = sample.ledger("show", u["fr1"])
-    for label in ("出所: 整理", "単位: 記述", "状態: 有効", "場所: docs/requirements.md", "原文の出どころ:", "記録の時刻:", "本文:", "印: なし", "経緯:"):
+    for label in ("出所: 整理", "状態: 有効", "場所: docs/requirements.md", "原文の出どころ:", "記録の時刻:", "本文:", "印: なし", "経緯:"):
         assert label in text, label
     assert f"子: {', '.join(sorted([u['q5'], u['a5']]))}" in text
     assert "register" in text
@@ -226,46 +216,44 @@ def test_A3_3_ノードの詳細に出所から経緯までが出る(sample):
     assert "原文の出どころ: audit/x.md 2026-11-30" in sample.ledger("show", verbatim)
 
 
-def test_A3_4_文書ごとに印の有無と承認されていない補完が出る(sample):
+def test_A3_4_文書ごとに失効と承認待ちと提案が要る仕様と承認されていない補完と導入前の記述の数が出る(sample):
     u = sample.uids
-    unapproved = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["fr1"])
+    sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["fr1"])
+    plan = sample.repo / "docs/plan.md"
+    plan.write_text(plan.read_text(encoding="utf-8") + "\n- 親を指定できない記述\n", encoding="utf-8")
+    sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "親を指定できない記述")
     rewrite_fr1(sample.repo)
 
     data = json.loads(sample.ledger("docs", "--json"))
     by_path = {entry["path"]: entry for entry in data["documents"]}
     assert list(by_path) == ["docs/requirements.md", "docs/rules.md", "docs/plan.md"]
-
-    assert by_path["docs/requirements.md"]["marked"] == []
-    assert by_path["docs/rules.md"]["marked"] == sorted([u["q5"], u["a5"], u["br1_1"], unapproved])
-    assert by_path["docs/plan.md"]["marked"] == sorted([u["plan"], u["approval"]])
-    assert by_path["docs/rules.md"]["document"] == u["doc_rules"]
-    assert by_path["docs/rules.md"]["upstream"] == ["docs/requirements.md"]
-
-    assert [item["uid"] for item in by_path["docs/rules.md"]["unapproved_supplements"]] == [unapproved]
-    assert by_path["docs/requirements.md"]["unapproved_supplements"] == []
-    assert by_path["docs/plan.md"]["unapproved_supplements"] == []
+    counts = lambda entry: {key: value for key, value in entry.items() if key != "path"}  # noqa: E731
+    assert counts(by_path["docs/requirements.md"]) == {
+        "marked": 0, "pending_approval": 1, "needs_proposal": 0, "unapproved_supplements": 0, "baseline_statements": 0,
+    }
+    assert counts(by_path["docs/rules.md"]) == {
+        "marked": 3, "pending_approval": 1, "needs_proposal": 0, "unapproved_supplements": 1, "baseline_statements": 0,
+    }
+    assert counts(by_path["docs/plan.md"]) == {
+        "marked": 2, "pending_approval": 0, "needs_proposal": 1, "unapproved_supplements": 0, "baseline_statements": 0,
+    }
 
     text = sample.ledger("docs")
-    assert "文書 docs/requirements.md" in text
-    assert "失効したノード: なし" in text
-    assert f"失効したノード: あり（{', '.join(by_path['docs/plan.md']['marked'])}）" in text
-    assert f"{unapproved} キーの形式を UUID にするか" in text
+    assert "文書 docs/rules.md" in text
+    assert "  失効したノード: 3" in text
+    assert "  親の指定の承認待ちのノード: 1" in text
+    assert "  ユーザーへの提案が要る仕様: 1" in text
+    assert "  承認されていない補完: 1" in text
+    assert "  出所の記録なし（導入前）の記述: 0" in text
+    assert "失効したノード: あり" not in text and "失効したノード: なし" not in text
 
 
-def test_A3_4_承認の対象でなくなった補完や取り下げた承認は承認されていない補完に出る(sample):
+def test_A3_4_承認を破棄した補完は承認されていない補完に数えられる(sample):
     u = sample.uids
-    before = json.loads(sample.ledger("docs", "--json"))
-    assert all(entry["unapproved_supplements"] == [] for entry in before["documents"])
-
-    sample.withdraw(u["approval"])
-    sample.replace(u["a5"])
-    after = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
-    assert [item["uid"] for item in after["docs/plan.md"]["unapproved_supplements"]] == [u["plan"]]
-    assert [item["uid"] for item in after["docs/rules.md"]["unapproved_supplements"]] == [u["q5"]]
-
-    sample.withdraw(u["q5"])
-    later = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
-    assert later["docs/rules.md"]["unapproved_supplements"] == []
+    sample.ledger("discard", u["approval"], "--text", "破棄", "--verbatim-ref", "発言")
+    by_path = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
+    assert by_path["docs/plan.md"]["unapproved_supplements"] == 1
+    assert by_path["docs/rules.md"]["unapproved_supplements"] == 0
 
 
 COMMANDS = [

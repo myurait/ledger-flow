@@ -21,21 +21,20 @@ def test_空のディレクトリで初期化すると保存場所ができる(g
 
     store = git_repo / "provenance"
     config = yaml.safe_load((store / "config.yml").read_text(encoding="utf-8"))
-    assert config == {"schema": 1, "tool_version": "0.2.0", "baseline_commit": None, "documents": []}
-    for prefix in ("DOC", "QA", "ST"):
+    assert config == {"schema": 2, "tool_version": "0.2.0", "baseline_commit": None, "documents": []}
+    for prefix in ("QA", "ST"):
         assert (store / prefix / ".doorstop.yml").is_file()
     assert (store / "log").is_dir()
 
 
-def test_Doorstopから3つの文書と親子が見える(git_repo):
+def test_Doorstopから2つの文書と親子が見える(git_repo):
     run_ledger("init", cwd=git_repo)
     store = git_repo / "provenance"
 
     with doorstop_tree(store) as tree:
         documents = {str(d.prefix): d for d in tree.documents}
-        assert set(documents) == {"DOC", "QA", "ST"}
-        assert documents["DOC"].parent is None
-        assert documents["QA"].parent == "DOC"
+        assert set(documents) == {"QA", "ST"}
+        assert documents["QA"].parent is None
         assert documents["ST"].parent == "QA"
         for document in documents.values():
             assert document.sep == "-"
@@ -82,7 +81,7 @@ def test_環境変数で保存場所を指定できる(git_repo, tmp_path):
     store = tmp_path / "env-store"
     result = run_ledger("init", cwd=git_repo, env={**os.environ, "LEDGER_STORE": str(store)})
     assert result.returncode == 0, result.stderr
-    assert (store / "DOC" / ".doorstop.yml").is_file()
+    assert (store / "QA" / ".doorstop.yml").is_file()
 
 
 def test_Doorstopの設定は呼んだ間だけ切れて戻る(git_repo):

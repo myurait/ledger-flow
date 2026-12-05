@@ -1,19 +1,20 @@
 import hashlib
+import json
 import secrets
 import string
-import subprocess
 import time
+from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path
 
 from doorstop.core.types import Stamp
 
 from ledger_flow import history, journal
-from ledger_flow.config import load_config
+from ledger_flow.config import check_schema, load_config
 from ledger_flow.doorstop_env import doorstop_tree
 from ledger_flow.errors import LedgerError
-from ledger_flow.statements import document_body, find_by_tag, split_statements
-from ledger_flow.vocab import STATE_VALID, UNIT_DOCUMENT
+from ledger_flow.statements import find_by_tag, split_statements
+from ledger_flow.vocab import APPROVAL, PRIMARY, ROLE_TARGET, STATE_DISCARDED, STATE_VALID
 
 _ALPHABET = string.ascii_lowercase + string.digits
 
@@ -66,10 +67,6 @@ class Node:
         return _text(self.item.get("origin"))
 
     @property
-    def unit(self):
-        return _text(self.item.get("unit"))
-
-    @property
     def state(self):
         return _text(self.item.get("state"))
 
@@ -98,8 +95,9 @@ class Node:
         return _text(self.item.get("replaced_by"))
 
     @property
-    def basis_for(self):
-        return [str(uid) for uid in (self.item.get("basis_for") or [])]
+    def parents_approved(self):
+        value = self.item.get("parents_approved") or {}
+        return {str(key): _text(item) for key, item in value.items()} if isinstance(value, dict) else {}
 
     @property
     def baseline(self):
@@ -108,6 +106,17 @@ class Node:
     @property
     def derived(self):
         return bool(self.item.derived)
+
+    @property
+    def parents(self):
+        roles = self.roles
+        return [(uid, roles.get(uid, "")) for uid, _ in self.links]
+
+
+def fingerprint_of(uid, body, state, links):
+    """UID・本文・state と、親の UID とリンクのフィンガープリントの組（UID の順）から計算する。"""
+    payload = json.dumps([uid, body, state, sorted([parent, stored] for parent, stored in links)], ensure_ascii=False)
+    return Stamp.digest(payload)
 
 
 class Provenance:
@@ -137,12 +146,6 @@ class Provenance:
         except KeyError:
             raise LedgerError(f"ノードが見つかりません: {uid}") from None
 
-    def document_node(self, path):
-        for node in self.nodes().values():
-            if node.unit == UNIT_DOCUMENT and node.text == path:
-                return node
-        raise LedgerError(f"文書のノードがありません: {path}（ledger doc add で足してください）")
-
     def inside_repo(self, path):
         """文書のパスが、リポジトリの根の配下を指すか。絶対パスと、根の外に出るパスは指さない。"""
         try:
@@ -158,10 +161,12 @@ class Provenance:
             self._documents[path] = file.read_text(encoding="utf-8") if readable else None
         return self._documents[path]
 
+    def write_document(self, path, text):
+        (self.repo / path).write_text(text, encoding="utf-8")
+        self._documents[path] = text
+
     def body_of(self, node):
         """フィンガープリントの計算に使う本文。"""
-        if node.unit == UNIT_DOCUMENT:
-            return document_body(self.document_text(node.text) or "")
         if node.tag and node.path:
             text = self.document_text(node.path)
             if text is not None:
@@ -171,13 +176,7 @@ class Provenance:
         return node.text
 
     def fingerprint(self, node):
-        return self.fingerprint_with_body(node, self.body_of(node))
-
-    def fingerprint_with_body(self, node, body):
-        """本文を body に差し替えて計算したフィンガープリント。ファイルは保存しない。"""
-        if node.unit == UNIT_DOCUMENT:
-            return str(Stamp(node.item.uid, body, node.state))
-        return _stamp_with_text(node.item, body)
+        return fingerprint_of(node.uid, self.body_of(node), node.state, node.links)
 
     def baseline_bodies(self, path):
         """導入の時点のコミットの文書の、記述の本文の集合。導入の時点が無い・その時点に文書が無ければ空。"""
@@ -194,13 +193,43 @@ class Provenance:
         bodies = self.baseline_bodies(path)
         return [statement for statement in statements if statement.tag is None and statement.body in bodies]
 
+    def is_pending(self, node):
+        """親の指定の承認待ちか。親を持つ有効なノードで、承認が無いか、承認の後に本文が改められている。"""
+        if node.state != STATE_VALID or not node.links:
+            return False
+        approved = node.parents_approved
+        return not approved or approved.get("fingerprint") != self.fingerprint(node)
+
+    def pending_uids(self):
+        return {uid for uid, node in self.nodes().items() if self.is_pending(node)}
+
+    def answered_uids(self):
+        """承認待ちでない、有効な一次回答・承認のノードが、対象にしているノードの UID。"""
+        answered = set()
+        for node in self.nodes().values():
+            if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID and not self.is_pending(node):
+                answered.update(uid for uid, role in node.parents if role == ROLE_TARGET)
+        return answered
+
+    def descendants(self, uid):
+        children = defaultdict(set)
+        for node in self.nodes().values():
+            for parent_uid, _ in node.links:
+                children[parent_uid].add(node.uid)
+        found, queue = set(), [uid]
+        while queue:
+            for child in children.get(queue.pop(), ()):
+                if child not in found:
+                    found.add(child)
+                    queue.append(child)
+        return found
+
     def create_node(
         self,
         prefix,
         *,
         text,
         origin,
-        unit,
         parents,
         op,
         path="",
@@ -209,7 +238,6 @@ class Provenance:
         derived=None,
         baseline=False,
         said_at=None,
-        parent_overrides=None,
         ref=None,
         name=None,
         tag="",
@@ -218,14 +246,9 @@ class Provenance:
 
         tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。tag を渡すと、location のタグをその値にする。
         name を渡すと、UID の名前をその値にする。
-        parent_overrides は、親の UID ごとの {fingerprint, commit, fallback}。文書のノードの親に、発言の時点の値を入れるときに渡す。
         """
         parent_nodes = [(self.node(uid), role) for uid, role in parents]
-        overrides = parent_overrides or {}
-        fingerprints = {
-            node.uid: overrides[node.uid]["fingerprint"] if node.uid in overrides else self.fingerprint(node)
-            for node, _ in parent_nodes
-        }
+        fingerprints = {node.uid: self.fingerprint(node) for node, _ in parent_nodes}
         document = self.tree.find_document(prefix)
         item = self._new_item(document, name)
         item.auto = False
@@ -235,7 +258,6 @@ class Provenance:
                 "links": [{node.uid: fingerprints[node.uid]} for node, _ in parent_nodes],
                 "roles": {node.uid: role for node, role in parent_nodes},
                 "origin": origin,
-                "unit": unit,
                 "state": STATE_VALID,
                 "location": {"path": path, "tag": tag or (f"[{item.uid}]" if tag_from_uid else "")},
                 "verbatim_ref": verbatim_ref,
@@ -243,48 +265,40 @@ class Provenance:
                 "replaced_by": "",
                 "baseline": baseline,
                 "derived": (not parent_nodes) if derived is None else derived,
+                "parents_approved": {},
                 **({"said_at": said_at} if said_at else {}),
             }
         )
         item.save()
         node = Node(item)
         self.nodes()[node.uid] = node
-        head = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
         journal.append(
             self.store,
             op,
             node.uid,
             None,
             {"text": node.text, "state": node.state, "links": fingerprints},
-            parents=[
-                self._parent_entry(parent, role, fingerprints[parent.uid], head, overrides.get(parent.uid))
-                for parent, role in parent_nodes
-            ],
+            parents=self._parent_entries(parent_nodes, fingerprints),
             ref=ref,
         )
         return node
 
-    def _parent_entry(self, parent, role, fingerprint, commit, override=None):
-        entry = {"uid": parent.uid, "role": role, "text": None, "fingerprint": fingerprint}
-        if parent.unit == UNIT_DOCUMENT:
-            entry["commit"] = override["commit"] if override else commit
-            if override and override.get("fallback"):
-                entry["fallback"] = True
-        else:
-            entry["text"] = self.body_of(parent)
-        return entry
+    def _parent_entries(self, parent_nodes, fingerprints):
+        return [
+            {"uid": parent.uid, "role": role, "text": self.body_of(parent), "fingerprint": fingerprints[parent.uid]}
+            for parent, role in parent_nodes
+        ]
 
-    def change_state(self, node, state, op, basis=None, replaced_by=None):
-        """ノードの state を変えて保存し、経緯のログに 1 行を足す。"""
-        before = self._snapshot(node)
-        attributes = {"state": state}
+    def discard(self, node, said, ref, replaced_by=None):
+        """ノードの state を破棄にして保存し、経緯のログに discard の行を足す。"""
+        before = {"state": node.state}
+        attributes = {"state": STATE_DISCARDED}
+        after = {"state": STATE_DISCARDED}
         if replaced_by:
             attributes["replaced_by"] = replaced_by
-        self._edit(node, attributes)
-        after = self._snapshot(node)
-        if replaced_by:
             after["replaced_by"] = replaced_by
-        journal.append(self.store, op, node.uid, before, after, basis=basis)
+        self._edit(node, attributes)
+        journal.append(self.store, "discard", node.uid, before, after, ref=ref, said=said)
 
     def change_text(self, node, text, op):
         """ノードの本文を変えて保存し、経緯のログに 1 行を足す。"""
@@ -292,40 +306,31 @@ class Provenance:
         self._edit(node, {"text": text})
         journal.append(self.store, op, node.uid, before, self._snapshot(node))
 
-    def resave_links(self, node, parents, op, basis):
-        """親へのリンクを、親の現在の内容から計算したフィンガープリントで保存し直す。parents は (UID, 役割) の並び。"""
+    def approve(self, node, said, ref):
+        """親へのリンクを、親の現在の内容から計算したフィンガープリントで保存し直し、親の指定を承認済みにする。"""
+        parents = node.parents
         parent_nodes = [(self.node(uid), role) for uid, role in parents]
         fingerprints = {parent.uid: self.fingerprint(parent) for parent, _ in parent_nodes}
-        before = self._snapshot(node)
+        own = fingerprint_of(node.uid, self.body_of(node), node.state, fingerprints.items())
+        approved = {"ref": ref, "at": journal.recorded_at(), "fingerprint": own}
+        before = {"links": dict(node.links), "parents_approved": node.parents_approved}
         self._edit(
             node,
             {
                 "links": [{parent.uid: fingerprints[parent.uid]} for parent, _ in parent_nodes],
                 "roles": {parent.uid: role for parent, role in parent_nodes},
+                "parents_approved": approved,
             },
         )
-        commit = head_commit(self.repo) if any(p.unit == UNIT_DOCUMENT for p, _ in parent_nodes) else None
         journal.append(
             self.store,
-            op,
+            "approve",
             node.uid,
             before,
-            self._snapshot(node),
-            parents=[self._parent_entry(parent, role, fingerprints[parent.uid], commit) for parent, role in parent_nodes],
-            basis=basis,
-        )
-
-    def add_basis_for(self, node, uid):
-        """承認のノードに、解消の根拠にしたノードの UID を足して保存する。"""
-        before = node.basis_for
-        self._edit(node, {"basis_for": sorted({*before, uid})})
-        journal.append(
-            self.store,
-            "resolve",
-            node.uid,
-            {"basis_for": before},
-            {"basis_for": node.basis_for},
-            basis=uid,
+            {"links": fingerprints, "parents_approved": approved},
+            parents=self._parent_entries(parent_nodes, fingerprints),
+            ref=ref,
+            said=said,
         )
 
     @staticmethod
@@ -351,32 +356,10 @@ class Provenance:
         raise LedgerError("UID を払い出せませんでした")
 
 
-def head_commit(repo):
-    """リポジトリの HEAD のコミット。git のリポジトリでない・コミットが無いときは None。"""
-    try:
-        result = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True)
-    except OSError:
-        return None
-    return result.stdout.strip() or None if result.returncode == 0 else None
-
-
-def _stamp_with_text(item, body):
-    """項目の auto を切り、本文を差し替えて stamp を計算する。ファイルは保存しない。"""
-    item.load()
-    original = str(item.text)
-    was_auto = item.auto
-    item.auto = False
-    try:
-        item.text = body
-        return str(item.stamp())
-    finally:
-        item.text = original
-        item.auto = was_auto
-
-
 @contextmanager
 def open_provenance(store, repo=None):
     store = Path(store).resolve()
+    check_schema(store)
     repo = Path(repo).resolve() if repo else store.parent
     with doorstop_tree(store) as tree:
         yield Provenance(store, repo, tree)

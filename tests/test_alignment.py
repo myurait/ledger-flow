@@ -9,7 +9,6 @@ from ledger_flow import journal
 from ledger_flow.config import normalize_document_path
 from ledger_flow.errors import LedgerError
 from ledger_flow.provenance import open_provenance
-from sample import tag_statement
 from test_aidlc_import import AUDIT, RECORD, build
 
 INVALID_UTF8 = b"\xff\xfe\x80 not utf-8"
@@ -17,36 +16,6 @@ INVALID_UTF8 = b"\xff\xfe\x80 not utf-8"
 
 def rows_of(sample, op, uid=None):
     return [row for row in journal.read_all(sample.store) if row["op"] == op and (uid is None or row["uid"] == uid)]
-
-
-def test_根拠にした承認のbasis_forを保存するとき承認のノードのresolveの行が足される(sample):
-    first = sample.uids["first"]
-    approval = sample.withdraw(first)
-
-    found = rows_of(sample, "resolve", approval)
-    assert len(found) == 1
-    assert found[0]["after"] == {"basis_for": [first]}
-    assert found[0]["basis"] == first
-
-
-def test_維持の根拠にした承認でもbasis_forの行が足される(sample):
-    u = sample.uids
-    approval = sample.ledger("answer", "--origin", "承認", "--to", u["plan"], "--text", "維持してよい")
-    sample.ledger("resolve", u["plan"], "--keep", "--by", approval)
-
-    found = rows_of(sample, "resolve", approval)
-    assert [row["after"] for row in found] == [{"basis_for": [u["plan"]]}]
-    assert found[0]["basis"] == u["plan"]
-
-
-def test_置き換えの行のbasisに置き換え先のノードのUIDが入る(sample):
-    first = sample.uids["first"]
-    new = sample.replace(first)
-
-    found = rows_of(sample, "resolve", first)
-    assert len(found) == 1
-    assert found[0]["basis"] == new
-    assert found[0]["after"]["replaced_by"] == new
 
 
 def test_baseline_setが経緯のログにbaselineの行を足す(sample):
@@ -72,15 +41,11 @@ def outside_file(tmp_path):
 def test_doc_addはシンボリックリンクで外を指す文書を登録せずエラーにする(sample, outside_file):
     (sample.repo / "docs/link.md").symlink_to(outside_file)
     before = (sample.store / "config.yml").read_text(encoding="utf-8")
-    with open_provenance(sample.store, sample.repo) as prov:
-        count = len(prov.nodes())
 
     error = sample.ledger_error("doc", "add", "docs/link.md")
 
     assert "リポジトリの外" in error
     assert (sample.store / "config.yml").read_text(encoding="utf-8") == before
-    with open_provenance(sample.store, sample.repo) as prov:
-        assert len(prov.nodes()) == count
 
 
 def test_aidlc_importは外を指す監査ログのファイルを取得せずエラーにする(tmp_path):
@@ -132,7 +97,7 @@ def test_絶対パスはリポジトリの外なら拒否し中なら相対に�
 
 def test_doc_addはドットドットで始まる名前のファイルを登録できる(sample):
     (sample.repo / "..memo.md").write_text("# メモ\n\n- 記述。\n", encoding="utf-8")
-    assert "（" in sample.ledger("doc", "add", "..memo.md")
+    assert sample.ledger("doc", "add", "..memo.md") == "文書を登録しました: ..memo.md"
 
 
 def test_空の本文のanswerは保存せずエラーにする(sample):
@@ -171,49 +136,33 @@ def test_空でないanswerは従来どおり保存される(sample):
 
 
 def cycle_marks(sample, names):
-    """文書のノードを前提に持つ回答と、その回答を親にした同じ文書の記述が循環する構成を作り、上位の記述を直した後の印を返す。"""
-    a_name, s_name = names
+    """親が改定される回答と、その回答を親にした記述が、リンクで循環する構成を作り、親を直した後の印を返す。"""
+    a_name, b_name = names
     u = sample.uids
-    rules = sample.repo / "docs/rules.md"
     with open_provenance(sample.store, sample.repo) as prov:
-        answer = prov.create_node(
-            "QA",
-            text="循環の回答",
-            origin="一次回答",
-            unit="記述",
-            parents=[(u["doc_rules"], "前提")],
-            op="answer",
-            path="docs/rules.md",
-            name=a_name,
+        first = prov.create_node(
+            "QA", text="循環の回答", origin="一次回答", parents=[(u["fr1"], "前提")], op="answer", name=a_name
         )
-        rules.write_text(rules.read_text(encoding="utf-8") + "\n- 循環の記述。\n", encoding="utf-8")
-        statement = prov.create_node(
-            "ST",
-            text="循環の記述。",
-            origin="整理",
-            unit="記述",
-            parents=[(answer.uid, "前提")],
-            op="register",
-            path="docs/rules.md",
-            tag_from_uid=True,
-            name=s_name,
+        second = prov.create_node(
+            "QA", text="循環の記述", origin="一次回答", parents=[(first.uid, "前提")], op="answer", name=b_name
         )
-    tag_statement(rules, "循環の記述。", statement.uid)
-    rules.write_text(rules.read_text(encoding="utf-8") + "\n- 上位の記述を直した。\n", encoding="utf-8")
+    sample.approve(first.uid, second.uid)
+    with open_provenance(sample.store, sample.repo) as prov:
+        links = [{u["fr1"]: prov.fingerprint(prov.node(u["fr1"]))}, {second.uid: prov.fingerprint(second)}]
+    sample.edit_node(first.uid, {"links": links, "roles": {u["fr1"]: "前提", second.uid: "前提"}})
+    requirements = sample.repo / "docs/requirements.md"
+    requirements.write_text(requirements.read_text(encoding="utf-8").replace("投稿とする", "投稿群とする"), encoding="utf-8")
+    sample.ledger("import")
     marks, _ = sample.check()
-    return answer.uid, statement.uid, marks
+    return first.uid, second.uid, marks
 
 
 @pytest.mark.parametrize("names", [("aaaaaaaa", "zzzzzzzz"), ("zzzzzzzz", "aaaaaaaa")])
 def test_循環のある構成の印はノードの名前の並びに依らず同じ集合になる(sample, names):
-    answer, statement, marks = cycle_marks(sample, names)
-    document = sample.uids["doc_rules"]
+    first, second, marks = cycle_marks(sample, names)
 
-    assert [reason["parent"] for reason in marks[answer]["reasons"]] == [document]
-    assert statement in marks
-    assert marks[statement]["reasons"] == []
-    assert document in marks
-    assert marks[document]["reasons"] == []
+    assert {reason["parent"] for reason in marks[first]["reasons"]} == {sample.uids["fr1"]}
+    assert second in marks
 
 
 def test_循環のある構成の印の集合は名前を入れ替えても変わらない(sample_template, tmp_path):
@@ -224,7 +173,7 @@ def test_循環のある構成の印の集合は名前を入れ替えても変�
         destination = tmp_path / f"copy{index}" / "repo"
         shutil.copytree(sample_template.repo, destination)
         sample = sample_template.moved_to(destination)
-        answer, statement, marks = cycle_marks(sample, names)
-        label = {answer: "answer", statement: "statement"}
+        first, second, marks = cycle_marks(sample, names)
+        label = {first: "first", second: "second"}
         results.append({(label.get(uid, uid), bool(mark["reasons"])) for uid, mark in marks.items()})
     assert results[0] == results[1]

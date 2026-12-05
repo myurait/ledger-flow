@@ -3,7 +3,7 @@ import shutil
 
 from conftest import run_git
 from ledger_flow import journal
-from sample import BR_TEXT, FR1_TEXT, PLAN_TEXT, UNCONFIRMED_ORGANIZE, Sample
+from sample import FR1_TEXT, Sample
 
 
 def snapshot(directory):
@@ -32,11 +32,12 @@ def test_A4_7_一次回答と承認のノードの本文をファイルの上で
     found = by_kind(reports)
     assert sorted(report["uid"] for report in found["原文の変更"]) == sorted([u["a5"], u["first"]])
     assert [report["uid"] for report in found["取り込みがまだの記述"]] == [u["br1_1"]]
-    assert set(found) == {"原文の変更", "取り込みがまだの記述"}
+    assert {"原文の変更", "取り込みがまだの記述"} <= set(found)
 
     sample.ledger("import")
     _, reports = sample.check()
-    assert set(by_kind(reports)) == {"原文の変更"}
+    assert "原文の変更" in by_kind(reports)
+    assert "取り込みがまだの記述" not in by_kind(reports)
 
 
 def test_A4_7_経緯のログに作成の記録が無い一次回答は原文の変更として報告しない(sample):
@@ -62,39 +63,106 @@ def test_A4_リンクの先が無い・フィンガープリントが空のリ�
     )
 
 
-def test_A4_承認されていない補完を報告し承認が付くと消える(sample):
+def kinds_of(sample, kind):
+    return [report["uid"] for report in by_kind(sample.check()[1]).get(kind, [])]
+
+
+def test_A4_承認されていない補完を報告し承認が付いて親の指定が承認されると消える(sample):
     u = sample.uids
     question = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["br1_1"])
+    sample.approve(question)
     _, reports = sample.check()
     unapproved = by_kind(reports)["承認されていない補完"]
     assert [report["uid"] for report in unapproved] == [question]
     assert "UUID" in unapproved[0]["detail"]
 
-    sample.ledger("answer", "--origin", "承認", "--to", question, "--text", "UUID にする")
-    _, reports = sample.check()
-    assert "承認されていない補完" not in by_kind(reports)
+    approval = sample.ledger("answer", "--origin", "承認", "--to", question, "--text", "UUID にする")
+    assert kinds_of(sample, "承認されていない補完") == [question]
+    assert kinds_of(sample, "親の指定の承認待ち") == [approval]
+
+    sample.approve(approval)
+    assert kinds_of(sample, "承認されていない補完") == []
 
 
-def test_A4_一次回答が付いた補完は承認されていない補完から消える(sample):
+def test_A4_一次回答が付いた補完は承認されていない補完から消え一次回答を破棄すると戻る(sample):
     u = sample.uids
     question = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["br1_1"])
-    _, reports = sample.check()
-    assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [question]
-
+    sample.approve(question)
     answer = sample.ledger("answer", "--origin", "一次回答", "--to", question, "--text", "UUID にする")
+    sample.approve(answer)
+    assert kinds_of(sample, "承認されていない補完") == []
+
+    sample.ledger("discard", answer, "--text", "取り消す", "--verbatim-ref", "発言")
+    assert kinds_of(sample, "承認されていない補完") == [question]
+
+
+def test_A4_承認が破棄された補完は承認されていない補完に戻る(sample):
+    u = sample.uids
+    sample.ledger("discard", u["approval"], "--text", "取り消す", "--verbatim-ref", "発言")
+    assert kinds_of(sample, "承認されていない補完") == [u["plan"]]
+
+
+def test_親を持たない補完の記述はユーザーへの提案が要る仕様に出て_承認を記録しただけでは消えず承認のノードのapproveの後に消える(sample):
+    path = sample.repo / "docs/plan.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\n- 親を指定できない記述\n", encoding="utf-8")
+    statement = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "親を指定できない記述")
+
     _, reports = sample.check()
+    found = by_kind(reports)
+    assert [(r["uid"], r["detail"]) for r in found["ユーザーへの提案が要る仕様"]] == [(statement, "親を指定できない記述")]
+    assert "承認されていない補完" not in found
+
+    approval = sample.ledger("answer", "--origin", "承認", "--to", statement, "--text", "この記述でよい")
+    assert kinds_of(sample, "ユーザーへの提案が要る仕様") == [statement]
+    assert kinds_of(sample, "親の指定の承認待ち") == [approval]
+
+    sample.approve(approval)
+    _, reports = sample.check()
+    assert "ユーザーへの提案が要る仕様" not in by_kind(reports)
     assert "承認されていない補完" not in by_kind(reports)
 
-    sample.withdraw(answer)
-    _, reports = sample.check()
-    assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [question]
 
-
-def test_A4_承認が取り下げられた補完は承認されていない補完に戻る(sample):
+def test_親を持つ補完の記述は承認されていない補完に出て提案が要る仕様には出ない(sample):
     u = sample.uids
-    sample.withdraw(u["approval"])
-    _, reports = sample.check()
-    assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [u["plan"]]
+    uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--parent", u["plan"], "--text", "親のある補完")
+    sample.approve(uid)
+    found = by_kind(sample.check()[1])
+    assert [r["uid"] for r in found["承認されていない補完"]] == [uid]
+    assert "ユーザーへの提案が要る仕様" not in found
+
+    approval = sample.ledger("answer", "--origin", "承認", "--to", uid, "--text", "よい")
+    assert kinds_of(sample, "承認されていない補完") == [uid]
+    sample.approve(approval)
+    assert kinds_of(sample, "承認されていない補完") == []
+
+
+def test_D11_ノードのファイルのリンクのフィンガープリントを手で変えると根拠の無い保存し直しとして報告される(sample):
+    u = sample.uids
+    assert kinds_of(sample, "根拠の無い保存し直し") == []
+    sample.edit_node(u["plan"], {"links": [{u["br1_1"]: "abc"}]})
+    assert kinds_of(sample, "根拠の無い保存し直し") == [u["plan"]]
+
+
+def test_D11_parents_approvedを手で変えると根拠の無い保存し直しとして報告される(sample):
+    u = sample.uids
+    approved = sample.edit_node  # noqa: F841
+    from ledger_flow.provenance import open_provenance
+
+    with open_provenance(sample.store, sample.repo) as prov:
+        original = prov.node(u["plan"]).parents_approved
+    sample.edit_node(u["plan"], {"parents_approved": {**original, "ref": "手で書いた出どころ"}})
+    found = [r for r in by_kind(sample.check()[1])["根拠の無い保存し直し"]]
+    assert [r["uid"] for r in found] == [u["plan"]]
+    assert "parents_approved" in found[0]["detail"]
+
+    sample.edit_node(u["plan"], {"parents_approved": original})
+    assert kinds_of(sample, "根拠の無い保存し直し") == []
+
+
+def test_D11_approveの行が無いのにparents_approvedがあるノードも報告される(sample):
+    uid = sample.ledger("ask", "--text", "親の無い質問")
+    sample.edit_node(uid, {"parents_approved": {"ref": "手", "at": "2026-01-01T00:00:00Z", "fingerprint": "x"}})
+    assert kinds_of(sample, "根拠の無い保存し直し") == [uid]
 
 
 def test_A4_8_すべての保存の操作が経緯のログに行を足す(sample):
@@ -118,13 +186,15 @@ def test_A4_8_すべての保存の操作が経緯のログに行を足す(sampl
     requirements.write_text(requirements.read_text(encoding="utf-8") + f"\n- 追加の記述を書き直した [{statement}]\n", encoding="utf-8")
     _, row = run_and_count("import")
     assert (row["op"], row["uid"]) == ("import", statement)
-    _, row = run_and_count("resolve", statement, "--keep", "--ai-reason", "変わらない")
-    assert (row["op"], row["uid"], row["basis"]) == ("resolve", statement, "変わらない")
+    _, row = run_and_count("approve", statement, "--text", "親でよい", "--verbatim-ref", "発言")
+    assert (row["op"], row["uid"], row["said"]) == ("approve", statement, "親でよい")
+    _, row = run_and_count("discard", statement, "--text", "不要", "--verbatim-ref", "発言")
+    assert (row["op"], row["uid"], row["said"]) == ("discard", statement, "不要")
     replacement = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し")
-    _, row = run_and_count("resolve", answer, "--replaced-by", replacement)
-    assert row["after"]["replaced_by"] == replacement
-    _, row = run_and_count("resolve", question, "--withdraw", "--ai-reason", "不要になった")
-    assert row["after"]["state"] == "取り下げ"
+    before = len(journal.read_all(sample.store))
+    sample.ledger("answer", "--origin", "承認", "--to", question, "--text", "B", "--replaces", answer)
+    assert len(journal.read_all(sample.store)) == before + 2
+    assert replacement
 
 
 def test_A4_8_ログの行の時刻は行の順に並び追記だけなら報告されない(sample):
@@ -214,89 +284,6 @@ def test_A4_検査はクローンの識別子を作らない(sample, tmp_path):
     assert reports == []
     assert not (fresh.store / ".clone-id").exists()
     assert run_git(clone, "status", "--porcelain") == ""
-
-
-def rewrite_statement(sample, document, old, new):
-    path = sample.repo / document
-    text = path.read_text(encoding="utf-8")
-    assert old in text
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def unconfirmed(sample):
-    _, reports = sample.check(with_unconfirmed_organize=True)
-    return [report for report in reports if report["kind"] == UNCONFIRMED_ORGANIZE]
-
-
-def test_整理の記述を直して取り込むと親との確認が無い整理の変更が報告される(sample):
-    u = sample.uids
-    assert unconfirmed(sample) == []
-    rewrite_statement(sample, "docs/rules.md", BR_TEXT, "投稿ごとに一意のキーを持ち、\n  空にしない。")
-    sample.ledger("import")
-
-    found = unconfirmed(sample)
-    assert [report["uid"] for report in found] == [u["br1_1"]]
-    assert found[0]["detail"] == f"{BR_TEXT} → 投稿ごとに一意のキーを持ち、 空にしない。"
-
-
-def test_整理の解消の記録で親との確認が無い整理の変更が消えて直すとまた出る(sample):
-    u = sample.uids
-    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
-    sample.ledger("import")
-    assert [report["uid"] for report in unconfirmed(sample)] == [u["fr1"]]
-
-    sample.ledger("resolve", u["fr1"], "--rewritten", "--ai-reason", "親の回答から導き直した")
-    assert unconfirmed(sample) == []
-
-    rewrite_statement(sample, "docs/requirements.md", "投稿グループ", "投稿の束")
-    sample.ledger("import")
-    found = unconfirmed(sample)
-    assert [report["uid"] for report in found] == [u["fr1"]]
-    assert found[0]["detail"].startswith("検索の単位は投稿グループとする。 → ")
-
-
-def test_整理の維持の解消でも親との確認が無い整理の変更が消える(sample):
-    u = sample.uids
-    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
-    sample.ledger("import")
-    sample.ledger("resolve", u["fr1"], "--keep", "--ai-reason", "親の回答のとおり")
-    assert unconfirmed(sample) == []
-
-
-def test_補完の記述を直して取り込んでも親との確認が無い整理の変更は出ない(sample):
-    rewrite_statement(sample, "docs/plan.md", PLAN_TEXT, "キーの列を足すマイグレーションを作り直す。")
-    sample.ledger("import")
-    assert unconfirmed(sample) == []
-
-
-def test_本文が変わらない取り込みの行では親との確認が無い整理の変更は出ない(sample):
-    u = sample.uids
-    path = sample.repo / "docs/requirements.md"
-    path.write_text(path.read_text(encoding="utf-8") + "\nタグの無い段落。\n", encoding="utf-8")
-    sample.ledger("import")
-    assert unconfirmed(sample) == []
-
-    same = {"text": FR1_TEXT, "state": "有効", "links": {}}
-    journal.append(sample.store, "import", u["fr1"], same, dict(same))
-    assert unconfirmed(sample) == []
-
-
-def test_補完として作った取り込みの行の整理は報告しない(sample):
-    path = sample.repo / "docs/requirements.md"
-    path.write_text(path.read_text(encoding="utf-8") + "\n- 登録の無い記述 [ST-qwertyu1]\n", encoding="utf-8")
-    sample.ledger("import")
-    assert unconfirmed(sample) == []
-
-
-def test_親との確認が無い整理の変更の検査はファイルを保存しない(sample):
-    rewrite_statement(sample, "docs/requirements.md", FR1_TEXT, "検索の単位は投稿グループとする。")
-    sample.ledger("import")
-    files_before = snapshot(sample.store)
-    status_before = run_git(sample.repo, "status", "--porcelain")
-    assert len(unconfirmed(sample)) == 1
-    sample.ledger("check")
-    assert snapshot(sample.store) == files_before
-    assert run_git(sample.repo, "status", "--porcelain") == status_before
 
 
 STAMP = ".claude/tools/data/aidlc-stamp.json"

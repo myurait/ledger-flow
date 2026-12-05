@@ -2,12 +2,12 @@ from pathlib import Path
 
 import yaml
 
+from ledger_flow.config import SCHEMA
 from ledger_flow.doorstop_env import doorstop_tree
 
 SEPARATOR = "-"
-DOCUMENTS = (("DOC", None), ("QA", "DOC"), ("ST", "QA"))
+DOCUMENTS = (("QA", None), ("ST", "QA"))
 REVIEWED_ATTRIBUTES = ["state"]
-SCHEMA = 1
 TOOL_VERSION = "0.2.0"
 
 CONFIG_TEXT = f"""schema: {SCHEMA}

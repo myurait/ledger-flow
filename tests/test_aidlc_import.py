@@ -1,4 +1,4 @@
-"""12_実装の計画.md の A7（AI-DLC との接続）の試験 2・5 と、ledger aidlc import の取り込みの試験。見本の記録ディレクトリは、上流 awslabs/aidlc-workflows のタグ v2.11.5 の書式に合わせて、試験の中で作る。
+"""AI-DLC との接続（ledger aidlc import）の試験。見本の記録ディレクトリは、上流 awslabs/aidlc-workflows のタグ v2.11.5 の書式に合わせて、試験の中で作る。
 見本の書式の出どころ:
 - 記録ディレクトリの配置（aidlc/spaces/default/intents/<YYMMDD>-<label>/、audit/<host>-<clone>.md、<phase>/<stage>/<stage>-questions.md）: docs/guide/14-artifacts-reference.md の Directory Tree
 - 質問ファイルの見出し `## Q<n>. [<trade>] <title>`、選択肢の `A. ...`、末尾の `X. Other (please specify)`、`[Answer]:`、複数選択の `[Answer]: A, C`: core/aidlc-common/protocols/stage-protocol.md の Question Flow
@@ -7,21 +7,17 @@
 - 監査ログのブロック（`## <見出し>`、`**Timestamp**:`、`**Event**:`、`---` 区切り、`QUESTION_ANSWERED` の `Details: Q<n>: <選択>` と `Person Reply`）: docs/guide/10-state-and-audit.md の How to read the audit log
 - 監査ログの `GATE_APPROVED` の欄（`Stage`・`User Input`・`Person Reply`）: tests/unit/t-trace-audit.test.ts と core/knowledge/aidlc-shared/audit-format.md の Event Registry
 - 監査ログのブロックを `\\n---\\n` で分ける読み方、`Person Reply` を持たない行がある点: core/knowledge/aidlc-shared/audit-format.md の Emitter-Owned Fields と Person Reply
-- ステージの定義の frontmatter の `consumes`（`- artifact: <名前>` の形と、名前だけの形）、監査ログの欄の値の改行が `\\n` の 2 文字になる点、1 つの行が複数の質問に答える `Details: Q1: A, Q2: B`、`GATE_APPROVED` の `User Input`・`Message Id`・`Brief Digest`、質問の見出しの末尾のタグ: AI-DLC 2.11.5 を入れた見本のプロジェクトの記録（design/20_確認の記録.md の 7 章）
+- 監査ログの欄の値の改行が `\\n` の 2 文字になる点、1 つの行が複数の質問に答える `Details: Q1: A, Q2: B`、`GATE_APPROVED` の `User Input`・`Message Id`・`Brief Digest`、質問の見出しの末尾のタグ: AI-DLC 2.11.5 を入れた見本のプロジェクトの記録（design/20_確認の記録.md の 7 章）
 """
 
 import json
-import os
 from dataclasses import dataclass
-from datetime import datetime
 
 import pytest
-from doorstop.core.types import UID, Stamp
 
 from conftest import commit_at, run_git
 from ledger_flow import journal
 from ledger_flow.provenance import open_provenance
-from ledger_flow.statements import document_body
 from sample import Sample, ledger, tag_statement
 
 RECORD = "aidlc/spaces/default/intents/261013-search"
@@ -40,7 +36,6 @@ phase: inception
 produces:
   - requirements
   - requirements-analysis-questions
-consumes: []
 ---
 
 # Requirements Analysis
@@ -52,20 +47,12 @@ condition: Always executes — depth scales with project complexity
 produces:
   - unit-of-work
 outputs: unit-of-work.md, traceability.json (Step 10: an `ids` list with one entry per unit)
-consumes:
-  - artifact: requirements
-    required: true
-    cited: true
-  - artifact: team-practices
-    required: false
 ---
 
 # Units Generation
 """
 
 D1 = "2026-01-10T12:00:00+00:00"
-D2 = "2026-02-05T12:00:00+00:00"
-D3 = "2026-03-10T12:00:00+00:00"
 REQ_ANSWERED = "2026-02-01T09:00:00Z"
 REQ_GATE = "2026-02-01T10:00:00Z"
 ANSWERED = "2026-02-10T12:00:00Z"
@@ -73,7 +60,6 @@ OTHER_ANSWERED = "2026-02-10T12:05:00Z"
 GATE = "2026-02-10T12:30:00Z"
 
 REQ_V1 = "# 要件\n\n## 機能要件\n\n- FR-1: 検索の単位は投稿とする。\n"
-REQ_V2 = "# 要件\n\n## 機能要件\n\n- FR-1: 検索の単位は投稿グループとする。\n"
 UNITS_BODY = "# 作業単位\n\n- 検索の結果は、投稿ごとの単位に分ける。\n"
 
 SEARCH_RULES = f"{RECORD}/construction/search/functional-design/business-rules.md"
@@ -82,8 +68,8 @@ SEARCH_NFR = f"{RECORD}/construction/search/nfr-design/nfr-design.md"
 SEARCH_RULES_BODY = "# 業務ルール\n\n- 投稿ごとに一意のキーを持つ。\n"
 EXPORT_RULES_BODY = "# 業務ルール\n\n- エクスポートは 1 日に 1 回まで。\n"
 CONSTRUCTION_STAGES = {
-    f"{STAGES}/construction/functional-design.md": "---\nslug: functional-design\nconsumes:\n  - unit-of-work\n  - requirements\nrequires_stage:\n  - units-generation\n---\n\n# Functional Design\n",
-    f"{STAGES}/construction/nfr-design.md": "---\nslug: nfr-design\nconsumes:\n  - artifact: business-rules\n    required: true\n---\n\n# NFR Design\n",
+    f"{STAGES}/construction/functional-design.md": "---\nslug: functional-design\n---\n\n# Functional Design\n",
+    f"{STAGES}/construction/nfr-design.md": "---\nslug: nfr-design\n---\n\n# NFR Design\n",
 }
 
 Q1_REPLY = "A: 投稿ごとに分けてください"
@@ -223,16 +209,9 @@ class Record:
         assert len(found) == 1, (path, tag, found)
         return found[0]
 
-    def document_uid(self, path):
-        with open_provenance(self.sample.store, self.repo) as prov:
-            return prov.document_node(path).uid
-
     def documents(self):
         with open_provenance(self.sample.store, self.repo) as prov:
-            return {entry["path"]: entry["upstream"] for entry in prov.config()["documents"]}
-
-    def kinds(self):
-        return {uid: "理由あり" if mark["reasons"] else "理由なし" for uid, mark in self.marks().items()}
+            return [entry["path"] for entry in prov.config()["documents"]]
 
     def rows(self):
         return journal.read_all(self.sample.store)
@@ -247,13 +226,11 @@ def describe(node):
         "uid": node.uid,
         "text": node.text,
         "origin": node.origin,
-        "unit": node.unit,
         "path": node.path,
         "tag": node.tag,
         "links": dict(node.links),
         "roles": node.roles,
         "verbatim_ref": node.verbatim_ref,
-        "baseline": node.baseline,
         "derived": node.derived,
     }
 
@@ -286,12 +263,27 @@ def record(tmp_path):
     return build(tmp_path / "repo")
 
 
+WORK_TEXT = "検索の結果は、投稿ごとの単位に分ける。"
+FR1 = "FR-1: 検索の単位は投稿とする。"
+FR1_NEW = "FR-1: 検索の単位は投稿グループとする。"
+REQ_ANSWER_ROW = question_answered(REQ_ANSWERED, "requirements-analysis", "Q1: A. 検索を投稿の単位で行う")
+REQ_GATE_ROW = gate_approved(REQ_GATE, "requirements-analysis")
+UNITS_ANSWER_ROW = question_answered(ANSWERED, "units-generation", "Q1: A", "A")
+
+
+def gate_report(stage, stamp):
+    return f"報告: 対象の記述の指定が要るゲートの承認です（ステージ {stage}）: {AUDIT}#{stamp}"
+
+
+def saved(output):
+    return [line for line in output.splitlines() if "保存しました" in line]
+
+
 def test_A7_2_質問と選択肢が補完のノードになり本文は質問の文と選択肢で場所は質問ファイルとQ番号になる(record):
     output = record.run()
     question = record.question(UNITS_Q, "Q1")
 
     assert question["origin"] == "補完"
-    assert question["unit"] == "記述"
     assert question["derived"] is True and question["links"] == {}
     for expected in ("[Developer] 検索の結果をどの単位で分けるか", "分ける単位を選んでください。", "A. 投稿ごとに分ける", "B. スレッドごとに分ける"):
         assert expected in question["text"]
@@ -309,8 +301,7 @@ def test_A7_2_記入済みの回答が回答のノードになり本文は監査
     assert answer["origin"] == "承認"
     assert answer["text"] == Q1_REPLY
     assert answer["verbatim_ref"] == f"{AUDIT}#{ANSWERED}"
-    assert answer["roles"][question["uid"]] == "対象"
-    assert answer["roles"][record.document_uid(REQ)] == "前提"
+    assert answer["roles"] == {question["uid"]: "対象"}
     assert answer["path"] == UNITS_Q
 
     other = record.answer_to(UNITS_Q, "Q2")
@@ -318,31 +309,7 @@ def test_A7_2_記入済みの回答が回答のノードになり本文は監査
     assert other["text"] == Q2_REPLY
     assert other["text"] != "X. 投稿の更新日時の順にしたい"
     assert other["verbatim_ref"] == f"{AUDIT}#{OTHER_ANSWERED}"
-    assert other["roles"][answer["uid"]] == "前提"
-
-
-def test_A7_2_ゲートの承認が文書を対象にした承認のノードになり本文は監査ログの人の発言の原文になる(record):
-    record.run()
-    units = record.document_uid(UNITS)
-    approvals = [n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}"]
-
-    assert len(approvals) == 1
-    approval = approvals[0]
-    assert (approval["origin"], approval["unit"]) == ("承認", "記述")
-    assert approval["text"] == GATE_REPLY
-    assert approval["roles"][units] == "対象"
-    assert approval["roles"][record.document_uid(REQ)] == "前提"
-    for tag in ("Q1", "Q2", "Q4", "Q5", "Q6"):
-        assert approval["roles"][record.answer_to(UNITS_Q, tag)["uid"]] == "前提", tag
-
-
-def test_A7_2_ゲートの行に人の発言の原文が無ければ行の内容を本文にする(record):
-    record.run()
-    approvals = [n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{REQ_GATE}"]
-
-    assert len(approvals) == 1
-    assert approvals[0]["text"] == "Stage: requirements-analysis\nUser Input: Approve"
-    assert approvals[0]["roles"][record.document_uid(REQ)] == "対象"
+    assert other["roles"] == {record.question(UNITS_Q, "Q2")["uid"]: "対象"}
 
 
 def test_A7_2_取り込みは経緯のログにimportの行を足し原文の出どころと回答の時刻を残す(record):
@@ -358,7 +325,7 @@ def test_A7_2_取り込みは経緯のログにimportの行を足し原文の出
     assert row["ref"]["file"] == AUDIT and row["ref"]["position"] == ANSWERED
     assert row["ref"]["answered_at"] == ANSWERED
     assert row["ref"]["question"] == f"{UNITS_Q}#Q1"
-    assert {entry["role"] for entry in row["parents"]} == {"対象", "前提"}
+    assert {entry["role"] for entry in row["parents"]} == {"対象"}
 
 
 def test_A7_2_選択肢の記号を選んだ回答は承認で自由記述は一次回答になる(record):
@@ -389,8 +356,8 @@ def test_A7_2_同じ記録を2回取り込んでもノードも経緯のログ�
     first = record.run()
     nodes, rows, documents = record.nodes(), record.rows(), record.documents()
 
-    assert "保存しました" in first
-    assert record.run() == "保存したものはありません。"
+    assert saved(first)
+    assert saved(record.run()) == []
     assert record.nodes() == nodes
     assert record.rows() == rows
     assert record.documents() == documents
@@ -413,11 +380,11 @@ def test_A7_5_ユーザーが質問ファイルを自分で編集して答えた
     assert (answer["origin"], answer["text"]) == ("承認", "B. 50 件")
     assert answer["verbatim_ref"] == f"{UNITS_Q}#Q3"
     assert answer["roles"][question["uid"]] == "対象"
-    assert output.count("保存しました") == 1
+    assert len(saved(output)) == 1
     assert record.question(UNITS_Q, "Q3")["uid"] == question["uid"]
 
 
-def test_A7_2_ステージの成果物が対象の文書の一覧に登録され上位の文書はステージの定義のconsumesから決まる(tmp_path):
+def test_A7_2_ステージの成果物が対象の文書の一覧に登録されノードにはならない(tmp_path):
     stage = f"{RECORD}/inception/units-generation"
     record = build(
         tmp_path / "repo",
@@ -435,19 +402,13 @@ def test_A7_2_ステージの成果物が対象の文書の一覧に登録され
     )
     output = record.run()
 
-    assert record.documents() == {
-        REQ: [],
-        UNITS: [REQ],
-        SEARCH_RULES: [UNITS, REQ],
-        EXPORT_RULES: [UNITS, REQ],
-        SEARCH_NFR: [SEARCH_RULES],
-    }
-    for path in (REQ, UNITS, SEARCH_RULES, EXPORT_RULES, SEARCH_NFR):
-        assert f"文書を登録しました: {path}（{record.document_uid(path)}）" in output
-    assert "報告:" not in output
+    assert set(record.documents()) == {REQ, UNITS, SEARCH_RULES, EXPORT_RULES, SEARCH_NFR}
+    for path in record.documents():
+        assert f"文書を登録しました: {path}" in output
+    assert {node["path"] for node in record.nodes().values()} <= {REQ_Q, UNITS_Q}
 
 
-def test_A7_2_ユニットの下の質問の回答とゲートの承認は監査ログの行のユニットが同じものだけを使う(tmp_path):
+def test_A7_2_ユニットの下の質問の回答は監査ログの行のユニットが同じものだけを使う(tmp_path):
     search_q = f"{RECORD}/construction/search/functional-design/functional-design-questions.md"
     export_q = f"{RECORD}/construction/export/functional-design/functional-design-questions.md"
     question = "## Q1. キーの決め方\n\nA. 連番\nB. ランダムな文字列\nX. Other (please specify)\n\n[Answer]: {}\n"
@@ -462,8 +423,6 @@ def test_A7_2_ユニットの下の質問の回答とゲートの承認は監査
             **{"Person Reply": "連番でお願いします。"},
         ),
         question_answered("2026-01-22T02:00:00Z", "functional-design", "Q1: B", "ランダムな文字列にしてください。"),
-        gate_approved("2026-01-22T03:00:00Z", "functional-design", "検索の設計はこれで進めてください。", Unit="search"),
-        gate_approved("2026-01-22T04:00:00Z", "functional-design", "これで進めてください。"),
     )
     record = build(
         tmp_path / "repo",
@@ -476,53 +435,12 @@ def test_A7_2_ユニットの下の質問の回答とゲートの承認は監査
             export_q: question.format("B"),
         },
     )
-    output = record.run()
+    record.run()
 
     in_search = record.answer_to(search_q, "Q1")
     assert (in_search["text"], in_search["verbatim_ref"]) == ("連番でお願いします。", f"{AUDIT}#2026-01-22T01:00:00Z")
-    assert in_search["roles"][record.document_uid(UNITS)] == "前提"
     in_export = record.answer_to(export_q, "Q1")
     assert (in_export["text"], in_export["verbatim_ref"]) == ("B", f"{export_q}#Q1")
-
-    approvals = [n for n in record.nodes().values() if (n["verbatim_ref"] or "").startswith(f"{AUDIT}#2026-01-22T0")]
-    approval = next(n for n in approvals if n["verbatim_ref"] == f"{AUDIT}#2026-01-22T03:00:00Z")
-    assert approval["roles"][record.document_uid(SEARCH_RULES)] == "対象"
-    assert approval["roles"][in_search["uid"]] == "前提"
-    assert record.document_uid(EXPORT_RULES) not in approval["roles"]
-    assert not [n for n in approvals if n["verbatim_ref"] == f"{AUDIT}#2026-01-22T04:00:00Z"]
-    unknown = f"報告: ステージ functional-design のゲートの承認は、どのユニットの文書への承認かが監査ログから分からないため、保存していません: {AUDIT}#2026-01-22T04:00:00Z"
-    assert unknown in output and unknown in record.run()
-
-
-def test_A7_2_ステージの定義が見つからないステージの文書は上位の文書なしで登録して報告に出す(record):
-    intent = f"{RECORD}/ideation/intent-capture/intent-statement.md"
-    questions = f"{RECORD}/ideation/intent-capture/intent-capture-questions.md"
-    record.write(intent, "# Intent\n\n- 投稿を検索できるようにする。\n")
-    record.write(questions, "## Q1. 誰のためか\n\nA. 依頼者\nX. Other (please specify)\n\n[Answer]: A. 依頼者\n")
-    output = record.run()
-
-    assert f"報告: ステージ intent-capture の定義が見つからないため、上位の文書なしで登録しました: {intent}" in output
-    assert record.documents()[intent] == []
-    answer = record.answer_to(questions, "Q1")
-    assert f"報告: ステージの定義が見つからないため、上位の文書への前提を結んでいません: {answer['uid']}" in output
-    assert set(answer["links"]) == {record.question(questions, "Q1")["uid"]}
-    assert record.run() == "保存したものはありません。"
-
-
-def test_A7_2_ステージの成果物がまだ保存されていない時点の回答にも上位の文書を前提に結び対象の文書が無いゲートの承認は保存しない(tmp_path):
-    record = build(tmp_path / "repo", files={UNITS: None})
-    output = record.run()
-
-    assert UNITS not in record.documents() and "報告:" not in output
-    assert record.answer_to(UNITS_Q, "Q1")["roles"][record.document_uid(REQ)] == "前提"
-    assert not [n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}"]
-
-    record.write(UNITS, UNITS_BODY)
-    record.run()
-    assert record.documents()[UNITS] == [REQ]
-    approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
-    assert approval["roles"][record.document_uid(UNITS)] == "対象"
-    assert approval["roles"][record.document_uid(REQ)] == "前提"
 
 
 def test_A7_2_監査ログの人の発言は改行を戻して本文にしタブと引用符とバックスラッシュはそのまま残す(tmp_path):
@@ -541,12 +459,11 @@ def test_A7_2_監査ログの人の発言は改行を戻して本文にしタブ
         gate_approved(GATE, "units-generation", "承認します。\\n次へ進めてください。", **{"Message Id": "f80d170a", "Brief Digest": "none"}),
     )
     record = build(tmp_path / "repo", audit=audit)
-    record.run()
+    output = record.run()
 
     assert record.answer_to(UNITS_Q, "Q2")["text"] == "編集と削除は入れない。\n画面も要らない。検索の結果は、新しい投稿から順に出してほしい。"
     assert record.answer_to(UNITS_Q, "Q6")["text"] == 'Approve\tタブと "引用符" と \\ バックスラッシュ\n2行目\nやはり、検索の結果は10件までにしてください。'
-    approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
-    assert approval["text"] == "承認します。\n次へ進めてください。"
+    assert gate_report("units-generation", GATE) in output
     assert "原文の変更" not in {report["kind"] for report in record.sample.check()[1]}
 
 
@@ -564,23 +481,35 @@ def test_A7_2_1つの行が複数の質問に答えていても回答の時刻�
     assert record.answer_to(UNITS_Q, "Q6")["verbatim_ref"] == f"{UNITS_Q}#Q6"
 
 
-def test_A7_2_AIDLCが自分で出したゲートの承認はユーザーの承認として保存せずユーザーの承認が記録されるまで報告に出す(tmp_path):
-    automatic = block("Gate Approved", Timestamp=REQ_GATE, Event="GATE_APPROVED", Stage="requirements-analysis")
-    flagged = gate_approved(GATE, "units-generation", Autonomous="true")
-    record = build(tmp_path / "repo", audit=audit_text(automatic, flagged))
-    reports = {
-        stage: f"報告: ステージ {stage} のゲートは AI-DLC が自分で承認しています。ユーザーの承認として保存していません: {AUDIT}#{stamp}"
-        for stage, stamp in (("requirements-analysis", REQ_GATE), ("units-generation", GATE))
-    }
+def test_A7_2_ユーザーのゲートの承認はノードにせず対象の記述の指定が要る承認として報告に出し承認のノードが有効になるまで出し続ける(record):
+    output = record.run()
+    reports = {stage: gate_report(stage, stamp) for stage, stamp in (("requirements-analysis", REQ_GATE), ("units-generation", GATE))}
 
-    assert all(report in record.run() for report in reports.values())
+    assert all(report in output for report in reports.values())
     assert not [n for n in record.nodes().values() if n["verbatim_ref"] in (f"{AUDIT}#{REQ_GATE}", f"{AUDIT}#{GATE}")]
     assert all(report in record.run() for report in reports.values())
 
-    record.sample.ledger("answer", "--origin", "承認", "--to", record.document_uid(REQ), "--text", "要件はこれでよい")
+    answer = record.answer_to(UNITS_Q, "Q1")["uid"]
+    statement = record.sample.ledger("register", "--doc", UNITS, "--origin", "整理", "--parent", answer, "--text", WORK_TEXT)
+    approval = record.sample.ledger(
+        "answer", "--origin", "承認", "--to", statement, "--text", GATE_REPLY, "--verbatim-ref", f"{AUDIT}#{GATE}",
+    )
+    assert reports["units-generation"] in record.run()
+
+    record.sample.approve(approval)
     output = record.run()
-    assert reports["requirements-analysis"] not in output
-    assert reports["units-generation"] in output
+    assert reports["units-generation"] not in output
+    assert reports["requirements-analysis"] in output
+
+
+def test_A7_2_AIDLCが自分で出したゲートの承認はノードにも報告にもしない(tmp_path):
+    automatic = block("Gate Approved", Timestamp=REQ_GATE, Event="GATE_APPROVED", Stage="requirements-analysis")
+    flagged = gate_approved(GATE, "units-generation", Autonomous="true")
+    record = build(tmp_path / "repo", audit=audit_text(automatic, flagged))
+    output = record.run()
+
+    assert "報告:" not in output
+    assert not [n for n in record.nodes().values() if n["verbatim_ref"] in (f"{AUDIT}#{REQ_GATE}", f"{AUDIT}#{GATE}")]
 
 
 def test_A7_2_ledger_askで登録した質問のUIDのタグがあればそのノードを質問のノードにし宣言された前提を回答に結ぶ(record):
@@ -601,25 +530,12 @@ def test_A7_2_ledger_askで登録した質問のUIDのタグがあればその�
 
     assert set(record.nodes()) - set(before) == {record.answers_to(before[declared])[0]["uid"], record.answers_to(before[plain])[0]["uid"]}
     assert "補完を保存しました" not in output
-    req = record.document_uid(REQ)
     answer = record.answers_to(before[declared])[0]
     assert (answer["origin"], answer["text"], answer["path"]) == ("承認", "B", UNITS_Q)
-    assert answer["roles"] == {declared: "対象", premise: "前提", req: "前提"}
+    assert answer["roles"] == {declared: "対象", premise: "前提"}
     undeclared = record.answers_to(before[plain])[0]
-    assert undeclared["roles"][plain] == "対象" and undeclared["roles"][req] == "前提"
-    assert undeclared["roles"][answer["uid"]] == "前提"
-    assert undeclared["roles"][record.answer_to(UNITS_Q, "Q1")["uid"]] == "前提"
-    assert record.run() == "保存したものはありません。"
-
-
-FR1 = "FR-1: 検索の単位は投稿とする。"
-FR1_NEW = "FR-1: 検索の単位は投稿グループとする。"
-FR1_REGISTERED = "2026-02-01T09:30:00+00:00"
-UNIT_TEXT = "検索の結果は、投稿ごとの単位に分ける。"
-KEEP_REPLY = "改定後の要件でも、投稿ごとに分けるままにしてください。"
-REQ_ANSWER_ROW = question_answered(REQ_ANSWERED, "requirements-analysis", "Q1: A. 検索を投稿の単位で行う")
-REQ_GATE_ROW = gate_approved(REQ_GATE, "requirements-analysis")
-UNITS_ANSWER_ROW = question_answered(ANSWERED, "units-generation", "Q1: A", "A")
+    assert undeclared["roles"] == {plain: "対象"}
+    assert saved(record.run()) == []
 
 
 def units_question(number, uid, answer):
@@ -628,16 +544,15 @@ def units_question(number, uid, answer):
 
 @pytest.fixture
 def revised(tmp_path):
-    """10_設計.md の 5 章の例を、AI-DLC の記録で作る。要件のステージで FR1 を登録し、後のステージで FR1 を前提にした質問に答え、その回答から作業単位の記述を作ったあとで、要件のステージへ戻って FR1 を書き直す。"""
+    """要件のステージで FR1 を登録して承認し、後のステージで FR1 を前提にした質問に答えて承認し、その回答から作業単位の記述を作って承認したあとで、要件のステージへ戻って FR1 を書き直す。"""
     record = build(tmp_path / "repo", audit=audit_text(REQ_ANSWER_ROW), files={UNITS: None, UNITS_Q: None})
     record.run()
     u = record.sample.uids
     first = record.answer_to(REQ_Q, "Q1")["uid"]
     u["fr1"] = record.sample.ledger("register", "--doc", REQ, "--origin", "整理", "--parent", first, "--text", FR1)
     tag_statement(record.repo / REQ, FR1, u["fr1"])
-    commit_at(record.repo, FR1_REGISTERED, "FR1 を登録する")
-    record.write(AUDIT, audit_text(REQ_ANSWER_ROW, REQ_GATE_ROW))
-    record.run()
+    record.sample.ledger("import")
+    record.sample.approve(u["fr1"])
 
     u["q"] = record.sample.ledger("ask", "--text", "検索の結果をどの単位で分けるか", "--premise", u["fr1"])
     record.write(UNITS_Q, "# Units Generation Questions\n\n" + units_question(1, u["q"], "A"))
@@ -645,9 +560,11 @@ def revised(tmp_path):
     record.write(UNITS, UNITS_BODY)
     record.run()
     u["a"] = record.answers_to(record.nodes()[u["q"]])[0]["uid"]
-    u["unit"] = record.sample.ledger("register", "--doc", UNITS, "--origin", "整理", "--parent", u["a"], "--text", UNIT_TEXT)
-    tag_statement(record.repo / UNITS, UNIT_TEXT, u["unit"])
+    record.sample.approve(u["q"], u["a"])
+    u["unit"] = record.sample.ledger("register", "--doc", UNITS, "--origin", "整理", "--parent", u["a"], "--text", WORK_TEXT)
+    tag_statement(record.repo / UNITS, WORK_TEXT, u["unit"])
     record.sample.ledger("import")
+    record.sample.approve(u["unit"])
     assert record.marks() == {}
 
     requirements = record.repo / REQ
@@ -656,38 +573,32 @@ def revised(tmp_path):
     return record
 
 
-def test_A7_4_前の段階へ戻ってFR1を書き直すと後の段階の質問ファイルに残っている回答に理由の付いた失効の印が立つ(revised):
+def test_A7_4_前の段階へ戻ってFR1を書き直すと後の段階の質問ファイルに残っている回答に本文の改定の失効の印が立つ(revised):
     u = revised.sample.uids
     marks = revised.marks()
     answer = revised.nodes()[u["a"]]
 
     assert answer["text"] == "A"
-    assert answer["roles"] == {u["q"]: "対象", u["fr1"]: "前提", revised.document_uid(REQ): "前提"}
-    assert {reason["parent"] for reason in marks[u["a"]]["reasons"]} == {u["fr1"], revised.document_uid(REQ)}
-    assert marks[u["q"]]["reasons"]
+    assert answer["roles"] == {u["q"]: "対象", u["fr1"]: "前提"}
+    assert [(r["parent"], r["cause"]) for r in marks[u["a"]]["reasons"]] == [(u["fr1"], "本文の改定")]
+    assert [(r["parent"], r["cause"]) for r in marks[u["q"]]["reasons"]] == [(u["fr1"], "本文の改定")]
     assert marks[u["unit"]]["reasons"] == []
     assert f"失効: {u['a']}" in revised.sample.ledger("check")
 
 
-def test_A7_4_維持と答えると下の印が消える(revised):
+def test_A7_4_FR1と下位の回答を承認し直すと印が消え承認し直した回答の下位には承認し直しの失効が立つ(revised):
     u = revised.sample.uids
-    turn = block("Human Turn", Timestamp="2026-03-12T09:00:00Z", Event="HUMAN_TURN", **{"Person Reply": KEEP_REPLY})
-    revised.write(AUDIT, audit_text(REQ_ANSWER_ROW, REQ_GATE_ROW, UNITS_ANSWER_ROW, turn))
-    revised.sample.ledger("resolve", u["q"], "--keep", "--ai-reason", "選択肢は改定後のFR1の下でも変わらない")
-    approval = revised.sample.ledger(
-        "answer", "--origin", "承認", "--to", u["a"], "--premise", u["fr1"], "--premise", revised.document_uid(REQ),
-        "--text", KEEP_REPLY, "--source", AUDIT,
-    )
-    revised.sample.ledger("resolve", u["a"], "--keep", "--by", approval)
+    revised.sample.approve(u["fr1"])
+    revised.sample.approve(u["q"], u["a"])
 
-    kinds = revised.kinds()
-    for name in ("q", "a", "unit"):
-        assert u[name] not in kinds, name
-    assert revised.document_uid(UNITS) not in kinds
-    assert revised.nodes()[approval]["verbatim_ref"] == AUDIT
+    marks = revised.marks()
+    assert set(marks) == {u["unit"]}
+    assert [(r["parent"], r["cause"]) for r in marks[u["unit"]]["reasons"]] == [(u["a"], "親の指定の承認し直し")]
+    revised.sample.approve(u["unit"])
+    assert revised.marks() == {}
 
 
-def test_A7_4_答え直すと直接の子に理由の付いた印が移る(revised):
+def test_A7_4_答え直すと直接の子に破棄の失効が移る(revised):
     u = revised.sample.uids
     asked = revised.sample.ledger("ask", "--text", "改定後のFR1の下で、検索の結果をどの単位で分けるか", "--premise", u["fr1"])
     text = (revised.repo / UNITS_Q).read_text(encoding="utf-8")
@@ -696,66 +607,10 @@ def test_A7_4_答え直すと直接の子に理由の付いた印が移る(revis
     new = revised.answers_to(revised.nodes()[asked])[0]
     assert new["origin"] == "承認" and u["a"] not in new["links"]
 
-    revised.sample.ledger("resolve", u["a"], "--replaced-by", new["uid"])
+    revised.sample.ledger("discard", u["a"], "--text", "答え直す", "--verbatim-ref", "発言", "--replaced-by", new["uid"])
     marks = revised.marks()
-    assert {reason["parent"] for reason in marks[u["unit"]]["reasons"]} == {u["a"]}
+    assert [(r["parent"], r["cause"]) for r in marks[u["unit"]]["reasons"]] == [(u["a"], "破棄")]
     assert new["uid"] not in marks
-
-
-def test_回答の時刻より後に変更されていない上位の文書はコミットしていなくても現在の内容を回答の時点の内容にする(record):
-    requirements = record.repo / REQ
-    requirements.write_text(REQ_V2, encoding="utf-8")
-    saved = datetime.fromisoformat(D2).timestamp()
-    os.utime(requirements, (saved, saved))
-    record.run()
-    req = record.document_uid(REQ)
-
-    answer = record.answer_to(UNITS_Q, "Q1")
-    assert answer["links"][req] == str(Stamp(UID(req), document_body(REQ_V2), "有効"))
-    assert answer["uid"] not in record.marks()
-
-
-def test_回答の時点の上位の文書の内容から計算したフィンガープリントが前提に入り回答の後に書き直された上位の文書で印が立つ(record):
-    (record.repo / REQ).write_text(REQ_V2, encoding="utf-8")
-    d3 = commit_at(record.repo, D3, "要件を書き直す")
-    d1 = run_git(record.repo, "rev-list", "--max-parents=0", "HEAD").strip()
-    record.run()
-    req = record.document_uid(REQ)
-
-    answer = record.answer_to(UNITS_Q, "Q1")
-    assert answer["links"][req] == str(Stamp(UID(req), document_body(REQ_V1), "有効"))
-    assert answer["links"][req] != str(Stamp(UID(req), document_body(REQ_V2), "有効"))
-    row = next(row for row in record.rows() if row["uid"] == answer["uid"])
-    entry = next(entry for entry in row["parents"] if entry["uid"] == req)
-    assert entry["commit"] == d1 != d3
-    assert "fallback" not in entry
-    assert answer["baseline"] is False
-
-    marks = record.marks()
-    assert marks[answer["uid"]]["reasons"]
-    assert req in {reason["parent"] for reason in marks[answer["uid"]]["reasons"]}
-
-    no_row = record.answer_to(UNITS_Q, "Q4")
-    assert no_row["links"][req] == str(Stamp(UID(req), document_body(REQ_V2), "有効"))
-    assert req not in {reason.get("parent") for reason in marks[no_row["uid"]]["reasons"]}
-
-
-def test_取り込んだ後に上位の文書を書き直すと取り込んだ回答に失効の印が立つ(record):
-    record.run()
-    assert record.marks() == {}
-
-    (record.repo / REQ).write_text(REQ_V2, encoding="utf-8")
-    marks = record.marks()
-    req = record.document_uid(REQ)
-    for tag in ("Q1", "Q2", "Q4", "Q5", "Q6"):
-        answer = record.answer_to(UNITS_Q, tag)
-        assert marks[answer["uid"]]["reasons"], tag
-        assert req in {r["parent"] for r in marks[answer["uid"]]["reasons"]}, tag
-    approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
-    assert marks[approval["uid"]]["reasons"]
-    assert f"失効: {approval['uid']}" in record.sample.ledger("check")
-    listed = {entry["path"]: entry for entry in json.loads(record.sample.ledger("docs", "--json"))["documents"]}
-    assert approval["uid"] in listed[UNITS]["marked"]
 
 
 def test_記録ディレクトリが無ければエラーになる(record):

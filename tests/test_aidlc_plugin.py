@@ -67,11 +67,11 @@ CHECK_WITH_MARK = {
         {
             "uid": "QA-abc12345",
             "origin": "承認",
-            "unit": "記述",
             "reasons": [
                 {
                     "parent": "ST-def67890",
                     "role": "前提",
+                    "cause": "本文の改定",
                     "recorded_text": "検索の単位は投稿とする",
                     "current_text": "検索の単位は投稿\nグループとする",
                 }
@@ -80,17 +80,16 @@ CHECK_WITH_MARK = {
         {
             "uid": "ST-zzz00000",
             "origin": "整理",
-            "unit": "記述",
             "reasons": [],
         },
     ],
     "reports": [{"kind": "タグの無い記述", "uid": "", "detail": "docs/x.md の 3 行目"}],
 }
 MARK_LINE = (
-    "失効: QA-abc12345 [承認・記述] "
-    "改定された上位: ST-def67890（前提） 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
+    "失効: QA-abc12345 [承認] "
+    "改定された上位: ST-def67890（前提）理由: 本文の改定 記録した時点: 「検索の単位は投稿とする」 現在: 「検索の単位は投稿 グループとする」"
 )
-DOWNSTREAM_LINE = "失効: ST-zzz00000 [整理・記述]"
+DOWNSTREAM_LINE = "失効: ST-zzz00000 [整理]"
 REPORT_LINE = "報告（タグの無い記述）: docs/x.md の 3 行目"
 
 
@@ -177,7 +176,7 @@ def test_rules_have_no_lock_or_setting_lines():
     for line in text.splitlines():
         assert not re.match(r"\s*(Mode|Methodology|Ordering):", line)
     assert not re.search(r"^# ", text, re.MULTILINE)
-    for needle in ("ledger ask", "--premise", "ledger register", "一次回答", "承認", "失効"):
+    for needle in ("ledger ask", "--premise", "ledger register", "ledger approve", "ledger discard", "一次回答", "承認", "失効"):
         assert needle in text
 
 

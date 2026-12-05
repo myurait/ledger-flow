@@ -243,18 +243,30 @@ def test_A5_フックの処理が失敗しても内容を表示して終了コ�
     assert "処理に失敗しました" in json.loads(broken_input.stdout)["systemMessage"]
 
 
-def test_A5_stopは印があればノードのUIDを表示し止めない(sample):
+def test_A5_stopは失効と承認待ちと提案が要る仕様のUIDを表示し終了コード0で終わる(sample):
+    u = sample.uids
     document = sample.repo / "docs" / "requirements.md"
     document.write_text(
         document.read_text(encoding="utf-8").replace(FR1_TEXT, "検索の単位は投稿とコメントにする。"),
         encoding="utf-8",
     )
+    plan = sample.repo / "docs" / "plan.md"
+    plan.write_text(plan.read_text(encoding="utf-8") + "\n- 親を指定できない記述\n", encoding="utf-8")
+    proposal = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "親を指定できない記述")
+    pending = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "承認前")
+
     result = hook("stop", sample.repo, "Stop", stop_hook_active=False)
     assert result.returncode == 0, result.stderr
     output = json.loads(result.stdout)
     assert set(output) == {"systemMessage"}
-    assert sample.uids["q5"] in output["systemMessage"]
-    assert f"{sample.uids['q5']}（" not in output["systemMessage"]
+    sections = output["systemMessage"].split("\n")
+    marked, waiting, needs = (
+        sections[sections.index(head) + 1 :]
+        for head in ("失効したノードがあります。", "親の指定の承認待ちのノードがあります。", "ユーザーへの提案が要る仕様があります。")
+    )
+    assert f"  {u['q5']}" in marked[: marked.index("親の指定の承認待ちのノードがあります。")]
+    assert f"  {u['fr1']}" in waiting and f"  {pending}" in waiting
+    assert needs == [f"  {proposal}"]
 
 
 def test_A5_stopは印が無ければ何も出さない(sample):
@@ -274,6 +286,33 @@ def test_A5_promptsは発言の一覧を番号と時刻と冒頭で出す(sample
     assert "2行目" not in out
     assert json.loads(sample.ledger("prompts", "--json"))["prompts"][1]["text"] == "次の発言"
     assert "セッションがありません" in sample.ledger_error("prompts", "--session", "none")
+
+
+def test_schema_1の保存場所では保存の操作がエラーになりhookは文を表示して終了コード0で終わる(sample):
+    config = sample.store / "config.yml"
+    config.write_text(config.read_text(encoding="utf-8").replace("schema: 2", "schema: 1"), encoding="utf-8")
+    u = sample.uids
+    before = {str(p): p.read_bytes() for p in sorted(sample.store.rglob("*")) if p.is_file()}
+    message = "保存場所のスキーマが古い。作り直しが要る"
+
+    for args in (
+        ["ask", "--text", "質問"],
+        ["answer", "--origin", "一次回答", "--text", "答え"],
+        ["register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "記述"],
+        ["doc", "add", "docs/plan.md"],
+        ["approve", u["q5"], "--text", "x", "--verbatim-ref", "y"],
+        ["discard", u["q5"], "--text", "x", "--verbatim-ref", "y"],
+        ["adopt", "docs/plan.md"],
+        ["import"],
+        ["check"],
+    ):
+        assert message in sample.ledger_error(*args), args
+
+    for name in ("user-prompt-submit", "post-tool-use", "stop"):
+        result = hook(name, sample.repo, "X", prompt="x", tool_input={"file_path": str(sample.repo / "docs/plan.md")})
+        assert result.returncode == 0, result.stderr
+        assert json.loads(result.stdout) == {"systemMessage": message}
+    assert {str(p): p.read_bytes() for p in sorted(sample.store.rglob("*")) if p.is_file()} == before
 
 
 def test_A5_リンクをたどって自分に戻る経路が検査に出る(sample):

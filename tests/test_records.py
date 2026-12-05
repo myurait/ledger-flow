@@ -2,56 +2,52 @@ import re
 
 import pytest
 import yaml
-from doorstop.core.types import UID, Stamp
 
 from conftest import run_ledger
 from ledger_flow.cli import main
 from ledger_flow.errors import LedgerError
 from ledger_flow.provenance import open_provenance
-from sample import DOCUMENTS, FIRST_REQUEST, FR1_TEXT, Q5_TEXT
+from sample import FIRST_REQUEST, FR1_TEXT, Q5_TEXT, Sample, ledger
 
-UID_PATTERN = re.compile(r"^(DOC|QA|ST)-[a-z][a-z0-9]{7}$")
+UID_PATTERN = re.compile(r"^(QA|ST)-[a-z][a-z0-9]{7}$")
 
 
 def parent_map(node):
     return {uid: role for uid, role in node.roles.items()}
 
 
-def test_A2_1_回答のノードが対象と前提と上位の文書を親に持ち記録の時点のフィンガープリントが入る(sample):
+def test_A2_1_回答のノードは指定した対象と前提だけを親に持ち記録の時点のフィンガープリントが入る(sample):
     u = sample.uids
+    uid = sample.ledger(
+        "answer", "--origin", "承認", "--to", u["q5"], "--premise", u["fr1"], "--doc", "docs/rules.md", "--text", "B"
+    )
     with open_provenance(sample.store, sample.repo) as prov:
-        answer = prov.node(u["a5"])
+        answer = prov.node(uid)
         assert answer.origin == "承認"
-        assert answer.unit == "記述"
         assert answer.state == "有効"
         assert answer.path == "docs/rules.md"
-        assert answer.text == "A"
+        assert answer.text == "B"
         assert answer.derived is False
-        assert parent_map(answer) == {
-            u["q5"]: "対象",
-            u["fr1"]: "前提",
-            u["doc_requirements"]: "前提",
-        }
+        assert answer.parents_approved == {}
+        assert parent_map(answer) == {u["q5"]: "対象", u["fr1"]: "前提"}
 
-        expected_requirements = DOCUMENTS["docs/requirements.md"].rstrip("\n")
         expected = {
-            u["q5"]: str(prov.node(u["q5"]).item.stamp()),
-            u["fr1"]: str(prov.node(u["fr1"]).item.stamp()),
-            u["doc_requirements"]: str(Stamp(UID(u["doc_requirements"]), expected_requirements, "有効")),
+            u["q5"]: prov.fingerprint(prov.node(u["q5"])),
+            u["fr1"]: prov.fingerprint(prov.node(u["fr1"])),
         }
         assert dict(answer.links) == expected
         assert all(expected.values())
 
-        yaml_text = answer.item.path
-        data = yaml.safe_load(open(yaml_text, encoding="utf-8"))
+        data = yaml.safe_load(open(answer.item.path, encoding="utf-8"))
         assert {key: value for link in data["links"] for key, value in link.items()} == expected
+        assert "unit" not in data and "basis_for" not in data
 
 
 def test_A2_1_質問は前提を結び前提が無ければ親を持たない補完になる(sample):
     u = sample.uids
     with open_provenance(sample.store, sample.repo) as prov:
         asked = prov.node(u["q5"])
-        assert (asked.origin, asked.unit, asked.path, asked.text) == ("補完", "記述", "docs/rules.md", Q5_TEXT)
+        assert (asked.origin, asked.path, asked.text) == ("補完", "docs/rules.md", Q5_TEXT)
         assert parent_map(asked) == {u["fr1"]: "前提"}
         assert asked.derived is False
 
@@ -88,64 +84,50 @@ def test_A2_1_UIDは接頭辞と8文字の名前で払い出される(sample):
     assert len(set(sample.uids.values())) == len(sample.uids)
 
 
-def test_A2_1_文書の登録は文書のノードと設定を作る(sample):
-    u = sample.uids
-    config = yaml.safe_load((sample.store / "config.yml").read_text(encoding="utf-8"))
-    assert config["documents"] == [
-        {"path": "docs/requirements.md", "upstream": []},
-        {"path": "docs/rules.md", "upstream": ["docs/requirements.md"]},
-        {"path": "docs/plan.md", "upstream": ["docs/rules.md"]},
-    ]
-    with open_provenance(sample.store, sample.repo) as prov:
-        node = prov.node(u["doc_rules"])
-        assert (node.unit, node.origin, node.text, node.state) == ("文書", "", "docs/rules.md", "有効")
+def test_文書の登録は対象の文書の一覧に足すだけでノードも経緯のログの行も作らない(git_repo):
+    from ledger_flow import journal
+
+    store = git_repo / "provenance"
+    sample = Sample(git_repo, {})
+    ledger("init", "--store", store, "--repo", git_repo)
+    (git_repo / "doc.md").write_text("- 記述\n", encoding="utf-8")
+    assert sample.ledger("doc", "add", "doc.md") == "文書を登録しました: doc.md"
+
+    config = yaml.safe_load((store / "config.yml").read_text(encoding="utf-8"))
+    assert config["schema"] == 2
+    assert config["documents"] == [{"path": "doc.md"}]
+    assert journal.read_all(store) == []
+    with open_provenance(store, git_repo) as prov:
+        assert prov.nodes() == {}
 
 
-def test_A2_2_前提の宣言が無い回答は同じ文書でそれまでに記録された回答と承認のすべてを親に持つ(sample):
-    u = sample.uids
+def test_親は指定したノードだけで同じ文書の回答や承認を自動では結ばない(sample):
     first = sample.ledger("answer", "--origin", "一次回答", "--text", "補足の指示", "--doc", "docs/rules.md")
     second = sample.ledger("answer", "--origin", "一次回答", "--text", "さらに補足", "--doc", "docs/rules.md")
     with open_provenance(sample.store, sample.repo) as prov:
-        assert parent_map(prov.node(first)) == {u["doc_requirements"]: "前提", u["a5"]: "前提"}
-        assert parent_map(prov.node(second)) == {
-            u["doc_requirements"]: "前提",
-            u["a5"]: "前提",
-            first: "前提",
-        }
-        assert dict(prov.node(second).links)[first] == prov.fingerprint(prov.node(first))
+        for uid in (first, second):
+            node = prov.node(uid)
+            assert node.links == []
+            assert node.derived is True
+            assert node.path == "docs/rules.md"
 
 
-def test_A2_2_既定2は有効な一次回答と承認だけを結び質問や別の文書の回答は結ばない(sample):
-    u = sample.uids
-    sample.replace(u["a5"])
-    latest = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し", "--doc", "docs/rules.md")
-    with open_provenance(sample.store, sample.repo) as prov:
-        assert parent_map(prov.node(latest)) == {u["doc_requirements"]: "前提"}
-
-
-def test_A2_2_前提を宣言した回答には既定2を結ばない(sample):
-    u = sample.uids
-    declared = sample.ledger(
-        "answer", "--origin", "一次回答", "--text", "宣言あり", "--premise", u["fr1"], "--doc", "docs/rules.md"
-    )
-    with open_provenance(sample.store, sample.repo) as prov:
-        assert parent_map(prov.node(declared)) == {u["fr1"]: "前提", u["doc_requirements"]: "前提"}
-
-
-def test_上位の文書が無い文書では既定1を結ばない(sample):
-    u = sample.uids
-    uid = sample.ledger("answer", "--origin", "一次回答", "--text", "補足", "--doc", "docs/requirements.md")
-    with open_provenance(sample.store, sample.repo) as prov:
-        assert parent_map(prov.node(uid)) == {u["first"]: "前提"}
-
-
-def test_文書を指定しない回答は既定の前提を結ばない(sample):
+def test_文書を指定しない回答も親を持たず場所も持たない(sample):
     uid = sample.ledger("answer", "--origin", "一次回答", "--text", "文書の外の指示")
     with open_provenance(sample.store, sample.repo) as prov:
         node = prov.node(uid)
         assert node.links == []
         assert node.derived is True
         assert node.path == ""
+
+
+def test_記録の直後の親を持つノードは親の指定が承認されていない(sample):
+    u = sample.uids
+    uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--text", "新しい計画", "--parent", u["plan"])
+    with open_provenance(sample.store, sample.repo) as prov:
+        assert prov.node(uid).parents_approved == {}
+        assert prov.is_pending(prov.node(uid))
+        assert not prov.is_pending(prov.node(u["plan"]))
 
 
 def test_原文の出どころは回答のノードと経緯のログに残る(sample):
@@ -210,16 +192,6 @@ def test_登録した記述の本文は文書にタグが付くまでノード�
         assert prov.body_of(node) == "書き直した文"
         assert prov.fingerprint(node) != before
         assert node.text == "タグ前の文"
-
-
-def test_上位の文書が登録されていなければエラーになる(sample, capsys):
-    (sample.repo / "docs/extra.md").write_text("- 追加の文書\n", encoding="utf-8")
-    code = main(
-        ["doc", "add", "docs/extra.md", "--upstream", "docs/other.md",
-         "--store", str(sample.store), "--repo", str(sample.repo)]
-    )
-    assert code == 1
-    assert "docs/other.md" in capsys.readouterr().err
 
 
 def test_存在しないUIDはLedgerErrorになる(sample):
