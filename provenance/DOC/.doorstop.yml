@@ -1,0 +1,8 @@
+attributes:
+  reviewed:
+  - state
+settings:
+  digits: 3
+  itemformat: yaml
+  prefix: DOC
+  sep: '-'

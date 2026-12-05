@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.1
+links:
+- QA-a51pfnmv: Y_R-zW0xb3qdbBxg7Ql_rNV5TPcu_GcgbYQK6ic6xaA=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-js29guxg]'
+normative: true
+origin: 整理
+recorded_at: '2026-12-05T05:04:31Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-a51pfnmv: 前提
+state: 有効
+text: |
+  失効したノードは、前提にした上位の記述が改定された回答・承認・記述である
+unit: 記述
+verbatim_ref: ''
