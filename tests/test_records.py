@@ -198,3 +198,17 @@ def test_存在しないUIDはLedgerErrorになる(sample):
     with open_provenance(sample.store, sample.repo) as prov:
         with pytest.raises(LedgerError):
             prov.node("ST-zzzzzzzz")
+
+
+def test_A2_2_同じ文書に登録した2つめの記述の親は指定したノードだけで1つめの記述を結ばない(sample):
+    u = sample.uids
+    rules = sample.repo / "docs/rules.md"
+    rules.write_text(rules.read_text(encoding="utf-8") + "\n- 1つめの記述\n- 2つめの記述\n", encoding="utf-8")
+    first = sample.ledger("register", "--doc", "docs/rules.md", "--origin", "整理", "--parent", u["fr1"], "--text", "1つめの記述")
+    second = sample.ledger("register", "--doc", "docs/rules.md", "--origin", "整理", "--parent", u["a5"], "--text", "2つめの記述")
+    with open_provenance(sample.store, sample.repo) as prov:
+        assert prov.node(first).path == prov.node(second).path == "docs/rules.md"
+        assert parent_map(prov.node(first)) == {u["fr1"]: "前提"}
+        assert parent_map(prov.node(second)) == {u["a5"]: "前提"}
+        assert first not in parent_map(prov.node(second))
+        assert [uid for uid, _ in prov.node(second).links] == [u["a5"]]
