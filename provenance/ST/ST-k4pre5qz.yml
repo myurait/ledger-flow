@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.29
+links:
+- ST-hn0u40eq: -WJQ5gjn0iCiRID3iwwMI90_TGhy8PKZsvcsvjY4STQ=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-k4pre5qz]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:54Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-hn0u40eq: 前提
+state: 有効
+text: |
+  印の計算の対象は、`state` が `有効` で、`parents_approved` が空でないノード（一度でも親の指定が承認されたノード）のリンクである。一度も承認されていないノードには、失効を計算せず、そのノードを通って下位へ失効を伝えない。
+verbatim_ref: ''

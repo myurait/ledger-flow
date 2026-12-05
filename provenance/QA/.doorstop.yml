@@ -4,6 +4,5 @@ attributes:
 settings:
   digits: 3
   itemformat: yaml
-  parent: DOC
   prefix: QA
   sep: '-'

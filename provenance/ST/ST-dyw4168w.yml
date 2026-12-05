@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.17
+links:
+- ST-j2bmx82g: LgK4ASpgFpua_WRMov-BhKlocTZ1aBHY8tN78TNVDbc=
+location:
+  path: design/10_設計.md
+  tag: '[ST-dyw4168w]'
+normative: true
+origin: 補完
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:49Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-j2bmx82g: 前提
+state: 有効
+text: |
+  | 親の指定の承認 | 拡張属性 `parents_approved` | 親を持つノードが持つ。承認したユーザーの発言の出どころ、承認の時刻、承認の時点のそのノード自身のフィンガープリント。記録の直後は空 |
+verbatim_ref: ''

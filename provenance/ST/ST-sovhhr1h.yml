@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.2
+links:
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-sovhhr1h]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:43Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  親を記述できない仕様は、エージェントが、ユーザーに提案する。検査が「ユーザーへの提案が要る仕様」として報告する対象は、次の2つである。
+verbatim_ref: ''

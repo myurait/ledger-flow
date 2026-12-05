@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.11
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+location:
+  path: design/10_設計.md
+  tag: '[ST-moqjpyyk]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:47Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+state: 有効
+text: |
+  再有効化: 紐付けを維持できるノードを、ユーザーが `ledger approve` で再度承認する。リンクのフィンガープリントが保存し直され、失効が消える。本文を改めた記述も、改めた本文について承認を受け直すことで、同じ操作で再有効化する
+verbatim_ref: ''

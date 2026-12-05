@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: '1.30'
+links:
+- ST-eh3w1ldm: r-LusMl_RbuooHhwV7RDgyhyFEgfrNkVCNlyFuzGN0M=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-m69l6rej]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:54Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-eh3w1ldm: 前提
+state: 有効
+text: |
+  既存のノードの親を付け替える操作は持たない。親を替える記述は、旧いノードを破棄し、新しい親を指定して登録し直す（文書の記述のタグは、新しいUIDに替える）。
+verbatim_ref: ''

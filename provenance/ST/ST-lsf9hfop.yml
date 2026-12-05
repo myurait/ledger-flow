@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.25
+links:
+- ST-sa6kmp0i: rIGIbdriRsBZ72Msbh7mK5ICmikA72TH7kOua12UZz8=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-lsf9hfop]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:52Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-sa6kmp0i: 前提
+state: 有効
+text: |
+  `ledger discard <UID>...` は、指定したノードの `state` を `破棄` にする。
+verbatim_ref: ''

@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: '1.10'
+links: []
+location:
+  path: ''
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:42Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  これはエージェントが行い、ユーザーがそれを承認する形となる。エージェントは仕様を記述する際に、その記述の元となる前提を常に参照し、ノードの本文記述と親（複数を許容）を記載しなければならない。親を記述できない仕様については、ユーザーに必ず提案しなければならない。
+verbatim_ref: design/20_確認の記録.md

@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.14
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+location:
+  path: design/10_設計.md
+  tag: '[ST-hxnib4j1]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:48Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+state: 有効
+text: |
+  ノードのフィンガープリントは、親のUIDとリンクのフィンガープリントの組を含む。上位のノードが承認し直されると、リンクのフィンガープリントが保存し直され、そのノードのフィンガープリントが変わる。下位のノードは、個別に承認し直されるか破棄されるまで失効のままになる。上位の再有効化だけで、下位の失効が消えることは無い。1つの発言で複数のノードを承認でき、上位のノードから順に処理する。
+verbatim_ref: ''

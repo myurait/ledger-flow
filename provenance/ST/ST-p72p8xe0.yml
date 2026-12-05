@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.34
+links:
+- ST-o0gg2vqc: fwrXO37_fbKsFL1VEWJEjtdouIxbejVFfcih_87xVa0=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-p72p8xe0]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:56Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-o0gg2vqc: 前提
+state: 有効
+text: |
+  | 監査ログの `GATE_APPROVED` のうち、`User Input` の欄があり、`Autonomous` の欄が `true` でない行 | ノードは作らない。「対象の記述の指定が要るゲートの承認」として、取り込みのたびに報告に出す |
+verbatim_ref: ''

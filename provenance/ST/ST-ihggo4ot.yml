@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.32
+links:
+- ST-sa6kmp0i: rIGIbdriRsBZ72Msbh7mK5ICmikA72TH7kOua12UZz8=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-ihggo4ot]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:55Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-sa6kmp0i: 前提
+state: 有効
+text: |
+  答え直しは、`ledger answer --replaces <旧い回答のUID>` で、新しい回答の記録と、旧い回答の破棄を、1つの操作で行う。旧い回答の `state` を `破棄` にし、`replaced_by` に新しい回答を保存する。新しい回答の発言を、旧い回答の破棄の根拠にする。新しい回答の対象・前提に、旧い回答かその子孫が指定されたら、保存せずにエラーにする。`--replaces` を使えるのは、旧い回答が、`state` が `有効` の一次回答か承認のときである。
+verbatim_ref: ''

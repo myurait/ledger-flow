@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.12
+links: []
+location:
+  path: ''
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:42Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  失効は機械的に行われるが、その失効を再有効化したり棄却するといった操作自体は AI が手動し、ユーザーの承認を得て行うものとする。
+verbatim_ref: design/20_確認の記録.md

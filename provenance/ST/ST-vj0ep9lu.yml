@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.35
+links: []
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-vj0ep9lu]'
+normative: true
+origin: 補完
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:56Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  `ledger adopt <文書のパス> [--text <記述の本文>]` は、導入前の記述（`baseline_commit` の時点の同じ文書に同じ本文がある、タグの無い記述）をノードにして、文書の記述にタグを付ける。
+verbatim_ref: ''

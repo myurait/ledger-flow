@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.22
+links:
+- ST-vreoq9zj: 14ilkHSaSUnBh-dZZJh1W1mtgb3Hw3eSMK68Nd-sGYU=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-g91bzfrw]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:51Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-vreoq9zj: 前提
+state: 有効
+text: |
+  親にできるのは、ノードのUIDだけである。ノードの親は、`--to`・`--premise`・`--parent` に指定したノードだけにし、ほかのノードを自動で結ばない。`ledger answer --doc` は、ノードの場所（`location`）の保存だけに使う。
+verbatim_ref: ''

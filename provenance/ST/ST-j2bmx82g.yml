@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.1
+links:
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-j2bmx82g]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:43Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  ノードの親の指定は、エージェントが記録の操作で行い、ユーザーが承認する。
+verbatim_ref: ''

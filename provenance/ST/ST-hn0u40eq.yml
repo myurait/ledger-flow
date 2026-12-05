@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.8
+links:
+- QA-hg6ocwok: 4pAZNvuZmnwqDkZvGRS0kjZMN2x9yJDkkTMvmEgULqA=
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-hn0u40eq]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:46Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-hg6ocwok: 前提
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  計算の対象は、`state` が `有効` で、`parents_approved` が空でないノード（一度でも親の指定が承認されたノード）のリンクである。一度も承認されていないノードには、失効を計算せず、そのノードを通って下位へ失効を伝えない。承認の後に本文が改められたノードには、保存してあるリンクのフィンガープリントで失効を計算し続ける。本文を改めただけでは、失効は消えない
+verbatim_ref: ''

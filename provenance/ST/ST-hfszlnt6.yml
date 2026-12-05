@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.23
+links:
+- ST-j2bmx82g: LgK4ASpgFpua_WRMov-BhKlocTZ1aBHY8tN78TNVDbc=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-hfszlnt6]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:52Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-j2bmx82g: 前提
+state: 有効
+text: |
+  `ledger approve <UID>...` は、指定したノードの親の指定を承認済みにする。
+verbatim_ref: ''

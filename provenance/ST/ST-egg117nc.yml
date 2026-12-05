@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.13
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+location:
+  path: design/10_設計.md
+  tag: '[ST-egg117nc]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:48Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+state: 有効
+text: |
+  紐付けを維持できないノード（親が失効・破棄のノード）は、再有効化できない。破棄して、新しい親で登録し直す
+verbatim_ref: ''

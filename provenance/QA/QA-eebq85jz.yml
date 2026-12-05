@@ -1,0 +1,22 @@
+active: true
+baseline: true
+derived: true
+header: ''
+level: 1.7
+links: []
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:40Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+said_at: '2026-12-03T08:44:52Z'
+state: 有効
+text: |
+  上位の失効は記録する必要がない。上位が失効した場合は、いずれも下位のノードも失効することが自明のためである。
+verbatim_ref: design/13_コマンドとファイルの形.md

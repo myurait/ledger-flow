@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.21
+links:
+- QA-eebq85jz: LjmBF0B3VzjSQAzNZA9WnuCCzQZLGyk6f_eZgKwSy1Y=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-v2s56s10]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:51Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-eebq85jz: 前提
+state: 有効
+text: |
+  `ledger check` は、`10_設計.md` の4.2節の規則で印を計算する。印は「失効」1つである。親の記述が改定されたノードには、改定された親のUIDと役割、記録した時点の親の文、現在の親の文を理由として出す。理由には、親ごとに、何が変わったか（`cause`）も出す。失効したノードの下位も失効として出すが、理由は付けない。上位が失効すれば下位も失効するのは自明なためである。
+verbatim_ref: ''

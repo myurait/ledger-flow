@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.5
+links:
+- QA-hg6ocwok: 4pAZNvuZmnwqDkZvGRS0kjZMN2x9yJDkkTMvmEgULqA=
+- QA-o4hh0x8z: 2B4STuwz7cb3B84ZRgQhaw_pANExogCw9tGJE-AIxlQ=
+location:
+  path: design/10_設計.md
+  tag: '[ST-gupor89b]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:45Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-hg6ocwok: 前提
+  QA-o4hh0x8z: 前提
+state: 有効
+text: |
+  | 7 ツリーの上位のノードが改定されたとき、その下位のノードを失効させる | 保存するのはリンクのフィンガープリントと `parents_approved`。印は検査のたびに計算する | 検査 | 4.2の規則 | 印と理由（どの親・祖先が、何が変わったか）。ゲートでの一覧 |
+verbatim_ref: ''

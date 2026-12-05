@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.3
+links:
+- QA-grn9g292: UOaVZf0th_penQSIxsv8dsiR14MLYGgjxlSkRnQKprE=
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-o0gg2vqc]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:44Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-grn9g292: 前提
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  文書の全体への承認は、ほかのノードと同じく、エージェントが承認の対象の記述を `--to` に指定し、ユーザーが指定を承認する。AI-DLCのゲートの承認（監査ログの `GATE_APPROVED` のうち、ユーザーの承認の行）は、取り込みが承認のノードを作らず、「対象の記述の指定が要るゲートの承認」として、取り込みのたびに報告する。報告は、`verbatim_ref` がその監査ログの行を指す、`state` が `有効` で、親の指定の承認待ちでない承認のノードが記録されるまで出る。
+verbatim_ref: ''

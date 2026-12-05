@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.27
+links:
+- ST-hxnib4j1: QdhS3U5h4XNDAemQlrb0WKQ9PRuGzYsj15mowBZ8pQg=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-nueag1tb]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:53Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-hxnib4j1: 前提
+state: 有効
+text: |
+  上位のノードが承認し直されて、リンクのフィンガープリントが保存し直されると、そのノードのフィンガープリントが変わる。下位のノードは、個別に承認し直されるか破棄されるまで、失効のままになる。上位の再有効化だけで、下位の失効が消えることは無い。
+verbatim_ref: ''
