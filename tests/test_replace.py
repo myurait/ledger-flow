@@ -83,4 +83,9 @@ def test_A4_8_answerのreplacesは発言の番号も原文の文書も無いと�
         )
         assert "--prompt" in message and "--source" in message
         assert snapshot(sample.store) == before
+    message = sample.ledger_error(
+        "answer", "--origin", "承認", "--to", u["q5"], "--text", "文書に無い文", "--source", UTTERANCE_DOC, "--replaces", u["a5"]
+    )
+    assert "そのまま現れません" in message
+    assert snapshot(sample.store) == before
     assert sample.ledger("answer", "--origin", "承認", "--to", u["q5"], "--text", "B", "--verbatim-ref", UTTERANCE_DOC)
