@@ -207,14 +207,15 @@ def test_A2_10_2つのクローンで取り込んでも衝突せず取り込み�
     rewrite_fr1(clone_a)
     Sample(clone_a, u).ledger("import")
     side_a = Sample(clone_a, u).ledger(
-        "answer", "--origin", "一次回答", "--text", "A側の別の回答", "--doc", "docs/plan.md"
+        "answer", "--origin", "一次回答", "--text", "A側の別の回答", "--doc", "docs/plan.md",
+        "--verbatim-ref", "audit/test.md#1",
     )
     run_git(clone_a, "add", "-A")
     run_git(clone_a, "commit", "-q", "-m", "FR1を書き直す")
 
     side_b = Sample(clone_b, u).ledger(
         "answer", "--origin", "一次回答", "--text", "FR1を前提にした回答", "--premise", u["fr1"],
-        "--doc", "docs/rules.md",
+        "--doc", "docs/rules.md", "--verbatim-ref", "audit/test.md#2",
     )
     Sample(clone_b, u).approve(side_b)
     run_git(clone_b, "add", "-A")
@@ -262,13 +263,42 @@ def test_A2_11_出所の形の不備を検査が報告する(sample):
         assert report["detail"]
 
     assert by_uid == {
-        no_target: ["承認が対象を持たない"],
-        premise_only: ["承認が対象を持たない"],
+        no_target: ["承認が対象を持たない", "原文の出どころが無い"],
+        premise_only: ["承認が対象を持たない", "原文の出どころが無い"],
         orphan: ["整理が親を持たない"],
         unknown: ["出所が不正"],
         blank: ["出所が不正"],
     }
     assert baseline not in by_uid
+
+
+def test_A2_11_原文の出どころが無い一次回答と承認を検査が報告し破棄したノードには出さない(sample):
+    kind = "原文の出どころが無い"
+
+    def missing():
+        return sorted(report["uid"] for report in sample.check()[1] if report["kind"] == kind)
+
+    assert missing() == []
+    u = sample.uids
+    bare_answer = sample.ledger("answer", "--origin", "一次回答", "--text", "原文だけの回答", "--doc", "docs/rules.md")
+    bare_approval = sample.ledger(
+        "answer", "--origin", "承認", "--to", u["q5"], "--text", "原文だけの承認", "--doc", "docs/rules.md"
+    )
+    kept_answer = sample.ledger(
+        "answer", "--origin", "一次回答", "--text", "出どころ付きの回答", "--doc", "docs/rules.md",
+        "--verbatim-ref", "audit/test.md#4",
+    )
+    kept_approval = sample.ledger(
+        "answer", "--origin", "承認", "--to", u["q5"], "--text", "出どころ付きの承認", "--doc", "docs/rules.md",
+        "--verbatim-ref", "audit/test.md#5",
+    )
+    assert missing() == sorted([bare_answer, bare_approval])
+    assert kept_answer not in missing() and kept_approval not in missing()
+
+    sample.ledger("discard", bare_answer, "--text", "破棄", "--verbatim-ref", "audit/test.md#6")
+    assert missing() == [bare_approval]
+    sample.ledger("discard", bare_approval, "--text", "破棄", "--verbatim-ref", "audit/test.md#7")
+    assert missing() == []
 
 
 def test_印や報告があっても終了コードは0で出力は日本語になる(sample):

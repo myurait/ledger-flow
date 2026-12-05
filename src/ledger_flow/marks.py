@@ -10,6 +10,7 @@ from ledger_flow.vocab import (
     CAUSE_REVISED,
     ORGANIZED,
     ORIGINS,
+    PRIMARY,
     ROLE_TARGET,
     STATE_DISCARDED,
     STATE_VALID,
@@ -19,6 +20,7 @@ REPORT_NO_TARGET = "承認が対象を持たない"
 REPORT_NO_PARENT = "整理が親を持たない"
 REPORT_BAD_ORIGIN = "出所が不正"
 REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
+REPORT_NO_VERBATIM = "原文の出どころが無い"
 
 
 @dataclass
@@ -142,6 +144,10 @@ def _shape_reports(nodes):
                     reports.append({"kind": REPORT_NO_TARGET, "uid": uid, "detail": "承認に、対象がありません"})
         elif node.origin == ORGANIZED and not parents:
             reports.append({"kind": REPORT_NO_PARENT, "uid": uid, "detail": "整理に、親がありません"})
+        if node.origin in (PRIMARY, APPROVAL) and node.state == STATE_VALID and not node.verbatim_ref:
+            reports.append(
+                {"kind": REPORT_NO_VERBATIM, "uid": uid, "detail": "一次回答・承認に、原文の出どころがありません"}
+            )
     return reports
 
 
