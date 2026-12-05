@@ -115,7 +115,8 @@ def build_sample(repo):
     uids = sample.uids
 
     uids["first"] = sample.ledger(
-        "answer", "--origin", "一次回答", "--text", FIRST_REQUEST, "--doc", "docs/requirements.md"
+        "answer", "--origin", "一次回答", "--text", FIRST_REQUEST, "--doc", "docs/requirements.md",
+        "--verbatim-ref", "audit/test.md#1",
     )
     uids["fr1"] = sample.ledger(
         "register", "--doc", "docs/requirements.md", "--origin", "整理",
@@ -126,7 +127,7 @@ def build_sample(repo):
     uids["q5"] = sample.ledger("ask", "--doc", "docs/rules.md", "--text", Q5_TEXT, "--premise", uids["fr1"])
     uids["a5"] = sample.ledger(
         "answer", "--origin", "承認", "--to", uids["q5"], "--premise", uids["fr1"],
-        "--doc", "docs/rules.md", "--text", "A",
+        "--doc", "docs/rules.md", "--text", "A", "--verbatim-ref", "audit/test.md#2",
     )
     uids["br1_1"] = sample.ledger(
         "register", "--doc", "docs/rules.md", "--origin", "整理",
@@ -141,6 +142,7 @@ def build_sample(repo):
     tag_statement(repo / "docs/plan.md", PLAN_TEXT, uids["plan"])
     uids["approval"] = sample.ledger(
         "answer", "--origin", "承認", "--to", uids["plan"], "--doc", "docs/plan.md", "--text", "この計画でよい。",
+        "--verbatim-ref", "audit/test.md#3",
     )
     sample.approve(*(uids[key] for key in ("approval", "plan", "br1_1", "a5", "q5", "fr1")))
 

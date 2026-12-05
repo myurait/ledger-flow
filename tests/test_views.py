@@ -300,6 +300,7 @@ def test_A3_3_親が2つとも変わったノードの印の理由に親ごと�
     dropped = add_statement(sample, u["fr1"], "破棄される親")
     child = sample.ledger(
         "answer", "--origin", "承認", "--to", revised, "--premise", dropped, "--doc", "docs/rules.md", "--text", "子の承認",
+        "--verbatim-ref", "audit/test.md#1",
     )
     sample.approve(revised, dropped, child)
     assert sample.check() == ({}, [])
