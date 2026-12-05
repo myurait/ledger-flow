@@ -239,13 +239,18 @@ def documents(prov):
     result = []
     for entry in prov.config()["documents"]:
         path = entry["path"]
-        belonging = [node for node in nodes.values() if node.path == path and node.unit != UNIT_DOCUMENT]
+        document = prov.document_node(path).uid
+        belonging = [
+            node
+            for node in nodes.values()
+            if node.unit != UNIT_DOCUMENT and (node.path == path or node.roles.get(document) == ROLE_TARGET)
+        ]
         text = prov.document_text(path)
         before_introduction = prov.baseline_untagged(path, split_statements(text)) if text is not None else []
         result.append(
             {
                 "path": path,
-                "document": prov.document_node(path).uid,
+                "document": document,
                 "upstream": list(entry.get("upstream") or []),
                 "baseline_statements": len(before_introduction),
                 "marked": sorted(node.uid for node in belonging if node.uid in marked),

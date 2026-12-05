@@ -48,8 +48,10 @@ consumes: []
 UNITS_STAGE_TEXT = """---
 slug: units-generation
 phase: inception
+condition: Always executes — depth scales with project complexity
 produces:
   - unit-of-work
+outputs: unit-of-work.md, traceability.json (Step 10: an `ids` list with one entry per unit)
 consumes:
   - artifact: requirements
     required: true
@@ -73,6 +75,16 @@ GATE = "2026-02-10T12:30:00Z"
 REQ_V1 = "# 要件\n\n## 機能要件\n\n- FR-1: 検索の単位は投稿とする。\n"
 REQ_V2 = "# 要件\n\n## 機能要件\n\n- FR-1: 検索の単位は投稿グループとする。\n"
 UNITS_BODY = "# 作業単位\n\n- 検索の結果は、投稿ごとの単位に分ける。\n"
+
+SEARCH_RULES = f"{RECORD}/construction/search/functional-design/business-rules.md"
+EXPORT_RULES = f"{RECORD}/construction/export/functional-design/business-rules.md"
+SEARCH_NFR = f"{RECORD}/construction/search/nfr-design/nfr-design.md"
+SEARCH_RULES_BODY = "# 業務ルール\n\n- 投稿ごとに一意のキーを持つ。\n"
+EXPORT_RULES_BODY = "# 業務ルール\n\n- エクスポートは 1 日に 1 回まで。\n"
+CONSTRUCTION_STAGES = {
+    f"{STAGES}/construction/functional-design.md": "---\nslug: functional-design\nconsumes:\n  - unit-of-work\n  - requirements\nrequires_stage:\n  - units-generation\n---\n\n# Functional Design\n",
+    f"{STAGES}/construction/nfr-design.md": "---\nslug: nfr-design\nconsumes:\n  - artifact: business-rules\n    required: true\n---\n\n# NFR Design\n",
+}
 
 Q1_REPLY = "A: 投稿ごとに分けてください"
 Q2_REPLY = "投稿の更新日時の順にしたい。編集が多いため。"
@@ -407,7 +419,6 @@ def test_A7_5_ユーザーが質問ファイルを自分で編集して答えた
 
 def test_A7_2_ステージの成果物が対象の文書の一覧に登録され上位の文書はステージの定義のconsumesから決まる(tmp_path):
     stage = f"{RECORD}/inception/units-generation"
-    rules = f"{RECORD}/construction/functional-design/search/business-rules.md"
     record = build(
         tmp_path / "repo",
         files={
@@ -416,16 +427,71 @@ def test_A7_2_ステージの成果物が対象の文書の一覧に登録され
             f"{stage}/.aidlc-engine/sensors/result.md": "# result\n",
             f"{RECORD}/verification/report.md": "# Verification\n",
             f"{RECORD}/aidlc-state.md": "# State\n",
-            rules: "# 業務ルール\n\n- 投稿ごとに一意のキーを持つ。\n",
-            f"{STAGES}/construction/functional-design.md": "---\nslug: functional-design\nconsumes:\n  - unit-of-work\n  - requirements\n---\n\n# Functional Design\n",
+            **CONSTRUCTION_STAGES,
+            SEARCH_RULES: SEARCH_RULES_BODY,
+            EXPORT_RULES: EXPORT_RULES_BODY,
+            SEARCH_NFR: "# 非機能の設計\n\n- 検索は 1 秒以内に返す。\n",
         },
     )
     output = record.run()
 
-    assert record.documents() == {REQ: [], UNITS: [REQ], rules: [UNITS, REQ]}
-    for path in (REQ, UNITS, rules):
+    assert record.documents() == {
+        REQ: [],
+        UNITS: [REQ],
+        SEARCH_RULES: [UNITS, REQ],
+        EXPORT_RULES: [UNITS, REQ],
+        SEARCH_NFR: [SEARCH_RULES],
+    }
+    for path in (REQ, UNITS, SEARCH_RULES, EXPORT_RULES, SEARCH_NFR):
         assert f"文書を登録しました: {path}（{record.document_uid(path)}）" in output
     assert "報告:" not in output
+
+
+def test_A7_2_ユニットの下の質問の回答とゲートの承認は監査ログの行のユニットが同じものだけを使う(tmp_path):
+    search_q = f"{RECORD}/construction/search/functional-design/functional-design-questions.md"
+    export_q = f"{RECORD}/construction/export/functional-design/functional-design-questions.md"
+    question = "## Q1. キーの決め方\n\nA. 連番\nB. ランダムな文字列\nX. Other (please specify)\n\n[Answer]: {}\n"
+    audit = audit_text(
+        block(
+            "Question Answered",
+            Timestamp="2026-01-22T01:00:00Z",
+            Event="QUESTION_ANSWERED",
+            Stage="functional-design",
+            Unit="search",
+            Details="Q1: A",
+            **{"Person Reply": "連番でお願いします。"},
+        ),
+        question_answered("2026-01-22T02:00:00Z", "functional-design", "Q1: B", "ランダムな文字列にしてください。"),
+        gate_approved("2026-01-22T03:00:00Z", "functional-design", "検索の設計はこれで進めてください。", Unit="search"),
+        gate_approved("2026-01-22T04:00:00Z", "functional-design", "これで進めてください。"),
+    )
+    record = build(
+        tmp_path / "repo",
+        audit=audit,
+        files={
+            **CONSTRUCTION_STAGES,
+            SEARCH_RULES: SEARCH_RULES_BODY,
+            EXPORT_RULES: EXPORT_RULES_BODY,
+            search_q: question.format("A"),
+            export_q: question.format("B"),
+        },
+    )
+    output = record.run()
+
+    in_search = record.answer_to(search_q, "Q1")
+    assert (in_search["text"], in_search["verbatim_ref"]) == ("連番でお願いします。", f"{AUDIT}#2026-01-22T01:00:00Z")
+    assert in_search["roles"][record.document_uid(UNITS)] == "前提"
+    in_export = record.answer_to(export_q, "Q1")
+    assert (in_export["text"], in_export["verbatim_ref"]) == ("B", f"{export_q}#Q1")
+
+    approvals = [n for n in record.nodes().values() if (n["verbatim_ref"] or "").startswith(f"{AUDIT}#2026-01-22T0")]
+    approval = next(n for n in approvals if n["verbatim_ref"] == f"{AUDIT}#2026-01-22T03:00:00Z")
+    assert approval["roles"][record.document_uid(SEARCH_RULES)] == "対象"
+    assert approval["roles"][in_search["uid"]] == "前提"
+    assert record.document_uid(EXPORT_RULES) not in approval["roles"]
+    assert not [n for n in approvals if n["verbatim_ref"] == f"{AUDIT}#2026-01-22T04:00:00Z"]
+    unknown = f"報告: ステージ functional-design のゲートの承認は、どのユニットの文書への承認かが監査ログから分からないため、保存していません: {AUDIT}#2026-01-22T04:00:00Z"
+    assert unknown in output and unknown in record.run()
 
 
 def test_A7_2_ステージの定義が見つからないステージの文書は上位の文書なしで登録して報告に出す(record):
@@ -688,6 +754,8 @@ def test_取り込んだ後に上位の文書を書き直すと取り込んだ�
     approval = next(n for n in record.nodes().values() if n["verbatim_ref"] == f"{AUDIT}#{GATE}")
     assert marks[approval["uid"]]["reasons"]
     assert f"失効: {approval['uid']}" in record.sample.ledger("check")
+    listed = {entry["path"]: entry for entry in json.loads(record.sample.ledger("docs", "--json"))["documents"]}
+    assert approval["uid"] in listed[UNITS]["marked"]
 
 
 def test_記録ディレクトリが無ければエラーになる(record):
