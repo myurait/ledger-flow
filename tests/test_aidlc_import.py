@@ -615,3 +615,37 @@ def test_A7_7_答え直すと直接の子に破棄の失効が移る(revised):
 
 def test_記録ディレクトリが無ければエラーになる(record):
     assert "記録ディレクトリがありません" in record.sample.ledger_error("aidlc", "import", "--record", record.repo / "no-such-record")
+
+
+def test_A7_2_取り込んだ回答のノードのうち親を持つものは親の指定の承認待ちになる(record):
+    record.run()
+    with open_provenance(record.sample.store, record.repo) as prov:
+        answers = [node for node in prov.nodes().values() if node.origin in ("承認", "一次回答")]
+        assert answers
+        with_parents = [node.uid for node in answers if node.links]
+        assert with_parents
+        assert all(prov.is_pending(prov.node(uid)) for uid in with_parents)
+        assert all(prov.node(uid).parents_approved == {} for uid in with_parents)
+    _, reports = record.sample.check()
+    pending = {report["uid"] for report in reports if report["kind"] == "親の指定の承認待ち"}
+    assert set(with_parents) <= pending
+
+
+def test_A7_7_FR1を親に指定していない回答はFR1を書き直しても失効が立たない(revised):
+    u = revised.sample.uids
+    independent_question = revised.sample.ledger("ask", "--text", "FR1と関係の無い、保存期間の方針")
+    independent_answer = revised.sample.ledger("answer", "--origin", "承認", "--to", independent_question, "--text", "B")
+    revised.sample.approve(independent_answer)
+    node = revised.nodes()[independent_answer]
+    assert node["roles"] == {independent_question: "対象"}
+    assert u["fr1"] not in node["links"]
+    assert independent_answer not in revised.marks()
+
+    requirements = revised.repo / REQ
+    requirements.write_text(requirements.read_text(encoding="utf-8").replace(FR1_NEW, "FR-1: 検索の単位はスレッドとする。"), encoding="utf-8")
+    revised.sample.ledger("import")
+    marks = revised.marks()
+
+    assert marks[u["a"]]["reasons"][0]["cause"] == "本文の改定"
+    assert independent_answer not in marks
+    assert independent_question not in marks

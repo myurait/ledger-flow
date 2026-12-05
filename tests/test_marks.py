@@ -288,3 +288,66 @@ def test_印や報告があっても終了コードは0で出力は日本語に�
     data = json.loads(as_json.stdout)
     assert set(data) == {"marks", "reports"}
     assert all(set(mark) == {"uid", "origin", "reasons"} for mark in data["marks"])
+
+
+def test_A2_6_同じ文書の親子の関係が無い別の記述を書き直しても元のノードにも下位にも失効が立たない(sample):
+    u = sample.uids
+    kept = add_statement(sample, u["fr1"], "書き直さない記述")
+    kept_below = add_statement(sample, kept, "書き直さない記述の下位")
+    other = add_statement(sample, u["fr1"], "書き直す別の記述")
+    sample.approve(kept, kept_below, other)
+    assert sample.check() == ({}, [])
+
+    rules = sample.repo / "docs/rules.md"
+    rules.write_text(rules.read_text(encoding="utf-8").replace("書き直す別の記述", "書き直した別の記述"), encoding="utf-8")
+    assert "本文を文書に合わせて保存しました" in sample.ledger("import")
+    marks, reports = sample.check()
+
+    assert other in pending_uids(reports)
+    assert kept not in marks and kept_below not in marks
+    assert marks == {}
+
+
+def link_fingerprints(sample, uid):
+    with open_provenance(sample.store, sample.repo) as prov:
+        node = prov.node(uid)
+        stored = dict(node.links)
+        current = {parent: prov.fingerprint(prov.node(parent)) for parent in stored}
+    return stored, current
+
+
+@pytest.mark.parametrize("kind", ["補完の記述", "一次回答", "承認"])
+def test_A4_7_出所が整理でないノードの失効はapproveで消えリンクのフィンガープリントが親の現在の値になる(sample, kind):
+    u = sample.uids
+    if kind == "補完の記述":
+        rules = sample.repo / "docs/rules.md"
+        rules.write_text(rules.read_text(encoding="utf-8") + "\n- 補完の記述\n", encoding="utf-8")
+        uid = sample.ledger("register", "--doc", "docs/rules.md", "--origin", "補完", "--parent", u["fr1"], "--text", "補完の記述")
+        tag_statement(rules, "補完の記述", uid)
+        origin = "補完"
+    elif kind == "一次回答":
+        uid = sample.ledger("answer", "--origin", "一次回答", "--text", "FR1を前提にした回答", "--premise", u["fr1"], "--doc", "docs/rules.md")
+        origin = "一次回答"
+    else:
+        uid = sample.ledger(
+            "answer", "--origin", "承認", "--to", u["first"], "--premise", u["fr1"], "--doc", "docs/rules.md", "--text", "承認します",
+        )
+        origin = "承認"
+    sample.approve(uid)
+    assert sample.origin_of(uid) == origin
+    marks, reports = sample.check()
+    assert marks == {} and uid not in pending_uids(reports)
+
+    rewrite_fr1(sample.repo)
+    sample.ledger("import")
+    marks, _ = sample.check()
+    assert marks[uid]["reasons"][0]["parent"] == u["fr1"]
+    stored, current = link_fingerprints(sample, uid)
+    assert stored[u["fr1"]] != current[u["fr1"]]
+
+    sample.approve(uid)
+    marks, _ = sample.check()
+    assert uid not in marks
+    stored, current = link_fingerprints(sample, uid)
+    assert stored == current
+    assert all(stored.values())

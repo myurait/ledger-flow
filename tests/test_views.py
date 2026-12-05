@@ -290,3 +290,34 @@ def test_表示のコマンドは出力が日本語で終了コードは0にな�
         assert result.stdout.strip()
     result = run_ledger("tree", u["fr1"], "--store", str(sample.store), "--repo", str(sample.repo))
     assert MARK_LABEL in result.stdout
+
+
+def test_A3_3_親が2つとも変わったノードの印の理由に親ごとの原因が両方出る(sample):
+    from test_marks import add_statement
+
+    u = sample.uids
+    revised = add_statement(sample, u["fr1"], "改定される親")
+    dropped = add_statement(sample, u["fr1"], "破棄される親")
+    child = sample.ledger(
+        "answer", "--origin", "承認", "--to", revised, "--premise", dropped, "--doc", "docs/rules.md", "--text", "子の承認",
+    )
+    sample.approve(revised, dropped, child)
+    assert sample.check() == ({}, [])
+
+    rules = sample.repo / "docs/rules.md"
+    rules.write_text(rules.read_text(encoding="utf-8").replace("改定される親", "改定された親"), encoding="utf-8")
+    sample.ledger("import")
+    sample.ledger("discard", dropped, "--text", "破棄", "--verbatim-ref", "発言")
+
+    text = sample.ledger("show", child)
+    reasons = text.split("  印:")[1]
+    assert f"改定された上位: {revised}（対象）理由: 本文の改定\n      記録した時点: 改定される親\n      現在: 改定された親" in reasons
+    assert f"改定された上位: {dropped}（前提）理由: 破棄" in reasons
+
+    data = json.loads(sample.ledger("show", child, "--json"))
+    assert {(item["parent"], item["role"], item["cause"]) for item in data["mark"]["reasons"]} == {
+        (revised, "対象", "本文の改定"),
+        (dropped, "前提", "破棄"),
+    }
+    check_text = sample.ledger("check")
+    assert "理由: 本文の改定" in check_text and "理由: 破棄" in check_text
