@@ -19,5 +19,5 @@ roles:
   QA-o4hh0x8z: 前提
 state: 有効
 text: |
-  親の指定の承認、失効したノードの再有効化、破棄は、ユーザーの発言の原文を指定した操作（`ledger approve`・`ledger discard`・`ledger answer --replaces`）でしか行えない。指定した原文が、ユーザーの発言にそのまま現れることの照合は、フックが保存した発言を指定する経路（`--prompt`）で行う。原文と出どころを直接指定する経路（`--text` と `--verbatim-ref`）では照合せず、指定された原文と出どころを経緯のログに残す。
+  親の指定の承認、失効したノードの再有効化、破棄は、ユーザーの発言の原文を指定した操作（`ledger approve`・`ledger discard`・`ledger answer --replaces`）でしか行えない。指定した原文が、フックが保存したユーザーの発言（`--prompt`）か、発言の原文が残っている文書（`--source`）に、そのまま現れなければ、操作は、何も保存せずにエラーになる。
 verbatim_ref: ''
