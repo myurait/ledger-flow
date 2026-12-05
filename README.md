@@ -61,7 +61,7 @@ ledger register --doc docs/design.md --origin 整理 --parent <answer UID> --tex
 ledger import
 ```
 
-`--prompt` is the number of a user prompt saved by the Claude Code hooks that `ledger init --hooks` installs (`ledger prompts` lists them). Without the hooks, pass `--text <verbatim text> --verbatim-ref <where the verbatim text is>` instead.
+`--prompt` is the number of a user prompt saved by the Claude Code hooks that `ledger init --hooks` installs (`ledger prompts` lists them). Without the hooks, point to a document that holds the user's verbatim words with `--text <verbatim text> --source <document path>`. `ledger approve` and `ledger discard` fail when the text appears verbatim neither in a saved prompt nor in that document.
 
 The AI specifies the parents, and the user approves that specification with `ledger approve`. A node whose parents are not yet approved is shown as "承認待ち" (awaiting approval of its parents).
 

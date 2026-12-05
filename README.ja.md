@@ -61,7 +61,7 @@ ledger register --doc docs/design.md --origin 整理 --parent <回答のUID> --t
 ledger import
 ```
 
-`--prompt` は、`ledger init --hooks` で入れたClaude Codeのフックが保存した、ユーザーの発言の番号です（`ledger prompts` で一覧が出ます）。フックを使わないときは、`--text <原文> --verbatim-ref <原文の出どころ>` を指定します。
+`--prompt` は、`ledger init --hooks` で入れたClaude Codeのフックが保存した、ユーザーの発言の番号です（`ledger prompts` で一覧が出ます）。フックを使わないときは、発言の原文が残っている文書を、`--text <原文> --source <文書のパス>` で指定します。原文が、保存された発言にも文書にもそのまま現れないときは、`ledger approve`・`ledger discard` はエラーになります。
 
 親の指定はAIが行い、ユーザーが `ledger approve` で承認します。親の指定が承認されていないノードは、「承認待ち」と表示されます。
 
