@@ -44,13 +44,13 @@ def test_ノードのファイルに指定された外のパスの内容は出�
     else:
         target = "../outside.md" if style == "relative" else str(outside)
     sample.edit_node(u["plan"], {"location": {"path": target, "tag": f"[{u['plan']}]"}})
-    sample.edit_node(u["doc_plan"], {"text": target, "location": {"path": target, "tag": ""}})
+    sample.edit_node(u["approval"], {"location": {"path": target, "tag": ""}})
 
     outputs = [
         sample.ledger("check"),
         sample.ledger("check", "--json"),
         sample.ledger("show", u["plan"]),
-        sample.ledger("show", u["doc_plan"]),
+        sample.ledger("show", u["approval"]),
         sample.ledger("tree", u["br1_1"]),
         sample.ledger("tree", u["approval"], "--up"),
         sample.ledger("ask", "--doc", "docs/rules.md", "--text", "取得したあとの保存", "--premise", u["plan"]),
@@ -65,14 +65,14 @@ def test_ノードのファイルに指定された外のパスの内容は出�
 
     _, reports = sample.check()
     links = [report for report in reports if report["kind"] == "リンク"]
-    assert {report["uid"] for report in links} == {u["plan"], u["doc_plan"]}
+    assert {report["uid"] for report in links} == {u["plan"], u["approval"]}
     assert all("リポジトリの外" in report["detail"] for report in links)
 
 
 def test_設定ファイルの対象の文書が外を指すときは取り込みがエラーになり内容は出ない(sample, outside):
     config = sample.store / "config.yml"
     config.write_text(
-        config.read_text(encoding="utf-8").replace("documents:", f"documents:\n- path: {outside}\n  upstream: []"),
+        config.read_text(encoding="utf-8").replace("documents:", f"documents:\n- path: {outside}"),
         encoding="utf-8",
     )
     result = run_ledger("import", "--store", str(sample.store), "--repo", str(sample.repo))

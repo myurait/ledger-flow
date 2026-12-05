@@ -12,7 +12,6 @@ from ledger_flow.importer import import_documents
 from ledger_flow.init_store import init_store
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
-from ledger_flow.resolver import resolve
 from ledger_flow.store import find_store, target_store
 from ledger_flow.vocab import APPROVAL, ORGANIZED, PRIMARY, SUPPLEMENT
 
@@ -29,6 +28,26 @@ def _add_list(parser, name, help_text):
     parser.add_argument(name, nargs="+", action="extend", default=[], metavar="UID", help=help_text)
 
 
+def _add_utterance(parser, what):
+    parser.add_argument("--text", help=f"{what}の原文。--prompt と合わせると、原文の中の抜粋")
+    parser.add_argument("--prompt", type=int, help="発言の置き場所の発言の番号。本文は発言の原文になる")
+    parser.add_argument("--session", help="発言のセッションの識別子（既定は最も新しいセッション）")
+    parser.add_argument("--verbatim-ref", help="原文の出どころ")
+    _add_location(parser)
+
+
+def _utterance(args, prov):
+    text, ref = args.text, args.verbatim_ref
+    if args.prompt is not None:
+        text, source = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
+        ref = ref or source
+    elif text is None or not ref:
+        raise LedgerError("--prompt か、--text と --verbatim-ref の両方が要ります")
+    if not text.strip():
+        raise LedgerError("ユーザーの発言の原文が空です。保存しません")
+    return text, ref
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="ledger", description="文書の出所と因果を記録するツール")
     commands = parser.add_subparsers(dest="command", required=True, metavar="コマンド")
@@ -42,9 +61,8 @@ def build_parser():
 
     doc = commands.add_parser("doc", help="対象の文書を扱う")
     doc_commands = doc.add_subparsers(dest="doc_command", required=True, metavar="操作")
-    doc_add = doc_commands.add_parser("add", help="対象の文書の一覧に文書を足し、文書のノードを作る")
+    doc_add = doc_commands.add_parser("add", help="対象の文書の一覧に文書を足す")
     doc_add.add_argument("path", help="文書のパス（リポジトリの根からの相対パス）")
-    doc_add.add_argument("--upstream", nargs="+", action="extend", default=[], metavar="文書のパス", help="上位の文書")
     _add_location(doc_add)
 
     ask = commands.add_parser("ask", help="質問・提案（補完のノード）を登録する")
@@ -98,18 +116,19 @@ def build_parser():
     aidlc_import.add_argument("--record", required=True, help="AI-DLC の 1 つの intent の記録ディレクトリ")
     _add_location(aidlc_import)
 
-    resolve = commands.add_parser("resolve", help="印を解消する")
-    resolve.add_argument("uid", metavar="UID", help="解消するノードのUID")
-    resolve.add_argument("--keep", action="store_true", help="維持する")
-    resolve.add_argument("--rewritten", action="store_true", help="文書の記述を書き直した")
-    resolve.add_argument("--by", metavar="UID", help="解消の根拠にする承認のノードのUID")
-    resolve.add_argument("--ai-reason", help="AI の判定の文")
-    resolve.add_argument("--replaced-by", metavar="UID", help="置き換え先のノードのUID")
-    resolve.add_argument("--withdraw", action="store_true", help="取り下げる")
-    resolve.add_argument(
-        "--replace-parent", nargs=2, metavar=("旧い親のUID", "新しい親のUID"), help="親へのリンクを付け替える"
-    )
-    _add_location(resolve)
+    adopt = commands.add_parser("adopt", help="導入前の記述をノードにして、文書の記述にタグを付ける")
+    adopt.add_argument("path", help="文書のパス")
+    adopt.add_argument("--text", help="ノードにする導入前の記述の本文（既定は、その文書の導入前の記述のすべて）")
+    _add_location(adopt)
+
+    approve = commands.add_parser("approve", help="ノードの親の指定を承認する（失効したノードは再有効化する）")
+    _add_utterance(approve, "承認したユーザーの発言")
+    approve.add_argument("uids", nargs="+", metavar="UID", help="承認するノードのUID")
+
+    discard = commands.add_parser("discard", help="ノードを破棄する")
+    _add_utterance(discard, "破棄を求めたユーザーの発言")
+    discard.add_argument("uids", nargs="+", metavar="UID", help="破棄するノードのUID")
+    discard.add_argument("--replaced-by", metavar="UID", help="置き換え先のノードのUID（破棄するノードが 1 つのときだけ）")
 
     check = commands.add_parser("check", help="印を計算し、出所の形を検査する")
     check.add_argument("--json", action="store_true", help="JSON で出す")
@@ -126,7 +145,7 @@ def build_parser():
     show.add_argument("--json", action="store_true", help="JSON で出す")
     _add_location(show)
 
-    docs = commands.add_parser("docs", help="文書ごとの印の有無と、承認されていない補完を表示する")
+    docs = commands.add_parser("docs", help="文書ごとの、印・承認待ち・提案が要る仕様・承認されていない補完の数を表示する")
     docs.add_argument("--json", action="store_true", help="JSON で出す")
     _add_location(docs)
     return parser
@@ -178,8 +197,7 @@ def _run_prompts(args):
 
 def _run_with_provenance(args, prov):
     if args.command == "doc":
-        uid = records.doc_add(prov, args.path, args.upstream)
-        print(f"文書を登録しました: {args.path}（{uid}）")
+        print(f"文書を登録しました: {records.doc_add(prov, args.path)}")
     elif args.command == "ask":
         print(records.ask(prov, args.text, args.premise, args.doc))
     elif args.command == "answer":
@@ -207,20 +225,14 @@ def _run_with_provenance(args, prov):
     elif args.command == "aidlc":
         lines = import_record(prov, args.record)
         print("\n".join(lines) if lines else "保存したものはありません。")
-    elif args.command == "resolve":
-        print(
-            resolve(
-                prov,
-                args.uid,
-                keep=args.keep,
-                rewritten=args.rewritten,
-                by=args.by,
-                ai_reason=args.ai_reason,
-                replaced_by=args.replaced_by,
-                withdraw=args.withdraw,
-                replace_parent=args.replace_parent,
-            )
-        )
+    elif args.command == "adopt":
+        print("\n".join(records.adopt(prov, args.path, args.text)) or "ノードにしたものはありません。")
+    elif args.command == "approve":
+        text, ref = _utterance(args, prov)
+        print("\n".join(records.approve(prov, args.uids, text, ref)))
+    elif args.command == "discard":
+        text, ref = _utterance(args, prov)
+        print("\n".join(records.discard(prov, args.uids, text, ref, args.replaced_by)))
     elif args.command == "check":
         result = run_check(prov)
         print(result.to_json() if args.json else result.format_text())

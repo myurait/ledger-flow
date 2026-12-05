@@ -118,3 +118,17 @@ def _is_table_header(lines, index):
         return False
     separator = lines[index + 1]
     return "|" in separator and bool(_TABLE_SEPARATOR.match(separator))
+
+
+def tag_statement(text, statements, uids):
+    """statements の末尾に、対応する UID のタグ（[UID]）を付けた文書の本文を返す。"""
+    lines = text.split("\n")
+    for statement, uid in zip(statements, uids):
+        line = lines[statement.end]
+        bare = line.rstrip()
+        tail = line[len(bare):]
+        if statement.kind == TABLE_ROW:
+            lines[statement.end] = bare[:-1].rstrip() + f" [{uid}] |" + tail
+        else:
+            lines[statement.end] = bare + f" [{uid}]" + tail
+    return "\n".join(lines)

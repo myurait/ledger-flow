@@ -5,15 +5,7 @@ from pathlib import Path
 from ledger_flow import journal
 from ledger_flow.aidlc_version import version_problem
 from ledger_flow.statements import split_statements
-from ledger_flow.vocab import (
-    APPROVAL,
-    ORGANIZED,
-    PRIMARY,
-    ROLE_TARGET,
-    STATE_VALID,
-    SUPPLEMENT,
-    UNIT_DOCUMENT,
-)
+from ledger_flow.vocab import APPROVAL, PREFIX_STATEMENT, PRIMARY, STATE_VALID, SUPPLEMENT
 
 REPORT_UNTAGGED = "タグの無い記述"
 REPORT_UNREGISTERED = "登録の無い記述"
@@ -23,7 +15,8 @@ REPORT_LINK = "リンク"
 REPORT_UNAPPROVED = "承認されていない補完"
 REPORT_UNFOUNDED_RESAVE = "根拠の無い保存し直し"
 REPORT_JOURNAL_CHANGED = "経緯のログの変更"
-REPORT_UNCONFIRMED_ORGANIZE = "親との確認が無い整理の変更"
+REPORT_PENDING = "親の指定の承認待ち"
+REPORT_NEEDS_PROPOSAL = "ユーザーへの提案が要る仕様"
 REPORT_AIDLC_VERSION = "AI-DLCのバージョン"
 
 SNIPPET_LIMIT = 40
@@ -39,7 +32,8 @@ def collect(prov):
     reports += _link_reports(prov, nodes)
     reports += _unapproved_supplement_reports(prov, nodes)
     reports += _unfounded_resave_reports(nodes, rows)
-    reports += _unconfirmed_organize_reports(nodes, rows)
+    reports += _pending_reports(prov, nodes)
+    reports += _proposal_reports(prov, nodes)
     reports += _journal_reports(prov.store)
     reports += _aidlc_version_reports(prov)
     return reports
@@ -106,8 +100,7 @@ def _link_reports(prov, nodes):
                 reports.append(_report(REPORT_LINK, uid, f"リンクの先のノードがありません: {parent_uid}"))
             if not stored:
                 reports.append(_report(REPORT_LINK, uid, f"リンクのフィンガープリントが空です: {parent_uid}"))
-        paths = {node.path} | ({node.text} if node.unit == UNIT_DOCUMENT else set())
-        for path in sorted(item for item in paths if item and not prov.inside_repo(item)):
+        for path in sorted(item for item in {node.path} if item and not prov.inside_repo(item)):
             reports.append(_report(REPORT_LINK, uid, f"文書のパスがリポジトリの外を指しています（取得していません）: {path}"))
     reports += _cycle_reports(nodes)
     return reports
@@ -140,28 +133,71 @@ def _route_back(nodes, start):
     return None
 
 
-def _unapproved_supplement_reports(prov, nodes):
-    answered = set()
-    for node in nodes.values():
-        if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID:
-            answered.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
-    reports = []
+def proposal_needed(prov):
+    """親を記述できない仕様のノード。親を持たない補完の記述と、導入の後に親を指定せずに改められた導入前の記述。承認か一次回答が記録されたものは除く。"""
+    nodes = prov.nodes()
+    answered = prov.answered_uids()
+    found = []
     for uid in sorted(nodes):
         node = nodes[uid]
-        if node.origin == SUPPLEMENT and node.state == STATE_VALID and uid not in answered:
-            reports.append(_report(REPORT_UNAPPROVED, uid, _snippet(prov.body_of(node))))
-    return reports
+        if node.prefix != PREFIX_STATEMENT or node.state != STATE_VALID or node.links or uid in answered:
+            continue
+        if node.origin == SUPPLEMENT:
+            found.append(node)
+        elif (
+            not node.origin
+            and node.baseline
+            and node.path
+            and prov.config().get("baseline_commit")
+            and prov.body_of(node) not in prov.baseline_bodies(node.path)
+        ):
+            found.append(node)
+    return found
+
+
+def unapproved_supplements(prov):
+    nodes = prov.nodes()
+    answered = prov.answered_uids()
+    proposed = {node.uid for node in proposal_needed(prov)}
+    return [
+        nodes[uid]
+        for uid in sorted(nodes)
+        if nodes[uid].origin == SUPPLEMENT
+        and nodes[uid].state == STATE_VALID
+        and uid not in answered
+        and uid not in proposed
+    ]
+
+
+def _unapproved_supplement_reports(prov, nodes):
+    return [_report(REPORT_UNAPPROVED, node.uid, _snippet(prov.body_of(node))) for node in unapproved_supplements(prov)]
+
+
+def _proposal_reports(prov, nodes):
+    return [_report(REPORT_NEEDS_PROPOSAL, node.uid, _snippet(prov.body_of(node))) for node in proposal_needed(prov)]
+
+
+def _pending_reports(prov, nodes):
+    return [
+        _report(
+            REPORT_PENDING,
+            uid,
+            "、".join(f"{parent}（{role}）" for parent, role in nodes[uid].parents),
+        )
+        for uid in sorted(nodes)
+        if prov.is_pending(nodes[uid])
+    ]
 
 
 def _unfounded_resave_reports(nodes, rows):
     last = {}
+    last_approved = {}
     for row in rows:
         uid = row["uid"]
         for parent in row.get("parents") or []:
             last[(uid, parent["uid"])] = parent["fingerprint"]
-        if row["op"] == "resolve":
-            for parent_uid, fingerprint in ((row.get("after") or {}).get("links") or {}).items():
-                last[(uid, parent_uid)] = fingerprint
+        if row["op"] == "approve":
+            last_approved[uid] = (row.get("after") or {}).get("parents_approved") or {}
     reports = []
     for uid in sorted(nodes):
         for parent_uid, stored in nodes[uid].links:
@@ -169,27 +205,10 @@ def _unfounded_resave_reports(nodes, rows):
                 reports.append(
                     _report(REPORT_UNFOUNDED_RESAVE, uid, f"{parent_uid} へのリンクのフィンガープリントが、経緯のログに残る最後の値と違います")
                 )
-    return reports
-
-
-def _unconfirmed_organize_reports(nodes, rows):
-    pending = {}
-    for row in rows:
-        uid = row["uid"]
-        if row["op"] == "import" and row.get("before") is not None:
-            before_text = (row["before"] or {}).get("text")
-            after_text = (row.get("after") or {}).get("text")
-            if before_text != after_text:
-                pending.setdefault(uid, (before_text, after_text))
-        elif row["op"] == "resolve" and row.get("parents"):
-            pending.pop(uid, None)
-    reports = []
-    for uid in sorted(pending):
-        node = nodes.get(uid)
-        if node is not None and node.origin == ORGANIZED and node.state == STATE_VALID:
-            before_text, after_text = pending[uid]
+        approved = nodes[uid].parents_approved
+        if approved != last_approved.get(uid, {}):
             reports.append(
-                _report(REPORT_UNCONFIRMED_ORGANIZE, uid, f"{_snippet(before_text)} → {_snippet(after_text)}")
+                _report(REPORT_UNFOUNDED_RESAVE, uid, "parents_approved が、経緯のログに残る最後の approve の行の値と違います")
             )
     return reports
 

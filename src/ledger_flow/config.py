@@ -6,6 +6,8 @@ import yaml
 from ledger_flow.errors import LedgerError
 
 CONFIG_FILE = "config.yml"
+SCHEMA = 2
+OLD_SCHEMA_MESSAGE = "保存場所のスキーマが古い。作り直しが要る"
 
 
 def load_config(store):
@@ -17,6 +19,12 @@ def load_config(store):
     if config["documents"] is None:
         config["documents"] = []
     return config
+
+
+def check_schema(store):
+    """スキーマが古い保存場所では LedgerError にする。"""
+    if load_config(store).get("schema") != SCHEMA:
+        raise LedgerError(OLD_SCHEMA_MESSAGE)
 
 
 def save_config(store, config):

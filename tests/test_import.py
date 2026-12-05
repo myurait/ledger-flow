@@ -34,7 +34,7 @@ def test_A4_2_記述を登録して文書にタグを付けて取り込むとノ
     append_line(rules, f"\n- 文書に書いた文 [{uid}]")
 
     _, reports = sample.check()
-    assert [(r["kind"], r["uid"]) for r in reports if r["kind"] != "承認されていない補完"] == [
+    assert [(r["kind"], r["uid"]) for r in reports if r["kind"] in ("取り込みがまだの記述",)] == [
         ("取り込みがまだの記述", uid)
     ]
 
@@ -94,7 +94,7 @@ def test_A4_2_対象の文書の一覧に無い文書の取り込みはエラー
 def test_A4_2_一次回答のノードの本文は取り込みで変わらない(sample):
     with open_provenance(sample.store, sample.repo) as prov:
         uid = prov.create_node(
-            "ST", text="原文", origin="一次回答", unit="記述", parents=[], op="answer",
+            "ST", text="原文", origin="一次回答", parents=[], op="answer",
             path="docs/requirements.md", tag_from_uid=True,
         ).uid
     append_line(sample.repo / "docs/requirements.md", f"\n- 書き換えた文 [{uid}]")
@@ -119,7 +119,7 @@ def test_A4_3_タグの無い記述と登録の無い記述を検査が報告す
     assert set(by_kind["登録の無い記述"]) == {"kind", "uid", "detail"}
 
 
-def test_A4_3_登録の無い記述は取り込みで親を持たない補完になり承認されていない補完に出る(sample):
+def test_A4_3_登録の無い記述は取り込みで親を持たない補完になりユーザーへの提案が要る仕様に出る(sample):
     requirements = sample.repo / "docs/requirements.md"
     append_line(requirements, "\n- 登録の無い項目 [ST-qwertyu1]")
     append_line(requirements, "\nタグの無い段落。")
@@ -129,8 +129,8 @@ def test_A4_3_登録の無い記述は取り込みで親を持たない補完に
 
     with open_provenance(sample.store, sample.repo) as prov:
         node = prov.node("ST-qwertyu1")
-        assert (node.origin, node.unit, node.state, node.path, node.tag) == (
-            "補完", "記述", "有効", "docs/requirements.md", "[ST-qwertyu1]",
+        assert (node.origin, node.state, node.path, node.tag) == (
+            "補完", "有効", "docs/requirements.md", "[ST-qwertyu1]",
         )
         assert node.text == "登録の無い項目"
         assert node.links == []
@@ -143,9 +143,9 @@ def test_A4_3_登録の無い記述は取り込みで親を持たない補完に
     for report in reports:
         by_kind.setdefault(report["kind"], []).append(report)
     assert "登録の無い記述" not in by_kind
-    assert [r["uid"] for r in by_kind["承認されていない補完"]] == ["ST-qwertyu1"]
+    assert "承認されていない補完" not in by_kind
+    assert [r["uid"] for r in by_kind["ユーザーへの提案が要る仕様"]] == ["ST-qwertyu1"]
     assert len(by_kind["タグの無い記述"]) == 1
-    assert "ST-qwertyu1" in sample.ledger("docs")
 
 
 @pytest.mark.parametrize("path, key", [("docs/requirements.md", "fr1"), ("docs/plan.md", "plan")])
@@ -158,7 +158,9 @@ def test_A4_9_要件の文書と作業の定義の文書の記述を同じ操作
 
     sample.ledger("import", path)
     marks, reports = sample.check()
-    assert [(r["kind"], r["detail"].split(":")[0]) for r in reports] == [("タグの無い記述", path)]
+    assert [(r["kind"], r["detail"].split(":")[0]) for r in reports if r["kind"] == "タグの無い記述"] == [
+        ("タグの無い記述", path)
+    ]
     assert uid not in marks
     with open_provenance(sample.store, sample.repo) as prov:
         node = prov.node(uid)

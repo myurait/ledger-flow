@@ -5,18 +5,19 @@ from dataclasses import dataclass
 from ledger_flow import journal, reports
 from ledger_flow.vocab import (
     APPROVAL,
-    INACTIVE_STATES,
+    CAUSE_DISCARDED,
+    CAUSE_REAPPROVED,
+    CAUSE_REVISED,
     ORGANIZED,
     ORIGINS,
-    PREFIX_STATEMENT,
     ROLE_TARGET,
-    UNIT_DOCUMENT,
+    STATE_DISCARDED,
+    STATE_VALID,
 )
 
 REPORT_NO_TARGET = "承認が対象を持たない"
 REPORT_NO_PARENT = "整理が親を持たない"
 REPORT_BAD_ORIGIN = "出所が不正"
-REPORT_BAD_BASIS = "解消の根拠が不正"
 REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
 
 
@@ -36,21 +37,13 @@ class CheckResult:
             return "失効したノードも、出所の形の報告もありません。"
         lines = []
         for mark in self.marks:
-            lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}・{mark['unit']}]")
+            lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}]")
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
         for report in self.reports:
             subject = f"{report['uid']} " if report["uid"] else ""
             lines.append(f"報告（{report['kind']}）: {subject}{report['detail']}")
         return "\n".join(lines)
-
-
-def valid_basis_for(nodes, node):
-    """印の計算から外す条件を満たす basis_for か。出所が承認で、basis_for の各 UID のノードがあり、そのノードを対象に持つ。"""
-    if not node.basis_for or node.origin != APPROVAL:
-        return False
-    targets = {uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET}
-    return all(uid in nodes and uid in targets for uid in node.basis_for)
 
 
 def run_check(prov):
@@ -64,14 +57,7 @@ def run_check(prov):
         return fingerprints[uid]
 
     recorded = index_recorded(journal.read_all(prov.store))
-    statements_of = defaultdict(list)
-    for node in nodes.values():
-        if node.prefix == PREFIX_STATEMENT and node.path:
-            statements_of[node.path].append(node.uid)
-
-    active = {
-        uid for uid, node in nodes.items() if node.state not in INACTIVE_STATES and not valid_basis_for(nodes, node)
-    }
+    active = {uid for uid, node in nodes.items() if node.state == STATE_VALID and node.parents_approved}
 
     revised = {}
     for uid in active:
@@ -80,29 +66,31 @@ def run_check(prov):
         for parent_uid, stored in node.links:
             if parent_uid not in nodes:
                 continue
-            parent = nodes[parent_uid]
             if not stored or stored == current(parent_uid):
                 continue
+            parent = nodes[parent_uid]
             entry = recorded_entry(recorded, uid, parent_uid, stored)
-            reason = {"parent": parent_uid, "role": node.roles.get(parent_uid, "")}
-            if parent.unit == UNIT_DOCUMENT:
-                reason["path"] = parent.text
-                reason["recorded_commit"] = entry.get("commit") if entry else None
+            recorded_text = entry.get("text") if entry else None
+            current_text = prov.body_of(parent)
+            if parent.state == STATE_DISCARDED:
+                cause = CAUSE_DISCARDED
+            elif recorded_text != current_text:
+                cause = CAUSE_REVISED
             else:
-                reason["recorded_text"] = entry.get("text") if entry else None
-                reason["current_text"] = prov.body_of(parent)
-            reasons.append(reason)
+                cause = CAUSE_REAPPROVED
+            reasons.append(
+                {
+                    "parent": parent_uid,
+                    "role": node.roles.get(parent_uid, ""),
+                    "cause": cause,
+                    "recorded_text": recorded_text,
+                    "current_text": current_text,
+                }
+            )
         if reasons:
             revised[uid] = sorted(reasons, key=lambda reason: reason["parent"])
 
-    above = {}
-    for uid in active:
-        node = nodes[uid]
-        uids = {parent_uid for parent_uid, _ in node.links}
-        if node.unit == UNIT_DOCUMENT:
-            uids.update(statements_of.get(node.text, []))
-        above[uid] = sorted(up for up in uids if up in active)
-
+    above = {uid: sorted(parent for parent, _ in nodes[uid].links if parent in active) for uid in active}
     inherited = {uid: set() for uid in active}
     changed = True
     while changed:
@@ -122,15 +110,7 @@ def run_check(prov):
     for uid in sorted(active):
         if uid not in revised and not inherited[uid]:
             continue
-        node = nodes[uid]
-        marks.append(
-            {
-                "uid": uid,
-                "origin": node.origin,
-                "unit": node.unit,
-                "reasons": revised.get(uid, []),
-            }
-        )
+        marks.append({"uid": uid, "origin": nodes[uid].origin, "reasons": revised.get(uid, [])})
     return CheckResult(marks, _shape_reports(nodes) + reports.collect(prov))
 
 
@@ -139,16 +119,8 @@ def _shape_reports(nodes):
     for uid in sorted(nodes):
         node = nodes[uid]
         parents = {parent for parent, _ in node.links}
-        if node.basis_for and not valid_basis_for(nodes, node):
-            reports.append(
-                {
-                    "kind": REPORT_BAD_BASIS,
-                    "uid": uid,
-                    "detail": f"basis_for が、承認のノードの、対象に持つノードを指していません: {'、'.join(node.basis_for)}",
-                }
-            )
         if node.origin not in ORIGINS:
-            if node.origin or not (node.unit == UNIT_DOCUMENT or node.baseline):
+            if node.origin or not node.baseline:
                 reports.append(
                     {
                         "kind": REPORT_BAD_ORIGIN,
@@ -191,17 +163,10 @@ def recorded_entry(index, uid, parent_uid, stored):
     return entries[-1] if entries else None
 
 
-def commit_phrase(commit):
-    return f"記録した時点のコミット {commit[:7]}" if commit else "記録した時点のコミットなし"
-
-
 def reason_lines(reason):
     """印の理由 1 つを、テキストの行にする。"""
-    head = f"改定された上位: {reason['parent']}（{reason['role']}）"
-    if "path" in reason:
-        return [f"{head}文書 {reason['path']}（{commit_phrase(reason['recorded_commit'])}）"]
     return [
-        head,
+        f"改定された上位: {reason['parent']}（{reason['role']}）理由: {reason['cause']}",
         f"  記録した時点: {one_line(reason['recorded_text'])}",
         f"  現在: {one_line(reason['current_text'])}",
     ]

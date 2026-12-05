@@ -1,18 +1,10 @@
 import json
 from collections import defaultdict
 
-from ledger_flow import history, journal
-from ledger_flow.marks import commit_phrase, index_recorded, one_line, reason_lines, recorded_entry, run_check
+from ledger_flow import journal, reports
+from ledger_flow.marks import index_recorded, one_line, reason_lines, recorded_entry, run_check
 from ledger_flow.statements import split_statements
-from ledger_flow.vocab import (
-    APPROVAL,
-    PREFIX_STATEMENT,
-    PRIMARY,
-    ROLE_TARGET,
-    STATE_VALID,
-    SUPPLEMENT,
-    UNIT_DOCUMENT,
-)
+from ledger_flow.vocab import STATE_VALID
 
 TREE_TEXT_LIMIT = 50
 
@@ -27,17 +19,10 @@ def _marks_by_uid(prov):
 
 def _children_map(nodes):
     children = defaultdict(set)
-    document_of = {node.text: node.uid for node in nodes.values() if node.unit == UNIT_DOCUMENT}
     for node in nodes.values():
         for parent_uid, _ in node.links:
             children[parent_uid].add(node.uid)
-        if node.prefix == PREFIX_STATEMENT and node.path in document_of:
-            children[document_of[node.path]].add(node.uid)
     return children
-
-
-def _node_text(prov, node):
-    return node.text if node.unit == UNIT_DOCUMENT else prov.body_of(node)
 
 
 def tree(prov, uid, up=False):
@@ -45,6 +30,7 @@ def tree(prov, uid, up=False):
     nodes = prov.nodes()
     prov.node(uid)
     marks = _marks_by_uid(prov)
+    pending = prov.pending_uids()
     children = _children_map(nodes)
 
     def neighbours(current):
@@ -57,10 +43,10 @@ def tree(prov, uid, up=False):
         entry = {
             "uid": current,
             "origin": node.origin,
-            "unit": node.unit,
             "state": node.state,
-            "text": _node_text(prov, node),
+            "text": prov.body_of(node),
             "mark": marks.get(current),
+            "pending": current in pending,
             "repeated": current in branch,
             "children": [],
         }
@@ -72,7 +58,7 @@ def tree(prov, uid, up=False):
 
 
 def _tree_line(entry):
-    label = _origin_label_of(entry)
+    label = entry["origin"] or "出所なし"
     if entry["state"] != STATE_VALID:
         label = f"{label}・{entry['state']}"
     text = " ".join(str(entry["text"]).split())
@@ -81,15 +67,11 @@ def _tree_line(entry):
     line = f"{entry['uid']} [{label}] {text}"
     if entry["mark"]:
         line += "   ⚠ 失効"
+    if entry["pending"]:
+        line += "   承認待ち"
     if entry["repeated"]:
         line += "   （この枝で既出）"
     return line
-
-
-def _origin_label_of(entry):
-    if entry["unit"] == UNIT_DOCUMENT:
-        return "文書"
-    return entry["origin"] or "出所なし"
 
 
 def format_tree(data):
@@ -116,74 +98,48 @@ def show(prov, uid):
     parents = []
     for parent_uid, stored in node.links:
         entry = recorded_entry(recorded, uid, parent_uid, stored)
-        item = {"uid": parent_uid, "role": node.roles.get(parent_uid, ""), "unit": "", "origin": ""}
         parent = nodes.get(parent_uid)
-        if parent is not None:
-            item["unit"], item["origin"] = parent.unit, parent.origin
-        if parent is not None and parent.unit == UNIT_DOCUMENT:
-            item["path"] = parent.text
-            item["recorded_commit"] = entry.get("commit") if entry else None
-        else:
-            item["recorded_text"] = entry.get("text") if entry else None
-            item["current_text"] = prov.body_of(parent) if parent is not None else None
-        parents.append(item)
+        parents.append(
+            {
+                "uid": parent_uid,
+                "role": node.roles.get(parent_uid, ""),
+                "origin": parent.origin if parent is not None else "",
+                "recorded_text": entry.get("text") if entry else None,
+                "current_text": prov.body_of(parent) if parent is not None else None,
+            }
+        )
 
+    approved = node.parents_approved
     data = {
         "uid": uid,
         "origin": node.origin,
-        "unit": node.unit,
         "state": node.state,
         "location": {"path": node.path, "tag": node.tag},
         "verbatim_ref": node.verbatim_ref,
         "recorded_at": node.recorded_at,
-        "text": _node_text(prov, node),
+        "text": prov.body_of(node),
         "parents": parents,
-        "mark": _mark_with_diffs(prov, node, marks.get(uid), recorded),
+        "parents_approved": {"ref": approved.get("ref", ""), "at": approved.get("at", "")} if approved else None,
+        "pending": prov.is_pending(node),
+        "mark": marks.get(uid),
         "children": sorted(children.get(uid, ())),
         "journal": [{"ts": row["ts"], "op": row["op"]} for row in journal.read_all(prov.store) if row["uid"] == uid],
     }
     if node.said_at:
         data["said_at"] = node.said_at
+    if node.replaced_by:
+        data["replaced_by"] = node.replaced_by
     return data
 
 
-def _mark_with_diffs(prov, node, mark, recorded):
-    """親が文書のノードの理由に、記録した時点のコミットの文書と、現在の文書の差分を足す。"""
-    if not mark:
-        return mark
-    stored = dict(node.links)
-    reasons = []
-    for reason in mark["reasons"]:
-        if "path" in reason:
-            entry = recorded_entry(recorded, node.uid, reason["parent"], stored.get(reason["parent"], ""))
-            diff, note = _document_diff(prov, reason["path"], reason["recorded_commit"], bool(entry and entry.get("fallback")))
-            reason = {**reason, "diff": diff, "diff_note": note}
-        reasons.append(reason)
-    return {**mark, "reasons": reasons}
-
-
-def _document_diff(prov, path, commit, fallback):
-    if fallback:
-        return None, "発言の時点の文書を取得できなかったため、差分は出せません（現在の内容から計算した値を保存しています）"
-    if not commit:
-        return None, "記録した時点のコミットがないため、差分は出せません"
-    out = history.diff_since(prov.repo, commit, path) if prov.inside_repo(path) else None
-    if out is None:
-        return None, "差分を取得できませんでした"
-    if not out.strip():
-        return None, "コミットと作業ツリーに差分がありません（記録した時点の文書に、コミットされていない内容が含まれていた可能性があります）"
-    return out, None
-
-
 def format_show(data):
-    origin = data["origin"] or ("文書" if data["unit"] == UNIT_DOCUMENT else "出所なし")
+    origin = data["origin"] or "出所なし"
     location = data["location"]["path"] or "なし"
     if data["location"]["tag"]:
         location += f" {data['location']['tag']}"
     lines = [
         data["uid"],
         f"  出所: {origin}",
-        f"  単位: {data['unit']}",
         f"  状態: {data['state']}",
         f"  場所: {location}",
         f"  原文の出どころ: {data['verbatim_ref'] or 'なし'}",
@@ -191,17 +147,22 @@ def format_show(data):
     ]
     if data.get("said_at"):
         lines.append(f"  発言の時点: {data['said_at']}")
+    if data.get("replaced_by"):
+        lines.append(f"  置き換え先: {data['replaced_by']}")
     lines.append(f"  本文: {data['text']}")
     if data["parents"]:
         lines.append("  親:")
         for parent in data["parents"]:
-            head = f"    {parent['uid']}（{parent['role']}）"
-            if "path" in parent:
-                lines.append(f"{head} 文書 {parent['path']}（{commit_phrase(parent['recorded_commit'])}）")
-            else:
-                lines.append(head)
-                lines.append(f"      記録した時点: {one_line(parent['recorded_text'])}")
-                lines.append(f"      現在: {one_line(parent['current_text'])}")
+            lines.append(f"    {parent['uid']}（{parent['role']}）")
+            lines.append(f"      記録した時点: {one_line(parent['recorded_text'])}")
+            lines.append(f"      現在: {one_line(parent['current_text'])}")
+        approved = data["parents_approved"]
+        if approved:
+            lines.append(f"  親の指定の承認: {approved['at']}（{approved['ref']}）")
+        else:
+            lines.append("  親の指定の承認: なし")
+        if data["pending"]:
+            lines.append("  承認待ち")
     else:
         lines.append("  親: なし")
     mark = data["mark"]
@@ -209,7 +170,6 @@ def format_show(data):
         lines.append("  印: 失効")
         for reason in mark["reasons"]:
             lines.extend(f"    {line}" for line in reason_lines(reason))
-            lines.extend(f"    {line}" for line in _diff_lines(reason))
     else:
         lines.append("  印: なし")
     lines.append(f"  子: {', '.join(data['children']) if data['children'] else 'なし'}")
@@ -218,47 +178,28 @@ def format_show(data):
     return "\n".join(lines)
 
 
-def _diff_lines(reason):
-    if "path" not in reason:
-        return []
-    if reason.get("diff"):
-        head = f"  差分（{commit_phrase(reason['recorded_commit'])} と現在の作業ツリー）:"
-        return [head, *(f"    {line}" for line in reason["diff"].rstrip("\n").split("\n"))]
-    return [f"  差分: {reason['diff_note']}"] if reason.get("diff_note") else []
-
-
 def documents(prov):
-    """文書ごとの、印の立ったノードと、承認されていない補完。ファイルは保存しない。"""
-    nodes = prov.nodes()
+    """文書ごとの、場所がその文書にあるノードの印・承認待ち・提案が要る仕様・承認されていない補完の数と、導入前の記述の数。ファイルは保存しない。"""
     marked = set(_marks_by_uid(prov))
-    approved = set()
-    for node in nodes.values():
-        if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID:
-            approved.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
+    pending = prov.pending_uids()
+    proposals = {node.uid for node in reports.proposal_needed(prov)}
+    unapproved = {node.uid for node in reports.unapproved_supplements(prov)}
+    nodes = prov.nodes()
 
     result = []
     for entry in prov.config()["documents"]:
         path = entry["path"]
-        document = prov.document_node(path).uid
-        belonging = [
-            node
-            for node in nodes.values()
-            if node.unit != UNIT_DOCUMENT and (node.path == path or node.roles.get(document) == ROLE_TARGET)
-        ]
+        own = {uid for uid, node in nodes.items() if node.path == path}
         text = prov.document_text(path)
         before_introduction = prov.baseline_untagged(path, split_statements(text)) if text is not None else []
         result.append(
             {
                 "path": path,
-                "document": document,
-                "upstream": list(entry.get("upstream") or []),
+                "marked": len(own & marked),
+                "pending_approval": len(own & pending),
+                "needs_proposal": len(own & proposals),
+                "unapproved_supplements": len(own & unapproved),
                 "baseline_statements": len(before_introduction),
-                "marked": sorted(node.uid for node in belonging if node.uid in marked),
-                "unapproved_supplements": [
-                    {"uid": node.uid, "text": _node_text(prov, node)}
-                    for node in sorted(belonging, key=lambda item: item.uid)
-                    if node.origin == SUPPLEMENT and node.state == STATE_VALID and node.uid not in approved
-                ],
             }
         )
     return {"documents": result}
@@ -267,15 +208,10 @@ def documents(prov):
 def format_documents(data):
     lines = []
     for entry in data["documents"]:
-        lines.append(f"文書 {entry['path']}（{entry['document']}）")
+        lines.append(f"文書 {entry['path']}")
+        lines.append(f"  失効したノード: {entry['marked']}")
+        lines.append(f"  親の指定の承認待ちのノード: {entry['pending_approval']}")
+        lines.append(f"  ユーザーへの提案が要る仕様: {entry['needs_proposal']}")
+        lines.append(f"  承認されていない補完: {entry['unapproved_supplements']}")
         lines.append(f"  出所の記録なし（導入前）の記述: {entry['baseline_statements']}")
-        if entry["marked"]:
-            lines.append(f"  失効したノード: あり（{', '.join(entry['marked'])}）")
-        else:
-            lines.append("  失効したノード: なし")
-        if entry["unapproved_supplements"]:
-            lines.append("  承認されていない補完:")
-            lines.extend(f"    {item['uid']} {one_line(item['text'])}" for item in entry["unapproved_supplements"])
-        else:
-            lines.append("  承認されていない補完: なし")
     return "\n".join(lines) if lines else "対象の文書がありません。"
