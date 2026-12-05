@@ -11,7 +11,10 @@ location:
   tag: '[ST-ti8orc5m]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: hboe5zlNpbNO6rj6LfKi8aGUzvgRAsCE4k4Yyk1wKHk=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:44Z'
 ref: ''
 replaced_by: ''

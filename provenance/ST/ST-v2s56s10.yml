@@ -10,7 +10,10 @@ location:
   tag: '[ST-v2s56s10]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: rPaGd-P2uhcjs5rRz1pTEWOoK8mNQ9kHF82lsQN19Zo=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:51Z'
 ref: ''
 replaced_by: ''

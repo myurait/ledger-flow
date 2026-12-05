@@ -11,7 +11,10 @@ location:
   tag: '[ST-hckg8n7u]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: cUphtqemcxDqMXyKAIe6KIdUjAn9d897jd8NdWRkOwo=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:45Z'
 ref: ''
 replaced_by: ''

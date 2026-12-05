@@ -10,7 +10,10 @@ location:
   tag: '[ST-k4pre5qz]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: tFZdyk4NpcKv7a6keMcO8Yj_JNd3C2RrfCnbGsIKNAs=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:54Z'
 ref: ''
 replaced_by: ''

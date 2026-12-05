@@ -10,7 +10,10 @@ location:
   tag: '[ST-hxnib4j1]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: QdhS3U5h4XNDAemQlrb0WKQ9PRuGzYsj15mowBZ8pQg=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:48Z'
 ref: ''
 replaced_by: ''

@@ -11,7 +11,10 @@ location:
   tag: '[ST-dvn26mwv]'
 normative: true
 origin: 整理
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: pWIFZLxJ3NRq7ZLs_Y7WKggaw0N3qM-OsJ0t1tENtMw=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:50Z'
 ref: ''
 replaced_by: ''
