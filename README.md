@@ -31,7 +31,7 @@ The cause is that nothing records in what sequence and from what the statements 
 
 - It extends [AI-DLC](https://github.com/awslabs/aidlc-workflows) with a plugin, without modifying AI-DLC.
 - It uses [Doorstop](https://github.com/doorstop-dev/doorstop) to store the tree.
-- Only what the existing parts lack (recording answers and approvals, computing "invalidated" down to grandchildren and beyond, display, and resolution) is built, as the `ledger` command.
+- Only what the existing parts lack (recording answers and approvals, computing "invalidated" down to grandchildren and beyond, display, and approval and discard) is built, as the `ledger` command.
 - The "invalidated" mark is used for display and reporting. It never blocks work.
 - It runs on your own machine and git. It uses no external service.
 - The command itself does not depend on a particular AI tool. Tool-specific parts are thin layers that only invoke the command.
@@ -49,10 +49,10 @@ In the repository that holds your definition documents, create the node store `p
 ```bash
 ledger init
 ledger doc add docs/requirements.md
-ledger doc add docs/design.md --upstream docs/requirements.md
+ledger doc add docs/design.md
 ```
 
-Record questions and proposals, record the user's answers and approvals to them, and register statements. `ledger register` returns a UID; put it at the end of the statement in the document as a tag (`[ST-xxxxxxxx]`). Origins are given in Japanese: `一次回答` (first-hand answer), `整理` (organized), `補完` (filled in), `承認` (approved).
+Record questions and proposals, record the user's answers and approvals to them, and register statements. A parent is only a node you specify (`--to`, `--premise`, `--parent`); nothing is linked automatically. `ledger register` returns a UID; put it at the end of the statement in the document as a tag (`[ST-xxxxxxxx]`). Origins are given in Japanese: `一次回答` (first-hand answer), `整理` (organized), `補完` (filled in), `承認` (approved).
 
 ```bash
 ledger ask --doc docs/design.md --text "Should search results be listed per post?" --premise <premise UID>
@@ -61,7 +61,13 @@ ledger register --doc docs/design.md --origin 整理 --parent <answer UID> --tex
 ledger import
 ```
 
-After you revise an upstream statement, the check marks the answers that rest on it, and the statements and approvals below them, as "invalidated".
+The AI specifies the parents, and the user approves that specification with `ledger approve`. A node whose parents are not yet approved is shown as "承認待ち" (awaiting approval of its parents).
+
+```bash
+ledger approve <UID>... --prompt <prompt number>
+```
+
+After you revise an upstream statement, the check marks the nodes that rest on it, and the nodes below them, as "invalidated".
 
 ```bash
 ledger check
@@ -70,7 +76,7 @@ ledger show <UID>
 ledger docs
 ```
 
-A mark is resolved by keeping the answer on the basis of a new user approval, or by answering again. The full command list and conditions are in [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) (Japanese).
+An invalidated node is handled one by one, on the AI's proposal and the user's statement: `ledger approve` revalidates a node whose link can be kept, and `ledger discard` discards one that cannot. There is no command that changes the parent of an existing node; discard the old node and register it again with the new parent. The full command list and conditions are in [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) (Japanese).
 
 For development, one command runs all tests.
 
