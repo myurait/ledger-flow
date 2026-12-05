@@ -22,7 +22,7 @@ def log_file(sample):
     return next((sample.store / "log").glob("*.jsonl"))
 
 
-def test_A4_7_一次回答と承認のノードの本文をファイルの上で変えると原文の変更として報告される(sample):
+def test_A4_10_一次回答と承認のノードの本文をファイルの上で変えると原文の変更として報告される(sample):
     u = sample.uids
     sample.edit_node(u["a5"], {"text": "B"})
     sample.edit_node(u["first"], {"text": "別の依頼文"})
@@ -40,7 +40,7 @@ def test_A4_7_一次回答と承認のノードの本文をファイルの上で
     assert "取り込みがまだの記述" not in by_kind(reports)
 
 
-def test_A4_7_経緯のログに作成の記録が無い一次回答は原文の変更として報告しない(sample):
+def test_A4_10_経緯のログに作成の記録が無い一次回答は原文の変更として報告しない(sample):
     log_file(sample).write_text("", encoding="utf-8")
     run_git(sample.repo, "add", "-A")
     run_git(sample.repo, "commit", "-q", "-m", "ログを空にする")
@@ -48,7 +48,7 @@ def test_A4_7_経緯のログに作成の記録が無い一次回答は原文の
     assert "原文の変更" not in by_kind(reports)
 
 
-def test_A4_リンクの先が無い・フィンガープリントが空のリンクを報告する(sample):
+def test_リンクの先が無い・フィンガープリントが空のリンクを報告する(sample):
     u = sample.uids
     sample.edit_node(u["plan"], {"links": [{"ST-zzzzzzzz": "abc"}]})
     sample.edit_node(u["approval"], {"links": [u["plan"]]})
@@ -67,7 +67,7 @@ def kinds_of(sample, kind):
     return [report["uid"] for report in by_kind(sample.check()[1]).get(kind, [])]
 
 
-def test_A4_承認されていない補完を報告し承認が付いて親の指定が承認されると消える(sample):
+def test_A4_3_承認されていない補完を報告し承認が付いて親の指定が承認されると消える(sample):
     u = sample.uids
     question = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["br1_1"])
     sample.approve(question)
@@ -84,7 +84,7 @@ def test_A4_承認されていない補完を報告し承認が付いて親の�
     assert kinds_of(sample, "承認されていない補完") == []
 
 
-def test_A4_一次回答が付いた補完は承認されていない補完から消え一次回答を破棄すると戻る(sample):
+def test_A4_3_一次回答が付いた補完は承認されていない補完から消え一次回答を破棄すると戻る(sample):
     u = sample.uids
     question = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["br1_1"])
     sample.approve(question)
@@ -96,13 +96,13 @@ def test_A4_一次回答が付いた補完は承認されていない補完か�
     assert kinds_of(sample, "承認されていない補完") == [question]
 
 
-def test_A4_承認が破棄された補完は承認されていない補完に戻る(sample):
+def test_A4_3_承認が破棄された補完は承認されていない補完に戻る(sample):
     u = sample.uids
     sample.ledger("discard", u["approval"], "--text", "取り消す", "--verbatim-ref", "発言")
     assert kinds_of(sample, "承認されていない補完") == [u["plan"]]
 
 
-def test_親を持たない補完の記述はユーザーへの提案が要る仕様に出て_承認を記録しただけでは消えず承認のノードのapproveの後に消える(sample):
+def test_A4_3_親を持たない補完の記述はユーザーへの提案が要る仕様に出て_承認を記録しただけでは消えず承認のノードのapproveの後に消える(sample):
     path = sample.repo / "docs/plan.md"
     path.write_text(path.read_text(encoding="utf-8") + "\n- 親を指定できない記述\n", encoding="utf-8")
     statement = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "親を指定できない記述")
@@ -122,7 +122,7 @@ def test_親を持たない補完の記述はユーザーへの提案が要る�
     assert "承認されていない補完" not in by_kind(reports)
 
 
-def test_親を持つ補完の記述は承認されていない補完に出て提案が要る仕様には出ない(sample):
+def test_A4_3_親を持つ補完の記述は承認されていない補完に出て提案が要る仕様には出ない(sample):
     u = sample.uids
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "補完", "--parent", u["plan"], "--text", "親のある補完")
     sample.approve(uid)
@@ -136,14 +136,14 @@ def test_親を持つ補完の記述は承認されていない補完に出て�
     assert kinds_of(sample, "承認されていない補完") == []
 
 
-def test_D11_ノードのファイルのリンクのフィンガープリントを手で変えると根拠の無い保存し直しとして報告される(sample):
+def test_A4_8_ノードのファイルのリンクのフィンガープリントを手で変えると根拠の無い保存し直しとして報告される(sample):
     u = sample.uids
     assert kinds_of(sample, "根拠の無い保存し直し") == []
     sample.edit_node(u["plan"], {"links": [{u["br1_1"]: "abc"}]})
     assert kinds_of(sample, "根拠の無い保存し直し") == [u["plan"]]
 
 
-def test_D11_parents_approvedを手で変えると根拠の無い保存し直しとして報告される(sample):
+def test_A4_8_parents_approvedを手で変えると根拠の無い保存し直しとして報告される(sample):
     u = sample.uids
     approved = sample.edit_node  # noqa: F841
     from ledger_flow.provenance import open_provenance
@@ -159,13 +159,13 @@ def test_D11_parents_approvedを手で変えると根拠の無い保存し直し
     assert kinds_of(sample, "根拠の無い保存し直し") == []
 
 
-def test_D11_approveの行が無いのにparents_approvedがあるノードも報告される(sample):
+def test_A4_8_approveの行が無いのにparents_approvedがあるノードも報告される(sample):
     uid = sample.ledger("ask", "--text", "親の無い質問")
     sample.edit_node(uid, {"parents_approved": {"ref": "手", "at": "2026-01-01T00:00:00Z", "fingerprint": "x"}})
     assert kinds_of(sample, "根拠の無い保存し直し") == [uid]
 
 
-def test_A4_8_すべての保存の操作が経緯のログに行を足す(sample):
+def test_A4_11_すべての保存の操作が経緯のログに行を足す(sample):
     u = sample.uids
     requirements = sample.repo / "docs/requirements.md"
 
@@ -197,7 +197,7 @@ def test_A4_8_すべての保存の操作が経緯のログに行を足す(sampl
     assert replacement
 
 
-def test_A4_8_ログの行の時刻は行の順に並び追記だけなら報告されない(sample):
+def test_A4_11_ログの行の時刻は行の順に並び追記だけなら報告されない(sample):
     for index in range(5):
         sample.ledger("ask", "--doc", "docs/rules.md", "--text", f"質問{index}")
     for path in (sample.store / "log").glob("*.jsonl"):
@@ -207,7 +207,7 @@ def test_A4_8_ログの行の時刻は行の順に並び追記だけなら報告
     assert "経緯のログの変更" not in by_kind(reports)
 
 
-def test_A4_8_コミット済みのログの行を書き換えると経緯のログの変更として報告される(sample):
+def test_A4_11_コミット済みのログの行を書き換えると経緯のログの変更として報告される(sample):
     path = log_file(sample)
     text = path.read_text(encoding="utf-8")
     assert FR1_TEXT in text
@@ -219,7 +219,7 @@ def test_A4_8_コミット済みのログの行を書き換えると経緯のロ
     assert path.name in changed[0]["detail"] and "書き換え" in changed[0]["detail"]
 
 
-def test_A4_8_コミット済みのログの行を消すと経緯のログの変更として報告される(sample):
+def test_A4_11_コミット済みのログの行を消すと経緯のログの変更として報告される(sample):
     path = log_file(sample)
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     path.write_text("".join(lines[1:]), encoding="utf-8")
@@ -227,7 +227,7 @@ def test_A4_8_コミット済みのログの行を消すと経緯のログの変
     assert len(by_kind(reports)["経緯のログの変更"]) == 1
 
 
-def test_A4_8_ログのファイルを消すと経緯のログの変更として報告される(sample):
+def test_A4_11_ログのファイルを消すと経緯のログの変更として報告される(sample):
     path = log_file(sample)
     name = path.name
     path.unlink()
@@ -236,7 +236,7 @@ def test_A4_8_ログのファイルを消すと経緯のログの変更として
     assert len(changed) == 1 and name in changed[0]["detail"] and "消えています" in changed[0]["detail"]
 
 
-def test_A4_8_行の時刻が行の順に並んでいないと経緯のログの変更として報告される(sample):
+def test_A4_11_行の時刻が行の順に並んでいないと経緯のログの変更として報告される(sample):
     sample.ledger("ask", "--doc", "docs/rules.md", "--text", "質問1")
     sample.ledger("ask", "--doc", "docs/rules.md", "--text", "質問2")
     path = log_file(sample)
@@ -249,7 +249,7 @@ def test_A4_8_行の時刻が行の順に並んでいないと経緯のログの
     assert len(changed) == 1 and "並んでいません" in changed[0]["detail"]
 
 
-def test_A4_8_gitのリポジトリでなければログのコミット済みの内容との比較は行わない(sample):
+def test_A4_11_gitのリポジトリでなければログのコミット済みの内容との比較は行わない(sample):
     shutil.rmtree(sample.repo / ".git")
     path = log_file(sample)
     path.write_text(path.read_text(encoding="utf-8").replace(FR1_TEXT, "書き換えた文", 1), encoding="utf-8")
@@ -257,7 +257,7 @@ def test_A4_8_gitのリポジトリでなければログのコミット済みの
     assert "経緯のログの変更" not in by_kind(reports)
 
 
-def test_A4_検査は新しい報告があってもファイルを保存しない(sample, tmp_path):
+def test_A2_9_検査は新しい報告があってもファイルを保存しない(sample, tmp_path):
     u = sample.uids
     (sample.repo / "docs/requirements.md").write_text(
         (sample.repo / "docs/requirements.md").read_text(encoding="utf-8") + "\nタグの無い段落。\n- 登録の無い [ST-qwertyu1]\n",
@@ -275,7 +275,7 @@ def test_A4_検査は新しい報告があってもファイルを保存しな�
     assert run_git(sample.repo, "status", "--porcelain") == status_before
 
 
-def test_A4_検査はクローンの識別子を作らない(sample, tmp_path):
+def test_A2_9_検査はクローンの識別子を作らない(sample, tmp_path):
     clone = tmp_path / "fresh"
     run_git(tmp_path, "clone", "-q", str(sample.repo), str(clone))
     fresh = Sample(clone, sample.uids)
@@ -296,13 +296,13 @@ def write_stamp(sample, text):
     path.write_text(text, encoding="utf-8")
 
 
-def test_A7_7_試験済みのバージョンの範囲の中なら報告しない(sample):
+def test_A7_10_試験済みのバージョンの範囲の中なら報告しない(sample):
     write_stamp(sample, json.dumps({"schemaVersion": 1, "frameworkVersion": "2.11.5", "distribution": "claude"}))
     _, reports = sample.check()
     assert VERSION not in by_kind(reports)
 
 
-def test_A7_7_試験済みのバージョンの範囲の外なら導入先と試験済みのバージョンを報告する(sample):
+def test_A7_10_試験済みのバージョンの範囲の外なら導入先と試験済みのバージョンを報告する(sample):
     write_stamp(sample, json.dumps({"schemaVersion": 1, "frameworkVersion": "2.12.0"}))
     _, reports = sample.check()
     found = by_kind(reports)[VERSION]
@@ -314,13 +314,13 @@ def test_A7_7_試験済みのバージョンの範囲の外なら導入先と試
     assert [report for report in result["reports"] if report["kind"] == VERSION] == found
 
 
-def test_A7_7_記録ファイルが無ければ報告しない(sample):
+def test_A7_10_記録ファイルが無ければ報告しない(sample):
     assert not (sample.repo / STAMP).exists()
     _, reports = sample.check()
     assert VERSION not in by_kind(reports)
 
 
-def test_A7_7_JSONとして取得できないか_frameworkVersionが無ければその旨を報告する(sample):
+def test_A7_10_JSONとして取得できないか_frameworkVersionが無ければその旨を報告する(sample):
     write_stamp(sample, "{壊れた")
     _, reports = sample.check()
     found = by_kind(reports)[VERSION]

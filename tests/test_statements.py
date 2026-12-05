@@ -53,7 +53,7 @@ BODIES = [
 ]
 
 
-def test_記述に分ける対象と分けない対象():
+def test_A4_1_記述に分ける対象と分けない対象():
     statements = split_statements(DOCUMENT)
     assert [item.body for item in statements] == BODIES
     assert [item.kind for item in statements] == [
@@ -62,11 +62,11 @@ def test_記述に分ける対象と分けない対象():
     assert all(item.tag is None for item in statements)
 
 
-def test_同じ文書を2回分けると同じ結果になる():
+def test_A4_1_同じ文書を2回分けると同じ結果になる():
     assert split_statements(DOCUMENT) == split_statements(DOCUMENT)
 
 
-def test_記述の末尾にタグを足してもほかの記述と本文が変わらない():
+def test_A4_1_記述の末尾にタグを足してもほかの記述と本文が変わらない():
     before = split_statements(DOCUMENT)
     tagged = DOCUMENT.replace("- 項目C\n  続きの行", "- 項目C\n  続きの行 [ST-k7f3q9xa]")
     after = split_statements(tagged)
@@ -100,5 +100,5 @@ def test_記述の途中にある角括弧はタグとして扱わない():
     assert statements[0].body == "[ST-k7f3q9xa] から始まる文。"
 
 
-def test_見出しの下線は記述にしない():
+def test_A4_1_見出しの下線は記述にしない():
     assert [item.body for item in split_statements("見出し\n=====\n\n本文。\n")] == ["本文。"]

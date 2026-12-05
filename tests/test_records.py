@@ -58,7 +58,7 @@ def test_A2_1_質問は前提を結び前提が無ければ親を持たない補
         assert node.derived is True
 
 
-def test_A2_1_記述の登録は整理の親を前提で結びタグを返したUIDにする(sample):
+def test_A4_2_記述の登録は整理の親を前提で結びタグを返したUIDにする(sample):
     u = sample.uids
     with open_provenance(sample.store, sample.repo) as prov:
         fr1 = prov.node(u["fr1"])
@@ -78,13 +78,13 @@ def test_A2_1_記述の登録は整理の親を前提で結びタグを返した
         assert parent_map(plan) == {u["br1_1"]: "前提"}
 
 
-def test_A2_1_UIDは接頭辞と8文字の名前で払い出される(sample):
+def test_UIDは接頭辞と8文字の名前で払い出される(sample):
     for key, uid in sample.uids.items():
         assert UID_PATTERN.match(uid), (key, uid)
     assert len(set(sample.uids.values())) == len(sample.uids)
 
 
-def test_文書の登録は対象の文書の一覧に足すだけでノードも経緯のログの行も作らない(git_repo):
+def test_A4_4_文書の登録は対象の文書の一覧に足すだけでノードも経緯のログの行も作らない(git_repo):
     from ledger_flow import journal
 
     store = git_repo / "provenance"
@@ -101,7 +101,7 @@ def test_文書の登録は対象の文書の一覧に足すだけでノード�
         assert prov.nodes() == {}
 
 
-def test_親は指定したノードだけで同じ文書の回答や承認を自動では結ばない(sample):
+def test_A2_2_親は指定したノードだけで同じ文書の回答や承認を自動では結ばない(sample):
     first = sample.ledger("answer", "--origin", "一次回答", "--text", "補足の指示", "--doc", "docs/rules.md")
     second = sample.ledger("answer", "--origin", "一次回答", "--text", "さらに補足", "--doc", "docs/rules.md")
     with open_provenance(sample.store, sample.repo) as prov:
@@ -112,7 +112,7 @@ def test_親は指定したノードだけで同じ文書の回答や承認を�
             assert node.path == "docs/rules.md"
 
 
-def test_文書を指定しない回答も親を持たず場所も持たない(sample):
+def test_A2_2_文書を指定しない回答も親を持たず場所も持たない(sample):
     uid = sample.ledger("answer", "--origin", "一次回答", "--text", "文書の外の指示")
     with open_provenance(sample.store, sample.repo) as prov:
         node = prov.node(uid)
@@ -121,7 +121,7 @@ def test_文書を指定しない回答も親を持たず場所も持たない(s
         assert node.path == ""
 
 
-def test_記録の直後の親を持つノードは親の指定が承認されていない(sample):
+def test_A2_3_記録の直後の親を持つノードは親の指定が承認されていない(sample):
     u = sample.uids
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--text", "新しい計画", "--parent", u["plan"])
     with open_provenance(sample.store, sample.repo) as prov:
@@ -164,7 +164,7 @@ def test_保存場所が無いとコマンドは終了コード1で止まる(tmp
     assert "provenance" in result.stderr
 
 
-def test_registerは標準出力にUIDだけを返す(sample):
+def test_A4_2_registerは標準出力にUIDだけを返す(sample):
     result = run_ledger(
         "register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "別の計画",
         "--store", str(sample.store), "--repo", str(sample.repo),

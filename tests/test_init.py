@@ -15,7 +15,7 @@ def snapshot(directory):
     }
 
 
-def test_空のディレクトリで初期化すると保存場所ができる(git_repo):
+def test_A1_3_空のディレクトリで初期化すると保存場所ができる(git_repo):
     result = run_ledger("init", cwd=git_repo)
     assert result.returncode == 0, result.stderr
 
@@ -27,7 +27,7 @@ def test_空のディレクトリで初期化すると保存場所ができる(g
     assert (store / "log").is_dir()
 
 
-def test_Doorstopから2つの文書と親子が見える(git_repo):
+def test_A1_3_Doorstopから2つの文書と親子が見える(git_repo):
     run_ledger("init", cwd=git_repo)
     store = git_repo / "provenance"
 
@@ -99,7 +99,7 @@ def test_Doorstopの設定は呼んだ間だけ切れて戻る(git_repo):
         assert settings.REFORMAT is False
 
 
-def test_Doorstopの検証の前後で保存場所とgitの状態が変わらない(git_repo):
+def test_A1_4_Doorstopの検証の前後で保存場所とgitの状態が変わらない(git_repo):
     run_ledger("init", cwd=git_repo)
     store = git_repo / "provenance"
 

@@ -363,7 +363,7 @@ def test_A7_2_同じ記録を2回取り込んでもノードも経緯のログ�
     assert record.documents() == documents
 
 
-def test_A7_5_ユーザーが質問ファイルを自分で編集して答えた回答を次の取り込みが拾う(record):
+def test_A7_8_ユーザーが質問ファイルを自分で編集して答えた回答を次の取り込みが拾う(record):
     record.run()
     question = record.question(UNITS_Q, "Q3")
     assert record.answers_to(question) == []
@@ -384,7 +384,7 @@ def test_A7_5_ユーザーが質問ファイルを自分で編集して答えた
     assert record.question(UNITS_Q, "Q3")["uid"] == question["uid"]
 
 
-def test_A7_2_ステージの成果物が対象の文書の一覧に登録されノードにはならない(tmp_path):
+def test_A7_4_ステージの成果物が対象の文書の一覧に登録されノードにはならない(tmp_path):
     stage = f"{RECORD}/inception/units-generation"
     record = build(
         tmp_path / "repo",
@@ -481,7 +481,7 @@ def test_A7_2_1つの行が複数の質問に答えていても回答の時刻�
     assert record.answer_to(UNITS_Q, "Q6")["verbatim_ref"] == f"{UNITS_Q}#Q6"
 
 
-def test_A7_2_ユーザーのゲートの承認はノードにせず対象の記述の指定が要る承認として報告に出し承認のノードが有効になるまで出し続ける(record):
+def test_A7_5_ユーザーのゲートの承認はノードにせず対象の記述の指定が要る承認として報告に出し承認のノードが有効になるまで出し続ける(record):
     output = record.run()
     reports = {stage: gate_report(stage, stamp) for stage, stamp in (("requirements-analysis", REQ_GATE), ("units-generation", GATE))}
 
@@ -502,7 +502,7 @@ def test_A7_2_ユーザーのゲートの承認はノードにせず対象の記
     assert reports["requirements-analysis"] in output
 
 
-def test_A7_2_AIDLCが自分で出したゲートの承認はノードにも報告にもしない(tmp_path):
+def test_A7_5_AIDLCが自分で出したゲートの承認はノードにも報告にもしない(tmp_path):
     automatic = block("Gate Approved", Timestamp=REQ_GATE, Event="GATE_APPROVED", Stage="requirements-analysis")
     flagged = gate_approved(GATE, "units-generation", Autonomous="true")
     record = build(tmp_path / "repo", audit=audit_text(automatic, flagged))
@@ -573,7 +573,7 @@ def revised(tmp_path):
     return record
 
 
-def test_A7_4_前の段階へ戻ってFR1を書き直すと後の段階の質問ファイルに残っている回答に本文の改定の失効の印が立つ(revised):
+def test_A7_7_前の段階へ戻ってFR1を書き直すと後の段階の質問ファイルに残っている回答に本文の改定の失効の印が立つ(revised):
     u = revised.sample.uids
     marks = revised.marks()
     answer = revised.nodes()[u["a"]]
@@ -586,7 +586,7 @@ def test_A7_4_前の段階へ戻ってFR1を書き直すと後の段階の質問
     assert f"失効: {u['a']}" in revised.sample.ledger("check")
 
 
-def test_A7_4_FR1と下位の回答を承認し直すと印が消え承認し直した回答の下位には承認し直しの失効が立つ(revised):
+def test_A7_7_FR1と下位の回答を承認し直すと印が消え承認し直した回答の下位には承認し直しの失効が立つ(revised):
     u = revised.sample.uids
     revised.sample.approve(u["fr1"])
     revised.sample.approve(u["q"], u["a"])
@@ -598,7 +598,7 @@ def test_A7_4_FR1と下位の回答を承認し直すと印が消え承認し直
     assert revised.marks() == {}
 
 
-def test_A7_4_答え直すと直接の子に破棄の失効が移る(revised):
+def test_A7_7_答え直すと直接の子に破棄の失効が移る(revised):
     u = revised.sample.uids
     asked = revised.sample.ledger("ask", "--text", "改定後のFR1の下で、検索の結果をどの単位で分けるか", "--premise", u["fr1"])
     text = (revised.repo / UNITS_Q).read_text(encoding="utf-8")

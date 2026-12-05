@@ -111,7 +111,7 @@ def find_bun():
 BUN = find_bun()
 
 
-def test_plugin_json_matches_upstream_shape():
+def test_A7_1_plugin_json_matches_upstream_shape():
     manifest = json.loads((PLUGIN / ".aidlc-plugin" / "plugin.json").read_text(encoding="utf-8"))
     assert manifest["name"] == "ledger-flow"
     assert re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"])
@@ -123,7 +123,7 @@ def test_plugin_json_matches_upstream_shape():
         assert (PLUGIN / directory).is_dir()
 
 
-def test_sensor_manifests_have_the_upstream_required_fields():
+def test_A7_1_sensor_manifests_have_the_upstream_required_fields():
     paths = sorted((PLUGIN / "sensors").iterdir())
     assert [p.name for p in paths] == [f"aidlc-{sensor_id}.md" for sensor_id in sorted(SENSOR_IDS)]
     for path in paths:
@@ -142,14 +142,14 @@ def test_sensor_manifests_have_the_upstream_required_fields():
         assert isinstance(meta["timeout_seconds"], int) and meta["timeout_seconds"] > 5
 
 
-def test_sensor_fire_timing():
+def test_A7_6_sensor_fire_timing():
     write, _ = frontmatter(PLUGIN / "sensors" / "aidlc-ledger-write.md")
     gate, _ = frontmatter(PLUGIN / "sensors" / "aidlc-ledger-gate.md")
     assert write["fire_on"] == "write" and write["matches"]
     assert gate["fire_on"] == "gate"
 
 
-def test_contributions_cover_the_expected_stages_and_name_real_sensors():
+def test_A7_6_contributions_cover_the_expected_stages_and_name_real_sensors():
     found = {}
     for path in sorted((PLUGIN / "contributions").rglob("*.md")):
         relative = path.relative_to(PLUGIN / "contributions")
@@ -170,7 +170,7 @@ def test_contributions_cover_the_expected_stages_and_name_real_sensors():
     assert found == EXPECTED_STAGES
 
 
-def test_rules_have_no_lock_or_setting_lines():
+def test_A7_3_rules_have_no_lock_or_setting_lines():
     text = (PLUGIN / "memory" / "rules.md").read_text(encoding="utf-8")
     assert "## Guard Policy" not in text
     for line in text.splitlines():
@@ -250,7 +250,7 @@ def assert_one_json_line(done, passed=True):
 
 @pytest.mark.skipif(BUN is None, reason="bun が見つからない")
 class TestWorker:
-    def test_marks_and_reports_fail_the_sensor_and_become_findings(self, worker, tmp_path, bin_dir):
+    def test_A7_6_marks_and_reports_fail_the_sensor_and_become_findings(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, calls = fire(worker, tmp_path, bin_dir, REQ, check=CHECK_WITH_MARK)
         result = assert_one_json_line(done, passed=False)
@@ -258,7 +258,7 @@ class TestWorker:
         assert result["findings_count"] == 3
         assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
 
-    def test_A7_3_取り込みの報告の行は印と報告より前に入り_passを偽にする(self, worker, tmp_path, bin_dir):
+    def test_A7_6_取り込みの報告の行は印と報告より前に入り_passを偽にする(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         output = "取り込み: 質問 2 件\n報告: 回答の対象の質問が見つかりません: q1.md\n報告: ゲートの承認の記述がありません"
         done, calls = fire(worker, tmp_path, bin_dir, REQ, check=CHECK_WITH_MARK, import_output=output)
@@ -273,20 +273,20 @@ class TestWorker:
         assert result["findings_count"] == 5
         assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
 
-    def test_A7_3_取り込みの報告の行だけでもpassは偽になる(self, worker, tmp_path, bin_dir):
+    def test_A7_6_取り込みの報告の行だけでもpassは偽になる(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, _ = fire(worker, tmp_path, bin_dir, REQ, import_output="報告: 例の報告")
         result = assert_one_json_line(done, passed=False)
         assert result["findings"] == ["報告: 例の報告"]
         assert result["findings_count"] == 1
 
-    def test_A7_3_報告で始まらない取り込みの出力の行は結果に入れない(self, worker, tmp_path, bin_dir):
+    def test_A7_6_報告で始まらない取り込みの出力の行は結果に入れない(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, _ = fire(worker, tmp_path, bin_dir, REQ, import_output="取り込み: 質問 2 件\n  報告: 先頭が空白の行")
         result = assert_one_json_line(done)
         assert result == {"pass": True, "findings": [], "findings_count": 0}
 
-    def test_reports_only_fail_the_sensor(self, worker, tmp_path, bin_dir):
+    def test_A7_6_reports_only_fail_the_sensor(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         check = {"marks": [], "reports": [{"kind": "k", "uid": "u1", "detail": "d"}]}
         done, _ = fire(worker, tmp_path, bin_dir, REQ, check=check)
@@ -294,7 +294,7 @@ class TestWorker:
         assert len(result["findings"]) == 1
         assert result["findings_count"] == 1
 
-    def test_clean_check_passes_with_no_findings(self, worker, tmp_path, bin_dir):
+    def test_A7_6_clean_check_passes_with_no_findings(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)
         done, _ = fire(worker, tmp_path, bin_dir, REQ)
         result = assert_one_json_line(done)
@@ -327,7 +327,7 @@ class TestWorker:
         assert result["findings"] == []
         assert calls == []
 
-    def test_missing_ledger_exits_127_with_empty_stdout(self, worker, tmp_path, bin_dir):
+    def test_A7_9_missing_ledger_exits_127_with_empty_stdout(self, worker, tmp_path, bin_dir):
         done, calls = fire(worker, tmp_path, bin_dir, REQ)
         assert done.returncode == 127, done.stderr
         assert done.stdout == ""

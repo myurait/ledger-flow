@@ -79,7 +79,7 @@ def test_A5_1_2回実行してもフックの行が増えない(git_repo):
     assert (git_repo / ".claude" / "settings.json").read_text(encoding="utf-8") == text
 
 
-def test_A5_1_初期化はgitignoreにinboxの行も足す(git_repo):
+def test_初期化はgitignoreにinboxの行も足す(git_repo):
     run_ledger("init", cwd=git_repo)
     assert "provenance/.inbox/" in (git_repo / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert not (git_repo / ".claude").exists()
@@ -191,7 +191,7 @@ def test_A5_3_タグの無い記述が報告に出る(sample):
     assert "新しい段落。" in context
 
 
-def test_A5_4_ledgerが無いマシンではフックの行が表示して終了コード0(git_repo):
+def test_A5_5_ledgerが無いマシンではフックの行が表示して終了コード0(git_repo):
     hooks = init_with_hooks(git_repo)["hooks"]
     env = {"PATH": "/usr/bin:/bin"}
     assert shutil.which("ledger", path=env["PATH"]) is None
@@ -202,7 +202,7 @@ def test_A5_4_ledgerが無いマシンではフックの行が表示して終了
         assert json.loads(result.stdout) == {"systemMessage": MISSING}
 
 
-def test_A5_4_ledgerが入っているマシンではhookを起動する(git_repo, tmp_path):
+def test_A5_5_ledgerが入っているマシンではhookを起動する(git_repo, tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fake = bin_dir / "ledger"
@@ -219,20 +219,20 @@ def test_A5_4_ledgerが入っているマシンではhookを起動する(git_rep
     assert sorted(ran) == ["ran hook post-tool-use", "ran hook stop", "ran hook user-prompt-submit"]
 
 
-def test_A5_フックはノードの保存場所が無ければ何も出さず終了コード0(tmp_path):
+def test_フックはノードの保存場所が無ければ何も出さず終了コード0(tmp_path):
     for name in ("user-prompt-submit", "post-tool-use", "stop"):
         result = run_ledger("hook", name, cwd=tmp_path, input=payload(tmp_path, "X", prompt="x"))
         assert result.returncode == 0
         assert result.stdout == ""
 
 
-def test_A5_フックはcwdから上へたどって保存場所を探す(sample):
+def test_フックはcwdから上へたどって保存場所を探す(sample):
     nested = sample.repo / "docs"
     prompt(nested, "下のディレクトリから")
     assert (sample.store / ".inbox" / "sess-1.jsonl").is_file()
 
 
-def test_A5_フックの処理が失敗しても内容を表示して終了コード0(sample):
+def test_フックの処理が失敗しても内容を表示して終了コード0(sample):
     (sample.store / "config.yml").write_text("documents: [", encoding="utf-8")
     document = sample.repo / "docs" / "plan.md"
     result = hook("post-tool-use", sample.repo, "PostToolUse", tool_name="Write", tool_input={"file_path": str(document)})
@@ -243,7 +243,7 @@ def test_A5_フックの処理が失敗しても内容を表示して終了コ�
     assert "処理に失敗しました" in json.loads(broken_input.stdout)["systemMessage"]
 
 
-def test_A5_stopは失効と承認待ちと提案が要る仕様のUIDを表示し終了コード0で終わる(sample):
+def test_A5_4_stopは失効と承認待ちと提案が要る仕様のUIDを表示し終了コード0で終わる(sample):
     u = sample.uids
     document = sample.repo / "docs" / "requirements.md"
     document.write_text(
@@ -269,13 +269,13 @@ def test_A5_stopは失効と承認待ちと提案が要る仕様のUIDを表示�
     assert needs == [f"  {proposal}"]
 
 
-def test_A5_stopは印が無ければ何も出さない(sample):
+def test_A5_4_stopは印が無ければ何も出さない(sample):
     result = hook("stop", sample.repo, "Stop", stop_hook_active=True)
     assert result.returncode == 0
     assert result.stdout == ""
 
 
-def test_A5_promptsは発言の一覧を番号と時刻と冒頭で出す(sample):
+def test_promptsは発言の一覧を番号と時刻と冒頭で出す(sample):
     prompt(sample.repo, "最初の発言\n2行目")
     prompt(sample.repo, "次の発言")
     out = sample.ledger("prompts")
@@ -288,7 +288,7 @@ def test_A5_promptsは発言の一覧を番号と時刻と冒頭で出す(sample
     assert "セッションがありません" in sample.ledger_error("prompts", "--session", "none")
 
 
-def test_schema_1の保存場所では保存の操作がエラーになりhookは文を表示して終了コード0で終わる(sample):
+def test_A5_6_schema_1の保存場所では保存の操作がエラーになりhookは文を表示して終了コード0で終わる(sample):
     config = sample.store / "config.yml"
     config.write_text(config.read_text(encoding="utf-8").replace("schema: 2", "schema: 1"), encoding="utf-8")
     u = sample.uids
@@ -315,7 +315,7 @@ def test_schema_1の保存場所では保存の操作がエラーになりhook�
     assert {str(p): p.read_bytes() for p in sorted(sample.store.rglob("*")) if p.is_file()} == before
 
 
-def test_A5_リンクをたどって自分に戻る経路が検査に出る(sample):
+def test_リンクをたどって自分に戻る経路が検査に出る(sample):
     q5, a5 = sample.uids["q5"], sample.uids["a5"]
     sample.edit_node(q5, {"links": [{a5: "abc"}]})
     _, reports = sample.check()
@@ -324,11 +324,11 @@ def test_A5_リンクをたどって自分に戻る経路が検査に出る(samp
     assert q5 in next(r for r in loops if r["uid"] == q5)["detail"]
 
 
-def test_A5_循環が無ければリンクの報告は増えない(sample):
+def test_循環が無ければリンクの報告は増えない(sample):
     _, reports = sample.check()
     assert not [r for r in reports if "自分に戻ります" in r["detail"]]
 
 
-def test_A5_保存場所が無いとき通常のコマンドは終了コード1(tmp_path):
+def test_保存場所が無いとき通常のコマンドは終了コード1(tmp_path):
     result = run_ledger("prompts", cwd=tmp_path, env={**os.environ, "LEDGER_STORE": ""})
     assert result.returncode == 1

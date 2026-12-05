@@ -21,7 +21,7 @@ def test_クローンの識別子は最初の保存のときに作られる(git_
     assert files[0].name.endswith(f"-{clone}.jsonl")
 
 
-def test_保存のたびに経緯のログへ1行が足される(sample):
+def test_A4_11_保存のたびに経緯のログへ1行が足される(sample):
     u = sample.uids
     rows = journal.read_all(sample.store)
     assert [row["op"] for row in rows] == [
@@ -42,7 +42,7 @@ def test_保存のたびに経緯のログへ1行が足される(sample):
     assert all(set(entry) == {"uid", "role", "text", "fingerprint"} for entry in a5["parents"])
 
 
-def test_approveとdiscardの行にユーザーの発言の原文と出どころが入る(sample):
+def test_A2_3_approveとdiscardの行にユーザーの発言の原文と出どころが入る(sample):
     u = sample.uids
     rows = journal.read_all(sample.store)
     approve = next(row for row in rows if row["op"] == "approve" and row["uid"] == u["a5"])
@@ -56,7 +56,7 @@ def test_approveとdiscardの行にユーザーの発言の原文と出どころ
     assert (last["before"]["state"], last["after"]["state"]) == ("有効", "破棄")
 
 
-def test_ログは複数のファイルの行をtsの順にまとめる(tmp_path):
+def test_A4_11_ログは複数のファイルの行をtsの順にまとめる(tmp_path):
     store = tmp_path / "provenance"
     (store / "log").mkdir(parents=True)
     rows = {

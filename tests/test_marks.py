@@ -39,7 +39,7 @@ def test_上位が改定されていなければ印も報告も出ない(sample)
     assert reports == []
 
 
-def test_記録の直後の親を持つノードは親の指定の承認待ちとして検査に出て_approveの後に出なくなる(sample):
+def test_A2_3_記録の直後の親を持つノードは親の指定の承認待ちとして検査に出て_approveの後に出なくなる(sample):
     u = sample.uids
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
 
@@ -57,7 +57,7 @@ def test_記録の直後の親を持つノードは親の指定の承認待ち�
         assert approved["fingerprint"] == prov.fingerprint(prov.node(uid))
 
 
-def test_一度も承認されていないノードは親が改定されても失効にならず下位へ失効を伝えない(sample):
+def test_A2_7_一度も承認されていないノードは親が改定されても失効にならず下位へ失効を伝えない(sample):
     u = sample.uids
     unapproved = add_statement(sample, u["fr1"], "承認前の記述")
     below = add_statement(sample, unapproved, "承認前の記述の下位")
@@ -73,7 +73,7 @@ def test_一度も承認されていないノードは親が改定されても�
     assert unapproved in pending_uids(reports)
 
 
-def test_承認済みのノードは親の本文が改定されると本文の改定で失効になり下位は理由の無い失効になる(sample):
+def test_A2_5_承認済みのノードは親の本文が改定されると本文の改定で失効になり下位は理由の無い失効になる(sample):
     u = sample.uids
     rewrite_fr1(sample.repo)
     sample.ledger("import")
@@ -100,7 +100,7 @@ def test_承認済みのノードは親の本文が改定されると本文の�
         assert marks[u[key]]["reasons"] == [], key
 
 
-def test_失効したノードの本文を文書で改めて取り込んでも失効は消えず承認待ちにも出て_approveの後に両方消える(sample):
+def test_A2_8_失効したノードの本文を文書で改めて取り込んでも失効は消えず承認待ちにも出て_approveの後に両方消える(sample):
     u = sample.uids
     statement = add_statement(sample, u["fr1"], "改める前の記述")
     sample.approve(statement)
@@ -137,7 +137,7 @@ def chain(sample):
     return upper, lower
 
 
-def test_上位のノードをapproveで再有効化しても下位は失効のままで理由は親の指定の承認し直しになり下位もapproveすると消える(sample, chain):
+def test_A4_7_上位のノードをapproveで再有効化しても下位は失効のままで理由は親の指定の承認し直しになり下位もapproveすると消える(sample, chain):
     upper, lower = chain
     sample.approve(upper)
     marks, _ = sample.check()
@@ -156,7 +156,7 @@ def test_上位のノードをapproveで再有効化しても下位は失効の�
     assert sample.check()[0].keys().isdisjoint({upper, lower})
 
 
-def test_上位と下位を1回のapproveに指定すると上位から順に処理されて両方の失効が消える(sample, chain):
+def test_A4_7_上位と下位を1回のapproveに指定すると上位から順に処理されて両方の失効が消える(sample, chain):
     upper, lower = chain
     assert sample.approve(lower, upper) == [upper, lower]
     marks, reports = sample.check()
@@ -164,7 +164,7 @@ def test_上位と下位を1回のapproveに指定すると上位から順に処
     assert pending_uids(reports) <= {sample.uids["fr1"]}
 
 
-def test_親が破棄されると破棄を理由にした失効になる(sample):
+def test_A4_6_親が破棄されると破棄を理由にした失効になる(sample):
     u = sample.uids
     sample.ledger("discard", u["q5"], "--text", "破棄してよい", "--verbatim-ref", "試験の発言")
     marks, _ = sample.check()
@@ -175,7 +175,7 @@ def test_親が破棄されると破棄を理由にした失効になる(sample)
 
 
 @pytest.mark.parametrize("edited", [False, True])
-def test_A2_6_検査の前後でprovenanceのファイルとgitの状態が変わらない(sample, edited):
+def test_A2_9_検査の前後でprovenanceのファイルとgitの状態が変わらない(sample, edited):
     if edited:
         rewrite_fr1(sample.repo)
     files_before = snapshot(sample.store)
@@ -197,7 +197,7 @@ def snapshot(directory):
     }
 
 
-def test_A2_7_2つのクローンで取り込んでも衝突せず取り込み後の検査で回答に印が立つ(sample, tmp_path):
+def test_A2_10_2つのクローンで取り込んでも衝突せず取り込み後の検査で回答に印が立つ(sample, tmp_path):
     u = sample.uids
     branch = run_git(sample.repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
     clone_a, clone_b = tmp_path / "clone-a", tmp_path / "clone-b"
@@ -239,7 +239,7 @@ def test_A2_7_2つのクローンで取り込んでも衝突せず取り込み�
     assert marks[u["a5"]]["reasons"]
 
 
-def test_A2_8_出所の形の不備を検査が報告する(sample):
+def test_A2_11_出所の形の不備を検査が報告する(sample):
     u = sample.uids
     with open_provenance(sample.store, sample.repo) as prov:
         make = lambda prefix, **kwargs: prov.create_node(  # noqa: E731

@@ -84,7 +84,7 @@ def test_A3_1_同じ枝で同じノードに戻ったらそこで止める(sampl
     assert sum("（この枝で既出）" in line for line in sample.ledger("tree", u["a5"]).splitlines()) == 1
 
 
-def test_A3_1_存在しないUIDは実行できないエラーになる(sample):
+def test_存在しないUIDは実行できないエラーになる(sample):
     result = run_ledger("tree", "ST-zzzzzzzz", "--store", str(sample.store), "--repo", str(sample.repo))
     assert result.returncode == 1
     assert "ノードが見つかりません" in result.stderr
@@ -130,7 +130,7 @@ def test_A3_2_破棄したノードは出所の後ろに破棄が出る(sample):
     assert f"{u['br1_1']} [整理]" in text
 
 
-def test_A3_2_長い本文は切り文書の記述は現在の文を出す(sample):
+def test_長い本文は切り文書の記述は現在の文を出す(sample):
     u = sample.uids
     long_text = "とても長い質問の文。" * 20
     long_uid = sample.ledger("ask", "--doc", "docs/rules.md", "--text", long_text)
@@ -169,7 +169,7 @@ def test_A3_3_下位として失効したノードの印には理由が付かな
     assert json.loads(sample.ledger("show", u["br1_1"], "--json"))["mark"]["reasons"] == []
 
 
-def test_A3_3_親の指定の承認の出どころと時刻と承認待ちが出る(sample):
+def test_A3_5_親の指定の承認の出どころと時刻と承認待ちが出る(sample):
     u = sample.uids
     data = json.loads(sample.ledger("show", u["a5"], "--json"))
     assert set(data["parents_approved"]) == {"ref", "at"}
@@ -189,7 +189,7 @@ def test_A3_3_親の指定の承認の出どころと時刻と承認待ちが出
     assert "親の指定の承認" not in sample.ledger("show", u["first"])
 
 
-def test_A3_3_ノードの詳細に出所から経緯までが出る(sample):
+def test_ノードの詳細に出所から経緯までが出る(sample):
     u = sample.uids
     data = json.loads(sample.ledger("show", u["fr1"], "--json"))
     assert data["uid"] == u["fr1"]
