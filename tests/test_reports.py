@@ -75,6 +75,21 @@ def test_A4_承認されていない補完を報告し承認が付くと消え�
     assert "承認されていない補完" not in by_kind(reports)
 
 
+def test_A4_一次回答が付いた補完は承認されていない補完から消える(sample):
+    u = sample.uids
+    question = sample.ledger("ask", "--doc", "docs/rules.md", "--text", "キーの形式を UUID にするか", "--premise", u["br1_1"])
+    _, reports = sample.check()
+    assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [question]
+
+    answer = sample.ledger("answer", "--origin", "一次回答", "--to", question, "--text", "UUID にする")
+    _, reports = sample.check()
+    assert "承認されていない補完" not in by_kind(reports)
+
+    sample.withdraw(answer)
+    _, reports = sample.check()
+    assert [report["uid"] for report in by_kind(reports)["承認されていない補完"]] == [question]
+
+
 def test_A4_承認が取り下げられた補完は承認されていない補完に戻る(sample):
     u = sample.uids
     sample.withdraw(u["approval"])
@@ -282,3 +297,49 @@ def test_親との確認が無い整理の変更の検査はファイルを保�
     sample.ledger("check")
     assert snapshot(sample.store) == files_before
     assert run_git(sample.repo, "status", "--porcelain") == status_before
+
+
+STAMP = ".claude/tools/data/aidlc-stamp.json"
+VERSION = "AI-DLCのバージョン"
+
+
+def write_stamp(sample, text):
+    path = sample.repo / STAMP
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_A7_7_試験済みのバージョンの範囲の中なら報告しない(sample):
+    write_stamp(sample, json.dumps({"schemaVersion": 1, "frameworkVersion": "2.11.5", "distribution": "claude"}))
+    _, reports = sample.check()
+    assert VERSION not in by_kind(reports)
+
+
+def test_A7_7_試験済みのバージョンの範囲の外なら導入先と試験済みのバージョンを報告する(sample):
+    write_stamp(sample, json.dumps({"schemaVersion": 1, "frameworkVersion": "2.12.0"}))
+    _, reports = sample.check()
+    found = by_kind(reports)[VERSION]
+    assert len(found) == 1
+    assert found[0]["uid"] == ""
+    assert "2.12.0" in found[0]["detail"] and "2.11.5" in found[0]["detail"]
+
+    result = json.loads(sample.ledger("check", "--json"))
+    assert [report for report in result["reports"] if report["kind"] == VERSION] == found
+
+
+def test_A7_7_記録ファイルが無ければ報告しない(sample):
+    assert not (sample.repo / STAMP).exists()
+    _, reports = sample.check()
+    assert VERSION not in by_kind(reports)
+
+
+def test_A7_7_JSONとして取得できないか_frameworkVersionが無ければその旨を報告する(sample):
+    write_stamp(sample, "{壊れた")
+    _, reports = sample.check()
+    found = by_kind(reports)[VERSION]
+    assert len(found) == 1 and "JSON" in found[0]["detail"]
+
+    write_stamp(sample, json.dumps({"schemaVersion": 1}))
+    _, reports = sample.check()
+    found = by_kind(reports)[VERSION]
+    assert len(found) == 1 and "frameworkVersion" in found[0]["detail"]

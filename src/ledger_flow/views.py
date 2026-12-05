@@ -7,6 +7,7 @@ from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
     PREFIX_STATEMENT,
+    PRIMARY,
     ROLE_TARGET,
     STATE_VALID,
     SUPPLEMENT,
@@ -232,7 +233,7 @@ def documents(prov):
     marked = set(_marks_by_uid(prov))
     approved = set()
     for node in nodes.values():
-        if node.origin == APPROVAL and node.state == STATE_VALID:
+        if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID:
             approved.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
 
     result = []

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-PLUGIN = Path(__file__).resolve().parent.parent / "aidlc-plugin"
+PLUGIN = Path(__file__).resolve().parent.parent / "aidlc-plugin" / "ledger-flow"
 PHASES = ["ideation", "inception", "construction", "operation"]
 SENSOR_IDS = ["ledger-write", "ledger-gate"]
 ANCHORS = {"end-of-steps", "end-of-body", "after-preflight"}
@@ -210,6 +210,9 @@ def install_fake_ledger(bin_dir):
         '  echo "エラー: 壊れた" >&2\n'
         "  exit 1\n"
         "fi\n"
+        'if [ "$1" = "aidlc" ]; then\n'
+        '  printf "%s\\n" "$FAKE_LEDGER_IMPORT"\n'
+        "fi\n"
         'if [ "$1" = "check" ]; then\n'
         '  printf "%s\\n" "$FAKE_LEDGER_CHECK"\n'
         "fi\n"
@@ -219,12 +222,13 @@ def install_fake_ledger(bin_dir):
     script.chmod(0o755)
 
 
-def fire(worker, tmp_path, bin_dir, output_path, check=None, fail=None, args=None):
+def fire(worker, tmp_path, bin_dir, output_path, check=None, fail=None, args=None, import_output=""):
     log = tmp_path / "ledger.log"
     env = {
         **os.environ,
         "PATH": str(bin_dir),
         "FAKE_LEDGER_LOG": str(log),
+        "FAKE_LEDGER_IMPORT": import_output,
         "FAKE_LEDGER_CHECK": check if isinstance(check, str) else json.dumps(check or {"marks": [], "reports": []}, ensure_ascii=False),
         "FAKE_LEDGER_FAIL": fail or "",
     }
@@ -254,6 +258,34 @@ class TestWorker:
         assert result["findings"] == [MARK_LINE, DOWNSTREAM_LINE, REPORT_LINE]
         assert result["findings_count"] == 3
         assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
+
+    def test_A7_3_取り込みの報告の行は印と報告より前に入り_passを偽にする(self, worker, tmp_path, bin_dir):
+        install_fake_ledger(bin_dir)
+        output = "取り込み: 質問 2 件\n報告: 回答の対象の質問が見つかりません: q1.md\n報告: ゲートの承認の記述がありません"
+        done, calls = fire(worker, tmp_path, bin_dir, REQ, check=CHECK_WITH_MARK, import_output=output)
+        result = assert_one_json_line(done, passed=False)
+        assert result["findings"] == [
+            "報告: 回答の対象の質問が見つかりません: q1.md",
+            "報告: ゲートの承認の記述がありません",
+            MARK_LINE,
+            DOWNSTREAM_LINE,
+            REPORT_LINE,
+        ]
+        assert result["findings_count"] == 5
+        assert calls == [f"aidlc import --record {RECORD}", "import", "check --json"]
+
+    def test_A7_3_取り込みの報告の行だけでもpassは偽になる(self, worker, tmp_path, bin_dir):
+        install_fake_ledger(bin_dir)
+        done, _ = fire(worker, tmp_path, bin_dir, REQ, import_output="報告: 例の報告")
+        result = assert_one_json_line(done, passed=False)
+        assert result["findings"] == ["報告: 例の報告"]
+        assert result["findings_count"] == 1
+
+    def test_A7_3_報告で始まらない取り込みの出力の行は結果に入れない(self, worker, tmp_path, bin_dir):
+        install_fake_ledger(bin_dir)
+        done, _ = fire(worker, tmp_path, bin_dir, REQ, import_output="取り込み: 質問 2 件\n  報告: 先頭が空白の行")
+        result = assert_one_json_line(done)
+        assert result == {"pass": True, "findings": [], "findings_count": 0}
 
     def test_reports_only_fail_the_sensor(self, worker, tmp_path, bin_dir):
         install_fake_ledger(bin_dir)

@@ -25,6 +25,6 @@ timeout_seconds: 240
 - `ledger import` で、対象の文書の記述を取り込む
 - `ledger check --json` で、印と報告を取得する
 
-印と報告は `findings` に 1 行ずつ入れる。印や報告があっても `pass` は真にする。作業は止めない。
+`ledger aidlc import` が出す `報告:` で始まる行と、印と報告は、`findings` に 1 行ずつ入れる（この順）。1 つでもあれば `pass` は偽にする。センサーは `advisory` なので、作業は止まらない。
 
-`ledger` が入っていない、または失敗したときも `pass` は真で、その内容を `findings` に入れる。
+`ledger` が入っていないときは、標準出力に何も出さず終了コード 127 で終わる（AI-DLC は、ツールが無い場合の合格として記録する）。`ledger` が失敗したときは、`pass` を偽にして、失敗の内容を `findings` に入れる。
