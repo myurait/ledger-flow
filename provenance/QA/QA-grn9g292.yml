@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.8
+links: []
+location:
+  path: ''
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:41Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  これは設計ミスです。前提となるのは、上位の文章全体ではなく、その設計の文書が直接参照すべき、直接関連する内容になっていなければいけない。そのためのツリーノード型の構造であって、ツリーとノードの関係が指定できないものは、上位の文書として取り扱うことはない。ここで上位の文書全体が親ノードになっているように指定できてしまっていること自体が設計の誤りなので、前提を取り違えないでほしい。根本的に設計の認識が誤っている可能性がある。
+verbatim_ref: design/20_確認の記録.md

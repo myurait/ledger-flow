@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.7
+links:
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-naxph2dh]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:45Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  記録したノードの親の指定は、記録の直後は承認待ちである。ユーザーが親の指定を承認する発言をしたら、エージェントが `ledger approve` を実行する。
+verbatim_ref: ''

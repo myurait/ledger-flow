@@ -1,26 +1,22 @@
 active: true
 baseline: true
-derived: false
+derived: true
 header: ''
 level: 1.3
-links:
-- DOC-pdn6n1mo: 9aXfzDJ3aD1sntamKt_Uv-gK4oUl3Pp3k_UTuabuDsc=
-- DOC-sqxgqemo: g2kSSAeZgtsjw5_1DNm9Ok1TrUBs11WtGc83jzxsMYs=
+links: []
 location:
   path: design/12_実装の計画.md
   tag: ''
 normative: true
 origin: 一次回答
-recorded_at: '2026-12-05T05:04:29Z'
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:39Z'
 ref: ''
 replaced_by: ''
 reviewed: null
-roles:
-  DOC-pdn6n1mo: 前提
-  DOC-sqxgqemo: 前提
+roles: {}
 said_at: '2026-11-29T21:48:01Z'
 state: 有効
 text: |
   ここで必要なのは、設計に対してどのように実装していくか、どのようにリポジトリ管理していくかとした、ルール、ビジョンの設計であって、実運用しているデータが必ずしも必要になるとは思えない。
-unit: 記述
 verbatim_ref: design/12_実装の計画.md

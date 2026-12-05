@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.28
+links:
+- ST-sovhhr1h: MeGyaLiBjGV51R_VP8NugBu1_4e-BkzZxj3be3oHpKw=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-sargd7bx]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:54Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-sovhhr1h: 前提
+state: 有効
+text: |
+  親を指定できない記述は、ユーザーに提案し、承認か回答の発言を `ledger answer --to <記述のUID>` で記録する。
+verbatim_ref: ''

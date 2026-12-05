@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.24
+links:
+- ST-moqjpyyk: 6ybF0pnKiYHnZeRmWbJ5RMEqHDA77-8-FrqtkxwQkXE=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-f3ez0m1n]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:52Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-moqjpyyk: 前提
+state: 有効
+text: |
+  紐付けを維持できるノードを、ユーザーが再度承認すると、リンクのフィンガープリントが保存し直され、失効が消える。出所は問わない。本文を改めた記述も、同じ操作で再有効化する。
+verbatim_ref: ''

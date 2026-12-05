@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.12
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+- QA-o4hh0x8z: 2B4STuwz7cb3B84ZRgQhaw_pANExogCw9tGJE-AIxlQ=
+location:
+  path: design/10_設計.md
+  tag: '[ST-sa6kmp0i]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:47Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+  QA-o4hh0x8z: 前提
+state: 有効
+text: |
+  破棄: ユーザーの承認を得て、`ledger discard` で `state` を `破棄` にする。ノードのファイルと経緯のログは残り、過去の決定として扱う。`--replaced-by` で置き換え先を指定できる。置き換え先は、`有効` で、破棄するノード自身でもその子孫でもないノードに限る。答え直し（`ledger answer --replaces`）は、旧い回答を破棄にし、新しい回答の発言を破棄の根拠にする。新しい回答の対象・前提に、旧い回答かその子孫が指定されたら、保存せずにエラーにする
+verbatim_ref: ''

@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.31
+links:
+- ST-moqjpyyk: 6ybF0pnKiYHnZeRmWbJ5RMEqHDA77-8-FrqtkxwQkXE=
+- ST-sa6kmp0i: rIGIbdriRsBZ72Msbh7mK5ICmikA72TH7kOua12UZz8=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-v7cni7qt]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:55Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-moqjpyyk: 前提
+  ST-sa6kmp0i: 前提
+state: 有効
+text: |
+  失効したノードの印は、7章の再有効化（`ledger approve`）か破棄（`ledger discard`）が記録されるまで消えない。ユーザーが改定後の前提で再度承認したときにだけ正の決定に戻る。破棄したノードは、過去の決定のまま残る
+verbatim_ref: ''

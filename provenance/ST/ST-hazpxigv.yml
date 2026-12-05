@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: '1.10'
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+- QA-o4hh0x8z: 2B4STuwz7cb3B84ZRgQhaw_pANExogCw9tGJE-AIxlQ=
+location:
+  path: design/10_設計.md
+  tag: '[ST-hazpxigv]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:46Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+  QA-o4hh0x8z: 前提
+state: 有効
+text: |
+  失効したノードは、1つずつ、再有効化か破棄にする。どちらも、AIが提案し、ユーザーの発言を根拠にして行う。AIの判定だけで行う操作は無い。出所は問わない。
+verbatim_ref: ''

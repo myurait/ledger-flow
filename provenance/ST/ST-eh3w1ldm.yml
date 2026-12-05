@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.16
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+location:
+  path: design/10_設計.md
+  tag: '[ST-eh3w1ldm]'
+normative: true
+origin: 補完
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:49Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+state: 有効
+text: |
+  既存のノードの親を付け替える操作は持たない。親を替える記述は、旧いノードを破棄し、新しい親を指定して登録し直す。文書の記述のタグは、新しいUIDに替える
+verbatim_ref: ''

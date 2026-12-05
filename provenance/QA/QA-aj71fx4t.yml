@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.11
+links: []
+location:
+  path: ''
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:42Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  失効したノードを有効に戻す手順は、ノードの失効が発生した後、AI がノードの紐付けを維持できる箇所を、提案し、再度承認を得る必要がある。ノードの紐付けを維持できない前提が崩壊しているノードについては、その場で破棄する。
+verbatim_ref: design/20_確認の記録.md

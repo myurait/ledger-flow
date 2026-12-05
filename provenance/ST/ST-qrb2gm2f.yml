@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.36
+links: []
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-qrb2gm2f]'
+normative: true
+origin: 補完
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:57Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  `schema: 1` の保存場所では、どのコマンドも保存せず、「保存場所のスキーマが古い。作り直しが要る」と表示してエラーにする。`ledger hook …` は、同じ文を表示して、終了コード0で終わる。
+verbatim_ref: ''

@@ -1,0 +1,21 @@
+active: true
+baseline: false
+derived: true
+header: ''
+level: 1.9
+links: []
+location:
+  path: ''
+  tag: ''
+normative: true
+origin: 一次回答
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:41Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles: {}
+state: 有効
+text: |
+  今回、失効させる機能を追加したのは、ツリー構造で、設計ドキュメントを整理するという目的に従って、ツリーの上位のノードが無効になったときに、その下位のノードも無効にしたいという意図がある。つまり、このツリーノード構造に従っていない、失効する機能は、必要としていない。
+verbatim_ref: design/20_確認の記録.md

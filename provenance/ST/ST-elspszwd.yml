@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.9
+links:
+- QA-eebq85jz: LjmBF0B3VzjSQAzNZA9WnuCCzQZLGyk6f_eZgKwSy1Y=
+- QA-hg6ocwok: 4pAZNvuZmnwqDkZvGRS0kjZMN2x9yJDkkTMvmEgULqA=
+location:
+  path: design/10_設計.md
+  tag: '[ST-elspszwd]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:46Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-eebq85jz: 前提
+  QA-hg6ocwok: 前提
+state: 有効
+text: |
+  規則2: 祖先のどれかに規則1の印があれば、そのノードにも印が立つ。この印には理由を付けない。上位が失効すれば下位も失効するのは自明なためである
+verbatim_ref: ''

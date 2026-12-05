@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.33
+links:
+- ST-vreoq9zj: 14ilkHSaSUnBh-dZZJh1W1mtgb3Hw3eSMK68Nd-sGYU=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-mu1kzgmi]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:55Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  ST-vreoq9zj: 前提
+state: 有効
+text: |
+  回答・承認のノードに結ぶ前提は、宣言された前提だけにする。質問のノードが前提として持つノード（`ledger ask --premise`）を、回答のノードにも前提として結ぶ。ほかのノードは自動で結ばない。取り込みが作る質問・回答のノードも、親を持てば、親の指定の承認待ちから始まる。
+verbatim_ref: ''

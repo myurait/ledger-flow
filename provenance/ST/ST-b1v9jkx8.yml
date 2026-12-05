@@ -1,0 +1,23 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.15
+links:
+- QA-o4hh0x8z: 2B4STuwz7cb3B84ZRgQhaw_pANExogCw9tGJE-AIxlQ=
+location:
+  path: design/10_設計.md
+  tag: '[ST-b1v9jkx8]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:48Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-o4hh0x8z: 前提
+state: 有効
+text: |
+  印と検査の報告は、ユーザーの発言を根拠にした操作（`ledger approve`・`ledger discard`・`ledger answer`）でしか消えない。エージェントの操作だけで消える経路は無い。
+verbatim_ref: ''

@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.0
+links:
+- QA-grn9g292: UOaVZf0th_penQSIxsv8dsiR14MLYGgjxlSkRnQKprE=
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-vreoq9zj]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:43Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-grn9g292: 前提
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  回答がどの記述を前提にしたかは、どのツールも推論しない。親は、エージェントが `--to`・`--premise`・`--parent` に指定したノードだけにする。親に指定できるのは、ノードのUIDだけである。ツールは、親を自動で結ばない。文書どうしの上下の関係や、ノードが記録された順序から親を決めない。順序は経緯のログに残す。`ledger answer --doc` は、場所（`location`）の保存だけに使う。
+verbatim_ref: ''

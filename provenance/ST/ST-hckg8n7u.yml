@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.6
+links:
+- QA-aj71fx4t: 8LgpsOnHSufLrVTy2o8c6FalKgT7QfgrF7Gfe9W6CbU=
+- QA-o4hh0x8z: 2B4STuwz7cb3B84ZRgQhaw_pANExogCw9tGJE-AIxlQ=
+location:
+  path: design/10_設計.md
+  tag: '[ST-hckg8n7u]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:45Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-aj71fx4t: 前提
+  QA-o4hh0x8z: 前提
+state: 有効
+text: |
+  | 10 失効したノードは、AIの提案とユーザーの承認で、再び有効にするか、破棄する | `state`、`parents_approved`、経緯のログのユーザーの発言の原文 | `ledger approve`（再有効化）、`ledger discard`（破棄） | 根拠の無い保存し直し | 承認待ち・破棄の印 |
+verbatim_ref: ''

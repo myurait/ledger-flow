@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.4
+links:
+- QA-grn9g292: UOaVZf0th_penQSIxsv8dsiR14MLYGgjxlSkRnQKprE=
+- QA-k9tdyer0: EbMdtSbwZCkaOL-jQez9yU5sCnmAGAYIsjmV_H7eQzM=
+location:
+  path: design/10_設計.md
+  tag: '[ST-ti8orc5m]'
+normative: true
+origin: 整理
+parents_approved: {}
+recorded_at: '2026-12-05T09:33:44Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-grn9g292: 前提
+  QA-k9tdyer0: 前提
+state: 有効
+text: |
+  | 2 ノードの上位（親）は、そのノードが直接参照する、直接関連する内容のノードにする | リンク。親は、エージェントが指定したノードだけ。`parents_approved` | 記録・登録での親の指定。`ledger approve` が、ユーザーの承認を受けた親の指定を承認済みにする | 親の指定の承認待ち。ユーザーへの提案が要る仕様 | 承認待ちのノードの印 |
+verbatim_ref: ''
