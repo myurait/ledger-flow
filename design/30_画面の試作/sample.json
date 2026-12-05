@@ -1,0 +1,350 @@
+{
+ "name": "見本の記録",
+ "nodes": [
+  {
+   "uid": "QA-b8hfz4fx",
+   "prefix": "QA",
+   "origin": "承認",
+   "state": "有効",
+   "text": "A",
+   "path": "docs/rules.md",
+   "line": 0,
+   "proposal": {
+    "action": "破棄",
+    "text": "答えた質問（QA-h0gal294）を破棄するので、この回答も維持できない。聞き直した質問に答え直してもらう。"
+   },
+   "verbatim_ref": "audit/test.md#2",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "QA-h0gal294",
+     "role": "対象",
+     "origin": "補完",
+     "state": "有効",
+     "text": "Q5 選択肢A: 検索結果は投稿ごとに出す。"
+    },
+    {
+     "uid": "ST-d44d2djk",
+     "role": "前提",
+     "origin": "整理",
+     "state": "有効",
+     "text": "検索の単位は投稿グループとする。"
+    }
+   ],
+   "children": [
+    "ST-clhjd980"
+   ],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "失効"
+   ],
+   "mark": {
+    "uid": "QA-b8hfz4fx",
+    "origin": "承認",
+    "reasons": [
+     {
+      "parent": "ST-d44d2djk",
+      "role": "前提",
+      "cause": "本文の改定",
+      "recorded_text": "検索の単位は投稿とする。",
+      "current_text": "検索の単位は投稿グループとする。"
+     }
+    ]
+   }
+  },
+  {
+   "uid": "QA-bdgzkha3",
+   "prefix": "QA",
+   "origin": "一次回答",
+   "state": "有効",
+   "text": "検索は、投稿をまとめて扱えるようにしたい。",
+   "path": "docs/requirements.md",
+   "line": 0,
+   "proposal": null,
+   "verbatim_ref": "audit/test.md#1",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [],
+   "children": [
+    "ST-d44d2djk"
+   ],
+   "approved": null,
+   "asks": [],
+   "mark": null
+  },
+  {
+   "uid": "QA-brcajw5w",
+   "prefix": "QA",
+   "origin": "承認",
+   "state": "有効",
+   "text": "この計画でよい。",
+   "path": "docs/plan.md",
+   "line": 0,
+   "proposal": null,
+   "verbatim_ref": "audit/test.md#3",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "ST-fhngpuak",
+     "role": "対象",
+     "origin": "補完",
+     "state": "有効",
+     "text": "キーの列を足すマイグレーションを作る。"
+    }
+   ],
+   "children": [],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "失効"
+   ],
+   "mark": {
+    "uid": "QA-brcajw5w",
+    "origin": "承認",
+    "reasons": []
+   }
+  },
+  {
+   "uid": "QA-h0gal294",
+   "prefix": "QA",
+   "origin": "補完",
+   "state": "有効",
+   "text": "Q5 選択肢A: 検索結果は投稿ごとに出す。",
+   "path": "docs/rules.md",
+   "line": 0,
+   "proposal": {
+    "action": "破棄",
+    "text": "検索の単位が投稿グループに変わったので、検索結果を投稿ごとに出す選択肢は前提と合わない。破棄して、投稿グループを前提に聞き直す。"
+   },
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "ST-d44d2djk",
+     "role": "前提",
+     "origin": "整理",
+     "state": "有効",
+     "text": "検索の単位は投稿グループとする。"
+    }
+   ],
+   "children": [
+    "QA-b8hfz4fx"
+   ],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "失効"
+   ],
+   "mark": {
+    "uid": "QA-h0gal294",
+    "origin": "補完",
+    "reasons": [
+     {
+      "parent": "ST-d44d2djk",
+      "role": "前提",
+      "cause": "本文の改定",
+      "recorded_text": "検索の単位は投稿とする。",
+      "current_text": "検索の単位は投稿グループとする。"
+     }
+    ]
+   }
+  },
+  {
+   "uid": "ST-clhjd980",
+   "prefix": "ST",
+   "origin": "整理",
+   "state": "有効",
+   "text": "投稿ごとに一意のキーを持つ。",
+   "path": "docs/rules.md",
+   "line": 3,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "QA-b8hfz4fx",
+     "role": "前提",
+     "origin": "承認",
+     "state": "有効",
+     "text": "A"
+    }
+   ],
+   "children": [
+    "ST-dqlb2phk",
+    "ST-fhngpuak",
+    "ST-papd0q1z"
+   ],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "失効"
+   ],
+   "mark": {
+    "uid": "ST-clhjd980",
+    "origin": "整理",
+    "reasons": []
+   }
+  },
+  {
+   "uid": "ST-d44d2djk",
+   "prefix": "ST",
+   "origin": "整理",
+   "state": "有効",
+   "text": "検索の単位は投稿グループとする。",
+   "path": "docs/requirements.md",
+   "line": 5,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "QA-bdgzkha3",
+     "role": "前提",
+     "origin": "一次回答",
+     "state": "有効",
+     "text": "検索は、投稿をまとめて扱えるようにしたい。"
+    }
+   ],
+   "children": [
+    "QA-b8hfz4fx",
+    "QA-h0gal294"
+   ],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "承認待ち"
+   ],
+   "mark": null
+  },
+  {
+   "uid": "ST-dqlb2phk",
+   "prefix": "ST",
+   "origin": "整理",
+   "state": "有効",
+   "text": "投稿のキーはUUIDにする。",
+   "path": "docs/rules.md",
+   "line": 7,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "ST-clhjd980",
+     "role": "前提",
+     "origin": "整理",
+     "state": "有効",
+     "text": "投稿ごとに一意のキーを持つ。"
+    }
+   ],
+   "children": [],
+   "approved": null,
+   "asks": [
+    "承認待ち"
+   ],
+   "mark": null
+  },
+  {
+   "uid": "ST-fhngpuak",
+   "prefix": "ST",
+   "origin": "補完",
+   "state": "有効",
+   "text": "キーの列を足すマイグレーションを作る。",
+   "path": "docs/plan.md",
+   "line": 3,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "ST-clhjd980",
+     "role": "前提",
+     "origin": "整理",
+     "state": "有効",
+     "text": "投稿ごとに一意のキーを持つ。"
+    }
+   ],
+   "children": [
+    "QA-brcajw5w"
+   ],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "失効"
+   ],
+   "mark": {
+    "uid": "ST-fhngpuak",
+    "origin": "補完",
+    "reasons": []
+   }
+  },
+  {
+   "uid": "ST-papd0q1z",
+   "prefix": "ST",
+   "origin": "整理",
+   "state": "破棄",
+   "text": "投稿のキーは連番にする。",
+   "path": "docs/rules.md",
+   "line": 5,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [
+    {
+     "uid": "ST-clhjd980",
+     "role": "前提",
+     "origin": "整理",
+     "state": "有効",
+     "text": "投稿ごとに一意のキーを持つ。"
+    }
+   ],
+   "children": [],
+   "approved": {
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39Z"
+   },
+   "asks": [
+    "破棄"
+   ],
+   "mark": null,
+   "discard": {
+    "said": "破棄してよい",
+    "ref": "docs/utterances.md",
+    "at": "2026-12-05T11:06:39.451Z",
+    "replaced_by": "ST-dqlb2phk",
+    "replaced_text": "投稿のキーはUUIDにする。"
+   }
+  },
+  {
+   "uid": "ST-y74eerg8",
+   "prefix": "ST",
+   "origin": "補完",
+   "state": "有効",
+   "text": "マイグレーションは夜間に流す。",
+   "path": "docs/plan.md",
+   "line": 5,
+   "proposal": null,
+   "verbatim_ref": "",
+   "recorded_at": "2026-12-05T11:06:39Z",
+   "parents": [],
+   "children": [],
+   "approved": null,
+   "asks": [
+    "提案が要る仕様"
+   ],
+   "mark": null
+  }
+ ],
+ "untagged": {}
+}

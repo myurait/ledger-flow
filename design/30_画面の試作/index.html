@@ -1,0 +1,204 @@
+<title>ledger-flow 承認の画面</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;600;700&display=swap">
+<style>
+/* VOICE work: the owner reads the record as a graph and answers inside it
+   IDEA the record is a directed graph; each node says its state and what it says, the detail opens beside the node
+   PICTURE the node graph across the whole width, upper nodes left, lower nodes right
+   COLOUR white ground, ink #14171f; proposal amber, invalidated red, discarded grey, valid neutral
+   TYPE IBM Plex Sans JP; IBM Plex Mono only inside the folded management info
+   LAYOUT laptop: title row, tabs, graph full width with the card floating beside the chosen node; phone: the card is a bottom sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101318);--ink:light-dark(#14171f,#e8eaf0);--on:light-dark(#ffffff,#101318);--sub:light-dark(#5b6170,#a2a8b6);--line:light-dark(#d5d9e0,#343a46);--panel:light-dark(#f6f7f9,#171b22);--node:light-dark(#ffffff,#1a1e26);--amber:light-dark(#a35f00,#f0b14a);--amber-bg:light-dark(#fdf3e2,#2d2412);--red:light-dark(#c4281c,#ff7b6e);--red-bg:light-dark(#fdecea,#3a1a18);--grey:light-dark(#6b7280,#9aa1ad);--grey-bg:light-dark(#eef0f3,#20242c);--valid:light-dark(#3d4452,#b9bfcb);--valid-bg:light-dark(#ffffff,#1a1e26);--blue:light-dark(#1f5fd1,#6f9df5);--green:light-dark(#1d7a4a,#5cc98f);--green-bg:light-dark(#e7f5ed,#13291e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.65 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;margin:0}
+.wrap{max-width:1600px;margin:0 auto;padding-left:max(2vw,16px,env(safe-area-inset-left,0px));padding-right:max(2vw,16px,env(safe-area-inset-right,0px))}
+header .top{padding-block:20px 8px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0}
+.note{color:var(--sub);font-size:13px;margin:6px 0 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;border:0;background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+nav.lanes{border-bottom:1px solid var(--line)}
+nav.lanes .wrap{display:flex;gap:10px;overflow-x:auto;align-items:center}
+nav.lanes button{font:inherit;font-size:14px;background:none;border:0;border-bottom:3px solid transparent;color:var(--sub);padding:10px 16px 8px 8px;cursor:pointer;white-space:nowrap;flex:none}
+nav.lanes button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--c);font-weight:600}
+nav.lanes i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+nav.lanes b{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--panel);color:var(--c);font-size:12px;text-align:center}
+nav.lanes .zoom{margin-left:auto;color:var(--blue);border:0}
+.hint{font-size:13px;color:var(--sub);padding-block:8px}
+.graphbox{position:relative;overflow:auto;height:calc(100vh - 210px);min-height:420px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:96px}
+.graphbox svg{display:block}
+g.n{cursor:pointer}
+g.n.dim{opacity:.25}
+.nb{height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:8px;padding:6px 10px 6px 12px;box-shadow:inset 4px 0 0 var(--c);font-size:13px;line-height:1.45;color:var(--ink);overflow:hidden}
+.nb.discarded{border-style:dashed}
+.nb.focus{border-width:3px}
+.st{font-size:12px;font-weight:700;color:var(--c)}
+.sm{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+path.e{fill:none;stroke:var(--line);stroke-width:1.4}
+path.e.dim{opacity:.2}
+path.e.hot{stroke:var(--ink);stroke-width:2.2}
+path.e.cause{stroke:var(--red);stroke-width:2.2}
+path.e.carry{stroke:var(--red);stroke-dasharray:5 4}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--sub)}
+.legend svg{vertical-align:middle;margin-right:4px}
+.card{position:absolute;width:400px;max-height:calc(100% - 24px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px color-mix(in srgb,var(--ink) 18%,transparent);z-index:3}
+.head{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--cb);border-bottom:1px solid var(--line);position:sticky;top:0}
+.ask{font-weight:700;color:var(--c);margin-right:auto}
+.x{font:inherit;font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer;color:var(--ink)}
+.body{padding:12px 14px}
+.label{font-size:12px;color:var(--sub);margin:14px 0 4px;font-weight:600}
+.body>.label:first-child{margin-top:0}
+.text{font-size:15px;line-height:1.7;overflow-wrap:anywhere}
+.jump{display:block;width:100%;text-align:left;font:inherit;font-size:13px;line-height:1.5;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 10px;margin-bottom:6px;cursor:pointer}
+.jump .st{margin-right:6px}
+.none,.warn{border:1px dashed var(--line);border-radius:8px;padding:8px 12px;color:var(--sub);font-size:14px;margin-bottom:8px}
+.warn{border-style:solid;border-color:var(--red);color:var(--ink);background:var(--red-bg)}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.compare div{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;overflow-wrap:anywhere}
+.compare .label{margin:0 0 2px}
+del{background:var(--red-bg);color:var(--red);text-decoration:line-through}
+ins{background:var(--green-bg);color:var(--green);text-decoration:none}
+.proposal{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:14px}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.foot .q{font-weight:600;margin-right:auto;font-size:14px}
+.pick{font:inherit;font-size:14px;min-height:40px;padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pick[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on);font-weight:600}
+.pick.danger[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+details.admin{margin-top:14px;border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--sub)}
+details.admin summary{cursor:pointer}
+details.admin dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:2px 8px;margin:6px 0 0}
+details.admin dd{margin:0;font-family:"IBM Plex Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+code{font:500 .92em "IBM Plex Mono",ui-monospace,monospace;background:var(--panel);padding:0 4px;border-radius:3px}
+.docs{margin-bottom:96px}
+.docs details{border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.docs summary{cursor:pointer;padding:10px 14px;font-weight:600}
+.lines{margin:0;padding:0 14px 12px;list-style:none;font-size:14px}
+.lines li{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.lines span{color:var(--sub);font-variant-numeric:tabular-nums}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--bg);z-index:9;padding-bottom:env(safe-area-inset-bottom,0px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-block:12px}
+.bar .sum{margin-right:auto;font-size:14px}
+.bar button{font:inherit;font-size:14px;min-height:40px;padding:6px 16px;border-radius:8px;border:1px solid var(--bg);background:transparent;color:var(--bg);cursor:pointer}
+.bar button.main{background:var(--bg);color:var(--ink);font-weight:600}
+.bar pre{flex-basis:100%;margin:0;white-space:pre-wrap;font:13px/1.6 "IBM Plex Sans JP",sans-serif;background:color-mix(in srgb,var(--bg) 12%,transparent);padding:10px 12px;border-radius:6px;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+@media(max-width:700px){.card{position:fixed;left:8px!important;right:8px;top:auto!important;bottom:76px;width:auto;max-height:62vh}.compare{grid-template-columns:minmax(0,1fr)}.graphbox{height:62vh}}
+</style>
+
+<header><div class="wrap top">
+ <div><h1>承認の画面</h1><p class="note">試作。ノードのファイルと <code>ledger check --json</code> から作った画面です。見本の記録の「エージェントの提案」だけは、見本のために書いた例です。</p></div>
+ <div class="seg" id="sets"><button data-set="own" aria-pressed="true">ledger-flow 自身の記録</button><button data-set="sample" aria-pressed="false">見本の記録（失効と破棄）</button></div>
+</div></header>
+<nav class="lanes"><div class="wrap" id="lanes" role="tablist"></div></nav>
+<div class="wrap">
+ <div class="hint" id="hint"></div>
+ <div id="stage"></div>
+</div>
+<div class="bar"><div class="wrap"><span class="sum" id="sum">まだ何も選んでいません。</span><button id="toggle">貼る文を見る</button><button class="main" id="copy">チャットに貼る文をコピー</button><pre id="reply" hidden></pre></div></div>
+
+<script>
+{
+const LANES=[
+ {key:'all',label:'すべて',c:'--ink',hint:'ノードを押すと、そのノードの本文と親・子が、ノードの横のカードに出ます。左が上位、右が下位です。'},
+ {key:'propose',label:'提案',c:'--amber',hint:'エージェントが補った記述です。内容を承認するかを、ノードを押して出るカードで選んでください。'},
+ {key:'stale',label:'失効',c:'--red',hint:'上位の記述が改定・破棄されて、紐付けが成り立つか分からなくなった記述です。カードで、記録した時点の文と現在の文を比べて、再有効化か破棄かを選んでください。'},
+ {key:'discarded',label:'破棄',c:'--grey',hint:'破棄した記述です。カードに、根拠にした発言と置き換えた記述が出ます。選ぶものはありません。'},
+ {key:'untagged',label:'タグの無い記述',c:'--grey',hint:'対象の文書にあるが、ノードのタグが付いていない記述です。グラフには出ません。選ぶものはありません。'}];
+const STATE={propose:'提案',stale:'失効',discarded:'破棄',valid:'有効'};
+const COL={propose:'--amber',stale:'--red',discarded:'--grey',valid:'--valid'};
+const ORIGIN={'一次回答':'あなたの発言','整理':'AIが発言を整理した記述','補完':'AIが補った記述','承認':'あなたの承認'};
+const DATA={};let set='own',lane='all',sel={},focus=null,pos={},zoom='fit',scale=1,U={};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plain=t=>{let s=String(t??'').trim();if(s.startsWith('|'))s=s.split('|').map(x=>x.trim()).filter(x=>x&&!/^\d+$/.test(x)).join(' ｜ ');return s};
+const fmt=t=>esc(plain(t)).replace(/`([^`]+)`/g,'<code>$1</code>');
+const summary=(t,n=40)=>{const s=plain(t).replace(/`/g,'').replace(/\s+/g,' ');return s.length>n?s.slice(0,n)+'…':s};
+const laneOf=n=>n.asks.includes('失効')?'stale':(n.asks.includes('提案が要る仕様')||n.asks.includes('承認されていない補完'))?'propose':n.state==='破棄'?'discarded':'valid';
+const v=k=>`var(${k})`,vb=k=>`var(${k}-bg,var(--panel))`;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,x){try{localStorage.setItem(k,JSON.stringify(x))}catch(e){}}};
+const nodes=()=>DATA[set].nodes;
+function diff(a,b){let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;
+ return[esc(a.slice(0,i))+'<del>'+esc(a.slice(i,a.length-j))+'</del>'+esc(a.slice(a.length-j)),esc(b.slice(0,i))+'<ins>'+esc(b.slice(i,b.length-j))+'</ins>'+esc(b.slice(b.length-j))]}
+function jump(id,extra=''){const m=U[id];if(!m)return '';const l=laneOf(m);return `<button class="jump" data-jump="${esc(id)}" style="--c:${v(COL[l])}"><span class="st">${STATE[l]}</span>${extra}${esc(summary(m.text,60))}</button>`}
+const blocked=n=>n.parents.map(p=>U[p.uid]).filter(m=>m&&(m.state==='破棄'||laneOf(m)==='stale'));
+function staleBlock(n){let out='';
+ for(const r of n.mark.reasons){
+  if(r.cause==='本文の改定'){const[a,b]=diff(r.recorded_text||'',r.current_text||'');out+=`<p class="label">親の本文が改定されました</p>${jump(r.parent)}<div class="compare"><div><p class="label">記録した時点の文</p>${a}</div><div><p class="label">現在の文</p>${b}</div></div>`}
+  else out+=`<p class="label">親が${r.cause==='破棄'?'破棄されました':esc(r.cause)}</p>${jump(r.parent)}`}
+ for(const m of blocked(n))out+=m.state==='破棄'?`<div class="warn">親の「${esc(summary(m.text,30))}」は破棄されています。この記述は再有効化できないので、破棄して、新しい親で登録し直します。</div>`
+  :`<div class="warn">親の「${esc(summary(m.text,30))}」も失効しています。この記述を再有効化するには、その親も再有効化を選びます（同じ発言で一緒に指定できます）。その親を破棄するなら、この記述も破棄します。</div>`;
+ if(n.proposal)out+=`<div class="proposal"><p class="label" style="margin:0">エージェントの提案（見本のために書いた例）: <span style="color:${n.proposal.action==='破棄'?v('--red'):v('--blue')}">${esc(n.proposal.action)}</span></p>${fmt(n.proposal.text)}</div>`;
+ return out}
+function picks(n,l){const s=sel[n.uid],b=(a,t,c='')=>`<button class="pick ${c}" data-uid="${esc(n.uid)}" data-act="${a}" aria-pressed="${s===a}">${t}</button>`;
+ if(l==='propose')return b('approve','承認する');
+ if(l==='stale')return (blocked(n).some(m=>m.state==='破棄')?'':b('reenable','再有効化'))+b('discard','破棄','danger');return ''}
+function detail(n){const l=laneOf(n),c=COL[l];
+ const ask=l==='propose'?'この記述を承認しますか':l==='stale'?'紐付けを維持しますか':'';
+ let body=`<p class="label">${esc(ORIGIN[n.origin]||'記述')}</p><div class="text">${fmt(n.text)}</div>`;
+ if(l==='discarded'){const d=n.discard||{};body+=`<p class="label">根拠にした発言</p><div class="none" style="color:var(--ink)">${d.said?`<code>${esc(d.said)}</code>`:'（記録なし）'}</div>`+(d.replaced_by?`<p class="label">置き換えた記述</p>${jump(d.replaced_by)}`:'')}
+ if(l==='stale')body+=staleBlock(n);
+ else body+=`<p class="label">親</p>`+(n.parents.length?n.parents.map(p=>jump(p.uid,p.role==='対象'?'（答えた質問）':'')).join(''):`<div class="none">${l==='propose'?'親の指定なし。エージェントが、元にした上位の記述や発言を指定しなかった記述です。':n.origin==='一次回答'?'親なし。あなたの発言を記録したノードです。':'親なし。'}</div>`);
+ if(n.children.length)body+=`<p class="label">この記述を親にした記述</p>`+n.children.map(k=>jump(k)).join('');
+ body+=`<details class="admin"><summary>管理の情報</summary><dl><dt>UID</dt><dd>${esc(n.uid)}</dd><dt>出所</dt><dd>${esc(n.origin||'—')}</dd>${n.path?`<dt>文書</dt><dd>${esc(n.path)}${n.line?`:${n.line}`:''}</dd>`:''}${n.verbatim_ref?`<dt>原文の出どころ</dt><dd>${esc(n.verbatim_ref)}</dd>`:''}<dt>記録の時刻</dt><dd>${esc(n.recorded_at||'—')}</dd></dl></details>`;
+ return `<div class="head" style="--c:${v(c)};--cb:${vb(c)}"><span class="ask">${STATE[l]}</span><button class="x" data-close="1">閉じる</button></div><div class="body">${body}</div>${ask?`<div class="foot" style="--c:${v(c)}"><span class="q">${ask}</span>${picks(n,l)}</div>`:''}`}
+const NW=230,NH=84,GX=60,GY=14,PAD=16;
+function layout(){const depth={},seen=new Set();
+ const d=id=>{if(id in depth)return depth[id];if(seen.has(id))return 0;seen.add(id);const ps=U[id].parents.map(p=>p.uid).filter(x=>U[x]);depth[id]=ps.length?1+Math.max(...ps.map(d)):0;return depth[id]};
+ nodes().forEach(n=>d(n.uid));const cols=[];nodes().forEach(n=>{(cols[depth[n.uid]]=cols[depth[n.uid]]||[]).push(n)});
+ cols.forEach(c=>c.sort((a,b)=>(a.path||'~').localeCompare(b.path||'~')||(a.line-b.line)||a.uid.localeCompare(b.uid)));
+ const idx={};const put=()=>cols.forEach(c=>c.forEach((n,i)=>idx[n.uid]=i));put();
+ for(let pass=0;pass<4;pass++)for(let k=1;k<cols.length;k++){const bc=n=>{const ps=n.parents.filter(p=>U[p.uid]&&depth[p.uid]<k);return ps.length?ps.reduce((s,p)=>s+idx[p.uid],0)/ps.length:idx[n.uid]};cols[k].sort((a,b)=>bc(a)-bc(b));put()}
+ const tall=Math.max(...cols.map(c=>c.length));pos={};cols.forEach((c,k)=>c.forEach((n,i)=>pos[n.uid]={x:PAD+k*(NW+GX),y:PAD+i*(NH+GY)}));
+ return{w:PAD*2+cols.length*(NW+GX)-GX,h:PAD*2+tall*(NH+GY)-GY}}
+function related(){if(!focus||!U[focus])return null;const s=new Set([focus]);U[focus].parents.forEach(p=>s.add(p.uid));U[focus].children.forEach(c=>s.add(c));return s}
+function graph(){const{w,h}=layout(),rel=related();let edges='',boxes='';
+ const inLane=n=>lane==='all'||laneOf(n)===lane;
+ for(const n of nodes())for(const p of n.parents){const a=pos[p.uid],b=pos[n.uid];if(!a||!b)continue;
+  const x1=a.x+NW,y1=a.y+NH/2,x2=b.x,y2=b.y+NH/2,mx=(x1+x2)/2;
+  const cause=n.mark&&n.mark.reasons.some(r=>r.parent===p.uid),carry=!cause&&n.mark&&U[p.uid]&&(laneOf(U[p.uid])==='stale'||U[p.uid].state==='破棄');
+  const hot=rel&&(focus===n.uid||focus===p.uid),dim=rel?!hot:!(inLane(n)||inLane(U[p.uid]));
+  edges+=`<path class="e${cause?' cause':carry?' carry':''}${hot&&!cause&&!carry?' hot':''}${dim?' dim':''}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`}
+ for(const n of nodes()){const p=pos[n.uid],l=laneOf(n),c=COL[l],dim=rel?!rel.has(n.uid):!inLane(n);
+  boxes+=`<g class="n${dim?' dim':''}" data-node="${esc(n.uid)}" transform="translate(${p.x} ${p.y})"><foreignObject width="${NW}" height="${NH}"><div xmlns="http://www.w3.org/1999/xhtml" class="nb ${l}${focus===n.uid?' focus':''}" style="--c:${v(c)};--cb:${vb(c)}"><div class="st">${STATE[l]}${sel[n.uid]?` ・ ${({approve:'承認',reenable:'再有効化',discard:'破棄'})[sel[n.uid]]}を選択`:''}</div><div class="sm">${esc(summary(n.text))}</div></div></foreignObject></g>`}
+ const gb=$('#graph');scale=zoom==='fit'?Math.max(.6,Math.min(1,(gb.clientWidth-2)/w)):1;
+ let card='';if(focus&&U[focus]){const p=pos[focus],W=Math.min(400,gb.clientWidth-24);let left=(p.x+NW)*scale+14;if(left+W>Math.max(w*scale,gb.clientWidth)-8)left=Math.max(8,p.x*scale-W-14);
+  card=`<div class="card" style="left:${left}px;top:${Math.max(8,p.y*scale-20)}px;width:${W}px">${detail(U[focus])}</div>`}
+ gb.innerHTML=`<svg width="${Math.ceil(w*scale)}" height="${Math.ceil(Math.max(h*scale,(focus?(pos[focus].y*scale+560):0)))}" viewBox="0 0 ${w} ${Math.max(h,focus?pos[focus].y+560/scale:0)}" role="img" aria-label="ノードのグラフ">${edges}${boxes}</svg>${card}`;
+ $('#zoombtn').textContent=zoom==='fit'?'等倍で見る':'全体を見る'}
+function counts(){const c={all:nodes().length,propose:0,stale:0,discarded:0,valid:0};nodes().forEach(n=>c[laneOf(n)]++);c.untagged=Object.values(DATA[set].untagged).reduce((s,x)=>s+x.length,0);return c}
+function untagged(){const docs=Object.entries(DATA[set].untagged);if(!docs.length)return '<p class="hint">タグの無い記述はありません。</p>';
+ return `<div class="docs">${docs.map(([p,ls])=>`<details><summary>${esc(p)}（${ls.length}）</summary><ul class="lines">${ls.map(x=>`<li><span>${x.line}行</span><div>${fmt(x.text)}</div></li>`).join('')}</ul></details>`).join('')}</div>`}
+function render(){if(!DATA[set])return;U=Object.fromEntries(nodes().map(n=>[n.uid,n]));const c=counts(),L=LANES.find(x=>x.key===lane);
+ $('#lanes').innerHTML=LANES.map(x=>`<button role="tab" data-lane="${x.key}" aria-selected="${x.key===lane}" style="--c:${v(x.c)}"><i></i>${x.label}<b>${c[x.key]}</b></button>`).join('')+`<button class="zoom" id="zoombtn">等倍で見る</button>`;
+ $('#hint').innerHTML=esc(L.hint)+(lane==='untagged'?'':` <span class="legend"><span><svg width="26" height="8"><path d="M0 4H26" stroke="var(--red)" stroke-width="2.5"/></svg>この線の親の改定・破棄で失効した</span><span><svg width="26" height="8"><path d="M0 4H26" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/></svg>上位の失効が伝わった</span></span>`);
+ if(lane==='untagged'){$('#stage').innerHTML=untagged();$('#zoombtn').hidden=true}else{if(!$('#graph'))$('#stage').innerHTML='<div class="graphbox" id="graph"></div>';graph()}renderBar()}
+function replyText(){const g={a:[],r:[],d:[]},warn=[];
+ for(const[id,act]of Object.entries(sel)){const n=U[id];if(!n)continue;
+  if(act==='approve')g.a.push(id);else if(act==='reenable'){g.r.push(id);blocked(n).forEach(m=>{if(sel[m.uid]!=='reenable')warn.push(`「${summary(n.text,20)}」を再有効化するには、親の「${summary(m.text,20)}」も再有効化を選びます。`)})}else if(act==='discard')g.d.push(id)}
+ const line=id=>`- ${summary(U[id].text,40)} [${id}]`,out=[];
+ if(g.a.length)out.push('次の記述を承認します。',...g.a.map(line));if(g.r.length)out.push('次の失効した記述を再有効化します。',...g.r.map(line));if(g.d.length)out.push('次の失効した記述を破棄します。',...g.d.map(line));
+ return{text:out.join('\n'),g,warn}}
+function renderBar(){const{text,g,warn}=replyText();
+ $('#sum').textContent=warn.length?warn.join(' '):text?`選んだもの: 承認 ${g.a.length}、再有効化 ${g.r.length}、破棄 ${g.d.length}`:'まだ何も選んでいません。';$('#reply').textContent=text||'（選んだものがありません）'}
+function open(id){focus=id;zoom='full';render();const p=pos[id],gb=$('#graph');if(p&&gb)gb.scrollTo({left:Math.max(0,p.x-40),top:Math.max(0,p.y-60)})}
+function load(name){if(DATA[name]){render();return}
+ fetch(name+'.json').then(r=>r.json()).then(d=>{DATA[name]=d;render()}).catch(()=>{$('#stage').innerHTML='<p class="hint">記録を取得できませんでした。</p>'})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focus){focus=null;render()}});
+document.addEventListener('click',e=>{const g=e.target.closest('g.n');if(g){open(g.dataset.node);return}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.jump){open(b.dataset.jump)}
+ else if(b.dataset.close){focus=null;render()}
+ else if(b.dataset.set){set=b.dataset.set;document.querySelectorAll('#sets button').forEach(x=>x.setAttribute('aria-pressed',x===b));sel=store.get('sel-'+set)||{};focus=null;zoom='fit';lane='all';$('#stage').innerHTML='';load(set)}
+ else if(b.dataset.lane){lane=b.dataset.lane;focus=null;zoom='fit';$('#stage').innerHTML='';render()}
+ else if(b.id==='zoombtn'){zoom=zoom==='fit'?'full':'fit';graph()}
+ else if(b.dataset.act){const id=b.dataset.uid;if(sel[id]===b.dataset.act)delete sel[id];else sel[id]=b.dataset.act;store.set('sel-'+set,sel);const gb=$('#graph'),sx=gb.scrollLeft,sy=gb.scrollTop;render();gb.scrollTo(sx,sy)}
+ else if(b.id==='toggle'){const p=$('#reply');p.hidden=!p.hidden;b.textContent=p.hidden?'貼る文を見る':'貼る文を隠す'}
+ else if(b.id==='copy'){const t=replyText().text;if(!t){$('#sum').textContent='先に、承認・再有効化・破棄を選んでください。';return}
+  navigator.clipboard.writeText(t).then(()=>{$('#sum').textContent='コピーしました。チャットに貼って送ってください。'}).catch(()=>{const p=$('#reply');p.hidden=false;const r=document.createRange();r.selectNodeContents(p);const s=getSelection();s.removeAllRanges();s.addRange(r);$('#sum').textContent='コピーできなかったので、文を選択しました。'})}});
+sel=store.get('sel-own')||{};load('own');
+let lastW=0;new ResizeObserver(()=>{const gb=$('#graph');if(!gb||!DATA[set]||zoom!=='fit')return;if(Math.abs(gb.clientWidth-lastW)>8){lastW=gb.clientWidth;graph()}}).observe(document.body);
+}
+</script>
