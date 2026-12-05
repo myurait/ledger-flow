@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 from ledger_flow import journal
+from ledger_flow.aidlc_version import version_problem
 from ledger_flow.statements import split_statements
 from ledger_flow.vocab import (
     APPROVAL,
@@ -23,6 +24,7 @@ REPORT_UNAPPROVED = "承認されていない補完"
 REPORT_UNFOUNDED_RESAVE = "根拠の無い保存し直し"
 REPORT_JOURNAL_CHANGED = "経緯のログの変更"
 REPORT_UNCONFIRMED_ORGANIZE = "親との確認が無い整理の変更"
+REPORT_AIDLC_VERSION = "AI-DLCのバージョン"
 
 SNIPPET_LIMIT = 40
 
@@ -39,6 +41,7 @@ def collect(prov):
     reports += _unfounded_resave_reports(nodes, rows)
     reports += _unconfirmed_organize_reports(nodes, rows)
     reports += _journal_reports(prov.store)
+    reports += _aidlc_version_reports(prov)
     return reports
 
 
@@ -138,14 +141,14 @@ def _route_back(nodes, start):
 
 
 def _unapproved_supplement_reports(prov, nodes):
-    approved = set()
+    answered = set()
     for node in nodes.values():
-        if node.origin == APPROVAL and node.state == STATE_VALID:
-            approved.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
+        if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID:
+            answered.update(uid for uid, _ in node.links if node.roles.get(uid) == ROLE_TARGET)
     reports = []
     for uid in sorted(nodes):
         node = nodes[uid]
-        if node.origin == SUPPLEMENT and node.state == STATE_VALID and uid not in approved:
+        if node.origin == SUPPLEMENT and node.state == STATE_VALID and uid not in answered:
             reports.append(_report(REPORT_UNAPPROVED, uid, _snippet(prov.body_of(node))))
     return reports
 
@@ -210,6 +213,11 @@ def _journal_reports(store):
         elif not file.read_bytes().startswith(committed):
             reports.append(_report(REPORT_JOURNAL_CHANGED, "", f"{file.name} の、コミット済みの内容が書き換えられています"))
     return reports
+
+
+def _aidlc_version_reports(prov):
+    problem = version_problem(prov.repo)
+    return [_report(REPORT_AIDLC_VERSION, "", problem)] if problem else []
 
 
 def _rows_of(path):

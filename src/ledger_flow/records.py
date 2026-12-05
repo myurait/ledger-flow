@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from ledger_flow import history, journal
 from ledger_flow.config import find_document_entry, normalize_document_path, save_config
 from ledger_flow.errors import LedgerError
@@ -47,9 +49,9 @@ def doc_add(prov, path, upstream=()):
     return node.uid
 
 
-def ask(prov, doc, text, premises=()):
-    """質問・提案（補完のノード）を登録する。"""
-    path = _registered_path(prov, doc)
+def ask(prov, text, premises=(), doc=None):
+    """質問・提案（補完のノード）を登録する。doc は、質問が属する対象の文書（無くてよい）。"""
+    path = _registered_path(prov, doc) if doc else ""
     parents = _dedupe([(uid, ROLE_PREMISE) for uid in premises])
     node = prov.create_node(
         PREFIX_QA,
@@ -89,8 +91,10 @@ def answer(
     answered_at=None,
     op="answer",
     ref=None,
+    thread=None,
+    consumed=(),
 ):
-    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。replaces があれば、旧い回答を置き換え済みにする。answered_at は、導入前の扱いにせず、上位の文書のフィンガープリントだけを回答の時点から計算する。"""
+    """回答・承認のノードを保存する。既定 1 と既定 2 の前提は、ここで結ぶ。said_at があれば導入前の回答・承認にする。replaces があれば、旧い回答を置き換え済みにする。answered_at は、導入前の扱いにせず、上位の文書のフィンガープリントだけを回答の時点から計算する。thread は、doc の代わりに既定 2 の範囲にする質問ファイルのパス（対象の文書の一覧に無くてよい）。consumed は、既定 1 で前提に結ぶ対象の文書のパス。"""
     if origin not in (PRIMARY, APPROVAL):
         raise LedgerError(f"回答の出所は {PRIMARY} か {APPROVAL} にしてください: {origin}")
     if origin == APPROVAL and not to and not said_at:
@@ -102,10 +106,14 @@ def answer(
     parents = [(uid, ROLE_TARGET) for uid in to]
     parents += [(uid, ROLE_PREMISE) for uid in premises]
     path = ""
+    upstream = [_registered_path(prov, item) for item in consumed]
     if doc:
         path = _registered_path(prov, doc)
-        entry = find_document_entry(prov.config(), path)
-        parents += [(prov.document_node(up).uid, ROLE_PREMISE) for up in entry.get("upstream") or []]
+        upstream += find_document_entry(prov.config(), path).get("upstream") or []
+    elif thread:
+        path = normalize_document_path(thread, prov.repo)
+    parents += [(prov.document_node(up).uid, ROLE_PREMISE) for up in upstream]
+    if path:
         if not premises:
             earlier = _earlier_answers(prov, path, stamp)
             if old:
@@ -127,7 +135,7 @@ def answer(
         verbatim_ref=verbatim_ref or "",
         baseline=bool(stamp),
         said_at=stamp,
-        parent_overrides=_fingerprints_at(prov, parents, stamp or answered_at) if stamp or answered_at else None,
+        parent_overrides=_fingerprints_at(prov, parents, stamp or answered_at, live=not stamp) if stamp or answered_at else None,
         ref=ref or verbatim_ref or None,
     )
     if old:
@@ -163,12 +171,14 @@ def _verbatim_source(prov, source, text):
     return path
 
 
-def _fingerprints_at(prov, parents, said_at):
-    """文書のノードの親ごとに、発言の時点の文書から計算したフィンガープリントを作る。取得できなければ現在の値にして fallback を立てる。"""
+def _fingerprints_at(prov, parents, said_at, live=False):
+    """文書のノードの親ごとに、発言の時点の文書から計算したフィンガープリントを作る。取得できなければ現在の値にして fallback を立てる。live が真なら、発言の時刻より後に変更されていないファイルは、現在の内容を発言の時点の内容として使う（コミットしていない作業中の文書に答えた回答のため）。"""
     overrides = {}
     for uid, _ in parents:
         node = prov.node(uid)
         if node.unit != UNIT_DOCUMENT:
+            continue
+        if live and _unchanged_since(prov, node.text, said_at):
             continue
         commit = history.commit_before(prov.repo, node.text, said_at) if prov.inside_repo(node.text) else None
         old = history.file_at(prov.repo, commit, node.text) if commit else None
@@ -181,6 +191,16 @@ def _fingerprints_at(prov, parents, said_at):
                 "fallback": False,
             }
     return overrides
+
+
+def _unchanged_since(prov, path, said_at):
+    if not prov.inside_repo(path):
+        return False
+    try:
+        changed = datetime.fromtimestamp((prov.repo / path).stat().st_mtime, timezone.utc)
+    except OSError:
+        return False
+    return changed <= datetime.fromisoformat(said_at.replace("Z", "+00:00"))
 
 
 def register(prov, doc, origin, text, parents=()):

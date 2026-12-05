@@ -4,7 +4,7 @@ AI-DLC (awslabs/aidlc-workflows) のセンサーから、Python のツール `le
 
 ## 状態
 
-**AI-DLC の実物では未確認の下書きです。** AI-DLC のタグ `v2.11.5` の文書と、plugin の見本 `plugins/test-pro/` の書式に合わせて作りました。AI-DLC を入れたプロジェクトでは、動かしていません。上流の公式の手順 (`aidlc plugin validate`・`build`・`test`) での確認も、まだです。
+AI-DLC の安定バージョン 2.11.5 で、`aidlc plugin validate`・`build`・`test` を通し、見本のプロジェクトに組み込んで、センサーの起動と結果の出方を確認しました (`design/20_確認の記録.md` の 7 章)。Claude Code の実際のセッションで、成果物の保存のたびにセンサーが起動するかは、まだ確認していません。試験済みの AI-DLC のバージョンは 2.11.5 だけです。
 
 ## 何をするか
 
@@ -15,7 +15,8 @@ AI-DLC (awslabs/aidlc-workflows) のセンサーから、Python のツール `le
   1. `ledger aidlc import --record <記録ディレクトリ>` (保存されたパスから記録ディレクトリが分かるときだけ)
   2. `ledger import`
   3. `ledger check --json`
-- 印か報告があるときは `pass` が偽になる。AI-DLC が AI に返すのは不合格の結果だけで、`advisory` のセンサーは不合格でも作業を止めない
+- `ledger aidlc import` の標準出力のうち `報告:` で始まる行は、印・検査の報告より前に `findings` へ入れる
+- 取り込みの報告の行、印、検査の報告のどれかがあるときは `pass` が偽になる。AI-DLC が AI に返すのは不合格の結果だけで、`advisory` のセンサーは不合格でも作業を止めない
 - `ledger` が入っていないときは、標準出力に何も出さず、終了コード 127 で終わる (AI-DLC は、ツールが無い場合の合格として記録する)
 - `ledger` が失敗したときは、`pass` を偽にして失敗の内容を `findings` に出し、終了コード 0 で終わる
 - `contributions/` で、Markdown の成果物と質問ファイルを作る既存のステージに、2 つのセンサーを足す
@@ -24,7 +25,7 @@ AI-DLC (awslabs/aidlc-workflows) のセンサーから、Python のツール `le
 ## 構成
 
 ```
-aidlc-plugin/
+aidlc-plugin/ledger-flow/
 ├── .aidlc-plugin/plugin.json
 ├── sensors/aidlc-ledger-write.md, aidlc-ledger-gate.md
 ├── tools/aidlc-sensor-ledger-write.ts, aidlc-sensor-ledger-gate.ts

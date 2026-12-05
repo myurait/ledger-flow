@@ -5,6 +5,7 @@ const SENSOR_ID = "ledger-gate";
 const COMMAND_TIMEOUT_MS = 60_000;
 // AI-DLC records exit code 127 as a pass for a tool that is not installed.
 const EXIT_NOT_INSTALLED = 127;
+const IMPORT_REPORT_PREFIX = "報告:";
 
 interface Result {
   pass: boolean;
@@ -122,6 +123,7 @@ export function main(argv: string[]): void {
   commands.push(["import"], ["check", "--json"]);
 
   let checkOutput = "";
+  let importReports: string[] = [];
   for (const args of commands) {
     const step = runLedger(args);
     if (!step.ok) {
@@ -132,6 +134,7 @@ export function main(argv: string[]): void {
       }
       return;
     }
+    if (args[0] === "aidlc") importReports = step.stdout.split(/\r?\n/).filter((line) => line.startsWith(IMPORT_REPORT_PREFIX));
     if (args[0] === "check") checkOutput = step.stdout;
   }
 
@@ -142,7 +145,7 @@ export function main(argv: string[]): void {
     print(failed("ledger check --json の出力をJSONとして取得できなかった"));
     return;
   }
-  const findings = [...(parsed.marks ?? []).map(markLine), ...(parsed.reports ?? []).map(reportLine)];
+  const findings = [...importReports, ...(parsed.marks ?? []).map(markLine), ...(parsed.reports ?? []).map(reportLine)];
   print({ pass: findings.length === 0, findings, findings_count: findings.length });
 }
 

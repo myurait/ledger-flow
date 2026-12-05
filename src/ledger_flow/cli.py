@@ -48,7 +48,7 @@ def build_parser():
     _add_location(doc_add)
 
     ask = commands.add_parser("ask", help="質問・提案（補完のノード）を登録する")
-    ask.add_argument("--doc", required=True, help="文書のパス")
+    ask.add_argument("--doc", help="質問が属する文書のパス（AI-DLC の質問ファイルの質問には付けない）")
     ask.add_argument("--text", required=True, help="質問・提案の文")
     _add_list(ask, "--premise", "前提にしたノードのUID")
     _add_location(ask)
@@ -181,7 +181,7 @@ def _run_with_provenance(args, prov):
         uid = records.doc_add(prov, args.path, args.upstream)
         print(f"文書を登録しました: {args.path}（{uid}）")
     elif args.command == "ask":
-        print(records.ask(prov, args.doc, args.text, args.premise))
+        print(records.ask(prov, args.text, args.premise, args.doc))
     elif args.command == "answer":
         text, ref = args.text, args.verbatim_ref
         if args.prompt is not None:
