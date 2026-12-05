@@ -1,0 +1,26 @@
+active: true
+baseline: true
+derived: false
+header: ''
+level: 1.4
+links:
+- DOC-pdn6n1mo: XhbquI2hHmAhBm9Y3Y6-IO3M3cBqpHi7JuMsT5905V8=
+- DOC-sqxgqemo: J18JHf8_x2MwvKObWAzC5e27V0NfOUugHPywF9XdC3o=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: ''
+normative: true
+origin: 一次回答
+recorded_at: '2026-12-05T05:04:29Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  DOC-pdn6n1mo: 前提
+  DOC-sqxgqemo: 前提
+said_at: '2026-12-03T08:22:33Z'
+state: 有効
+text: |
+  覆される可能性ではなく、覆ったになっているが正しい。つまり前提が改定されているということは、すでにその議論が、正の状態ではない。事実として記載されていてはいけない。過去の決定として取り扱わなければならないので、覆される可能性のある、不確定ながらも仕様として生きているという状態が取り扱いとして間違っている。覆される前提に立ち、誤っているという前提に立たなければいけない。
+unit: 記述
+verbatim_ref: design/13_コマンドとファイルの形.md

@@ -1,0 +1,32 @@
+active: true
+baseline: true
+derived: false
+header: ''
+level: 1.7
+links:
+- DOC-pdn6n1mo: qrnXIjAMJAS1DYK3JOLa0cLdV6ZTPJ8xvqjrBnoEy4E=
+- DOC-sqxgqemo: 8MEBKNVxehEgjTYuCotJ7okLQNb01-7-t0d7YgvnmCA=
+- QA-a51pfnmv: Y_R-zW0xb3qdbBxg7Ql_rNV5TPcu_GcgbYQK6ic6xaA=
+- QA-bt5kn3jw: 5V2zfJt0jnKs7xx_aZWEkCGz7AWuKcvoeY8W1u03vHQ=
+- QA-wdpnpu1q: lRKftY7NMKDWGZl7V-ckCMH6kcstDxusLpwt5Lb7SSw=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: ''
+normative: true
+origin: 一次回答
+recorded_at: '2026-12-05T05:04:31Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  DOC-pdn6n1mo: 前提
+  DOC-sqxgqemo: 前提
+  QA-a51pfnmv: 前提
+  QA-bt5kn3jw: 前提
+  QA-wdpnpu1q: 前提
+said_at: '2026-12-03T08:44:52Z'
+state: 有効
+text: |
+  上位の失効は記録する必要がない。上位が失効した場合は、いずれも下位のノードも失効することが自明のためである。
+unit: 記述
+verbatim_ref: design/13_コマンドとファイルの形.md

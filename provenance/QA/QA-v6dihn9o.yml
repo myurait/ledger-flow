@@ -1,0 +1,26 @@
+active: true
+baseline: true
+derived: false
+header: ''
+level: 1.2
+links:
+- DOC-pdn6n1mo: 9aXfzDJ3aD1sntamKt_Uv-gK4oUl3Pp3k_UTuabuDsc=
+- DOC-sqxgqemo: g2kSSAeZgtsjw5_1DNm9Ok1TrUBs11WtGc83jzxsMYs=
+location:
+  path: design/12_実装の計画.md
+  tag: ''
+normative: true
+origin: 一次回答
+recorded_at: '2026-12-05T05:04:28Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  DOC-pdn6n1mo: 前提
+  DOC-sqxgqemo: 前提
+said_at: '2026-11-29T21:48:01Z'
+state: 有効
+text: |
+  全体の計画と、進行するのに最適な順序を考えつつ進めてくれ。
+unit: 記述
+verbatim_ref: design/12_実装の計画.md

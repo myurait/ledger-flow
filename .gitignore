@@ -11,3 +11,6 @@ TODO.md
 .pytest_cache/
 dist/
 build/
+provenance/.clone-id
+provenance/.view/
+provenance/.inbox/

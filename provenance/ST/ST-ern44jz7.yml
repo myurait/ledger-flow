@@ -1,0 +1,25 @@
+active: true
+baseline: false
+derived: false
+header: ''
+level: 1.0
+links:
+- QA-bt5kn3jw: 5V2zfJt0jnKs7xx_aZWEkCGz7AWuKcvoeY8W1u03vHQ=
+- QA-wdpnpu1q: lRKftY7NMKDWGZl7V-ckCMH6kcstDxusLpwt5Lb7SSw=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: '[ST-ern44jz7]'
+normative: true
+origin: 整理
+recorded_at: '2026-12-05T05:04:31Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  QA-bt5kn3jw: 前提
+  QA-wdpnpu1q: 前提
+state: 有効
+text: |
+  印の語は「失効」、英語は `invalidated` とする。
+unit: 記述
+verbatim_ref: ''

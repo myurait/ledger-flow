@@ -1,0 +1,17 @@
+schema: 1
+tool_version: 0.2.0
+baseline_commit: f2ee5582326d5aceeac851a6c177447c4ca4ea1d
+documents:
+- path: design/10_設計.md
+  upstream: []
+- path: design/11_統合の管理.md
+  upstream:
+  - design/10_設計.md
+- path: design/12_実装の計画.md
+  upstream:
+  - design/10_設計.md
+  - design/11_統合の管理.md
+- path: design/13_コマンドとファイルの形.md
+  upstream:
+  - design/10_設計.md
+  - design/11_統合の管理.md

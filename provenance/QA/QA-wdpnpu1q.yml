@@ -1,0 +1,30 @@
+active: true
+baseline: true
+derived: false
+header: ''
+level: 1.6
+links:
+- DOC-pdn6n1mo: blIWqrIDd5QXtF3ZMgHS1bcWaqcVpWbq_53JsBz1qrA=
+- DOC-sqxgqemo: 0q2oW4gwMx_InkpGGt-hbTxEr9dWVir5lSSeQV0MAQQ=
+- QA-a51pfnmv: Y_R-zW0xb3qdbBxg7Ql_rNV5TPcu_GcgbYQK6ic6xaA=
+- QA-bt5kn3jw: 5V2zfJt0jnKs7xx_aZWEkCGz7AWuKcvoeY8W1u03vHQ=
+location:
+  path: design/13_コマンドとファイルの形.md
+  tag: ''
+normative: true
+origin: 一次回答
+recorded_at: '2026-12-05T05:04:30Z'
+ref: ''
+replaced_by: ''
+reviewed: null
+roles:
+  DOC-pdn6n1mo: 前提
+  DOC-sqxgqemo: 前提
+  QA-a51pfnmv: 前提
+  QA-bt5kn3jw: 前提
+said_at: '2026-12-03T08:36:30Z'
+state: 有効
+text: |
+  失効で置き換える
+unit: 記述
+verbatim_ref: design/13_コマンドとファイルの形.md
