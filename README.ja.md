@@ -6,7 +6,7 @@
 
 定義文書（要件・仕様・設計と、作業の定義）の記述ごとに、出所と、どの回答・承認・前提から来たかを記録し、上位が改定されたときに、下位の仕様・決定を失効したものとして可視化するツールです。
 
-> 実装中です。コマンドは、まだ一部しか動きません。進め方は [design/12_実装の計画.md](design/12_実装の計画.md) にあります。
+> 実装中です。コマンド `ledger` は動きます。AI-DLCとの接続は、確認が残っています。進め方は [design/12_実装の計画.md](design/12_実装の計画.md)、確認した内容は [design/20_確認の記録.md](design/20_確認の記録.md) にあります。
 
 ## 解決したい問題
 
@@ -56,10 +56,12 @@ ledger doc add docs/design.md
 
 ```bash
 ledger ask --doc docs/design.md --text "検索の結果は投稿ごとに出すか" --premise <前提のUID>
-ledger answer --origin 承認 --to <質問のUID> --doc docs/design.md --text "A"
+ledger answer --origin 承認 --to <質問のUID> --doc docs/design.md --prompt <発言の番号> --text "A"
 ledger register --doc docs/design.md --origin 整理 --parent <回答のUID> --text "投稿ごとに一意のキーを持つ。"
 ledger import
 ```
+
+`--prompt` は、`ledger init --hooks` で入れたClaude Codeのフックが保存した、ユーザーの発言の番号です（`ledger prompts` で一覧が出ます）。フックを使わないときは、`--text <原文> --verbatim-ref <原文の出どころ>` を指定します。
 
 親の指定はAIが行い、ユーザーが `ledger approve` で承認します。親の指定が承認されていないノードは、「承認待ち」と表示されます。
 

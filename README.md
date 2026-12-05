@@ -6,7 +6,7 @@ English | [日本語](README.ja.md)
 
 A tool that records, for every statement in your definition documents (requirements, specifications, designs, and work definitions), where the statement came from and which answers, approvals, and premises it rests on. When an upstream statement is revised, it marks the downstream specifications and decisions as invalidated.
 
-> Under development. Only some of the commands work yet. See [design/12_実装の計画.md](design/12_実装の計画.md) (Japanese) for the plan.
+> Under development. The `ledger` command works; the AI-DLC connection is not fully verified yet. See [design/12_実装の計画.md](design/12_実装の計画.md) for the plan and [design/20_確認の記録.md](design/20_確認の記録.md) for what has been verified (both Japanese).
 
 ## The problem
 
@@ -56,10 +56,12 @@ Record questions and proposals, record the user's answers and approvals to them,
 
 ```bash
 ledger ask --doc docs/design.md --text "Should search results be listed per post?" --premise <premise UID>
-ledger answer --origin 承認 --to <question UID> --doc docs/design.md --text "A"
+ledger answer --origin 承認 --to <question UID> --doc docs/design.md --prompt <prompt number> --text "A"
 ledger register --doc docs/design.md --origin 整理 --parent <answer UID> --text "Each post has a unique key."
 ledger import
 ```
+
+`--prompt` is the number of a user prompt saved by the Claude Code hooks that `ledger init --hooks` installs (`ledger prompts` lists them). Without the hooks, pass `--text <verbatim text> --verbatim-ref <where the verbatim text is>` instead.
 
 The AI specifies the parents, and the user approves that specification with `ledger approve`. A node whose parents are not yet approved is shown as "承認待ち" (awaiting approval of its parents).
 
