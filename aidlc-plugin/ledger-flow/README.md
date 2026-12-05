@@ -37,6 +37,7 @@ aidlc-plugin/ledger-flow/
 
 - AI-DLC のセンサーが on であること
 - 導入先に `ledger` コマンド (ledger-flow のツール) が入っていて、`provenance/` が作ってあること
+- Claude Code で使う導入先では、`ledger init --hooks` で、ユーザーの発言を保存するフックを入れてあること (親の指定の承認・再有効化・破棄の発言を、`--prompt <発言の番号>` で指定するため。AI-DLC の監査ログに残るのは、質問への回答として述べられた発言だけです)
 - plugin とツールは同じバージョン番号でリリースする (`design/11_統合の管理.md`)
 
 試験は、リポジトリの `tests/test_aidlc_plugin.py` にあります。

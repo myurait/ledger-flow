@@ -180,6 +180,12 @@ def test_A7_3_rules_have_no_lock_or_setting_lines():
         assert needle in text
 
 
+def test_A7_3_rules_name_where_the_approving_utterance_is_taken_from():
+    text = (PLUGIN / "memory" / "rules.md").read_text(encoding="utf-8")
+    for needle in ("--prompt <発言の番号>", "ledger prompts", "ledger init --hooks", "--source <監査ログのファイル>"):
+        assert needle in text
+
+
 def test_the_two_workers_differ_only_in_their_own_name():
     def normalized(sensor_id):
         text = (PLUGIN / "tools" / f"aidlc-sensor-{sensor_id}.ts").read_text(encoding="utf-8")
