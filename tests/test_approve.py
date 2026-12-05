@@ -4,7 +4,7 @@ import pytest
 
 from ledger_flow import journal
 from ledger_flow.provenance import open_provenance
-from sample import APPROVE_REF, APPROVE_TEXT
+from sample import APPROVE_REF, APPROVE_TEXT, UTTERANCE_DOC
 from test_marks import add_statement, rewrite_fr1, snapshot
 
 
@@ -17,19 +17,19 @@ def test_A2_3_approveは親の指定の承認を保存し経緯のログにユ�
     uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
     before = len(approve_rows(sample, uid))
 
-    out = sample.ledger("approve", uid, "--text", "この親でよい", "--verbatim-ref", "ある発言")
+    out = sample.ledger("approve", uid, "--text", "この親でよい", "--source", UTTERANCE_DOC)
     assert out == uid
 
     with open_provenance(sample.store, sample.repo) as prov:
         approved = prov.node(uid).parents_approved
-        assert approved["ref"] == "ある発言"
+        assert approved["ref"] == UTTERANCE_DOC
         assert approved["at"].endswith("Z")
         assert approved["fingerprint"] == prov.fingerprint(prov.node(uid))
         assert dict(prov.node(uid).links)[u["plan"]] == prov.fingerprint(prov.node(u["plan"]))
     rows = approve_rows(sample, uid)
     assert len(rows) == before + 1
     row = rows[-1]
-    assert (row["said"], row["ref"]) == ("この親でよい", "ある発言")
+    assert (row["said"], row["ref"]) == ("この親でよい", UTTERANCE_DOC)
     assert row["before"]["parents_approved"] == {}
     assert row["after"]["parents_approved"] == approved
     assert [(entry["uid"], entry["role"], entry["text"]) for entry in row["parents"]] == [(u["plan"], "前提", "キーの列を足すマイグレーションを作る。")]
@@ -39,7 +39,7 @@ def test_A2_3_1つの発言で複数のノードを承認しUIDを1行ずつ出�
     u = sample.uids
     first = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "計画の1")
     second = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", first, "--text", "計画の2")
-    out = sample.ledger("approve", second, first, "--text", APPROVE_TEXT, "--verbatim-ref", APPROVE_REF)
+    out = sample.ledger("approve", second, first, "--text", APPROVE_TEXT, "--source", UTTERANCE_DOC)
     assert out.splitlines() == [first, second]
 
 
@@ -64,14 +64,15 @@ def test_A4_8_approveは発言の指定が足りないときエラーにする(s
     uid = sample.uids["q5"]
     assert "--prompt" in sample.ledger_error("approve", uid)
     assert "--prompt" in sample.ledger_error("approve", uid, "--text", "原文だけ")
+    assert "--source" in sample.ledger_error("approve", uid, "--text", "原文だけ")
 
 
 def test_A2_4_approveは条件に合わない指定をするとどのノードも保存せずエラーにする(sample):
     u = sample.uids
     discarded_parent = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["approval"], "--text", "破棄される親の下")
-    sample.ledger("discard", u["approval"], "--text", "破棄", "--verbatim-ref", "発言")
+    sample.ledger("discard", u["approval"], "--text", "破棄", "--source", UTTERANCE_DOC)
     discarded = sample.ledger("answer", "--origin", "一次回答", "--text", "捨てる回答")
-    sample.ledger("discard", discarded, "--text", "破棄", "--verbatim-ref", "発言")
+    sample.ledger("discard", discarded, "--text", "破棄", "--source", UTTERANCE_DOC)
     fresh = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "承認前")
 
     cases = {
@@ -82,7 +83,7 @@ def test_A2_4_approveは条件に合わない指定をするとどのノード�
     }
     for name, uids in cases.items():
         before = snapshot(sample.store)
-        error = sample.ledger_error("approve", fresh, *uids, "--text", APPROVE_TEXT, "--verbatim-ref", APPROVE_REF)
+        error = sample.ledger_error("approve", fresh, *uids, "--text", APPROVE_TEXT, "--source", UTTERANCE_DOC)
         assert error, name
         assert snapshot(sample.store) == before, name
 
@@ -95,7 +96,7 @@ def test_A2_4_approveは親が失効しているノードをエラーにする�
     assert u["q5"] in marks
 
     before = snapshot(sample.store)
-    error = sample.ledger_error("approve", u["a5"], "--text", APPROVE_TEXT, "--verbatim-ref", APPROVE_REF)
+    error = sample.ledger_error("approve", u["a5"], "--text", APPROVE_TEXT, "--source", UTTERANCE_DOC)
     assert u["q5"] in error and "失効" in error
     assert snapshot(sample.store) == before
 
@@ -116,3 +117,45 @@ def test_A2_8_承認の後に本文を改めた記述は承認待ちに戻り下
     marks, reports = sample.check()
     assert upper in {r["uid"] for r in reports if r["kind"] == "親の指定の承認待ち"}
     assert marks[lower]["reasons"][0]["cause"] == "本文の改定"
+
+
+def test_A4_8_approveとdiscardは原文が指定した文書にそのまま現れないとき何も保存せずエラーにする(sample, capsys):
+    from ledger_flow.cli import main
+
+    u = sample.uids
+    outside = sample.repo.parent / "outside.md"
+    outside.write_text("この親でよい\n", encoding="utf-8")
+    location = ["--store", str(sample.store), "--repo", str(sample.repo)]
+    cases = {
+        "文書に原文が無い": ["--text", "文書に無い文", "--source", UTTERANCE_DOC],
+        "文書が存在しない": ["--text", "この親でよい", "--source", "docs/missing.md"],
+        "文書がリポジトリの外": ["--text", "この親でよい", "--source", str(outside)],
+        "sourceもpromptも無い": ["--text", "この親でよい"],
+        "verbatim-refは引数の誤り": ["--text", "この親でよい", "--verbatim-ref", UTTERANCE_DOC],
+    }
+    for command in ("approve", "discard"):
+        for name, extra in cases.items():
+            before = snapshot(sample.store)
+            try:
+                code = main([command, u["q5"], *extra, *location])
+            except SystemExit as exit_:
+                code = exit_.code
+            capsys.readouterr()
+            assert code not in (0, None), (command, name)
+            assert snapshot(sample.store) == before, (command, name)
+
+
+def test_A4_8_approveのsourceは原文が文書にそのまま現れるとき承認し経緯のログのrefに文書のパスを保存する(sample):
+    u = sample.uids
+    uid = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
+
+    assert sample.ledger("approve", uid, "--text", "親でよい", "--source", UTTERANCE_DOC) == uid
+
+    row = approve_rows(sample, uid)[-1]
+    assert (row["said"], row["ref"]) == ("親でよい", UTTERANCE_DOC)
+    with open_provenance(sample.store, sample.repo) as prov:
+        assert prov.node(uid).parents_approved["ref"] == UTTERANCE_DOC
+
+    sample.ledger("discard", uid, "--text", "不要", "--source", UTTERANCE_DOC)
+    discard_row = [r for r in journal.read_all(sample.store) if r["op"] == "discard"][-1]
+    assert (discard_row["uid"], discard_row["said"], discard_row["ref"]) == (uid, "不要", UTTERANCE_DOC)

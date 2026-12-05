@@ -3,7 +3,7 @@ import json
 import pytest
 
 from conftest import run_git, run_ledger
-from sample import FR1_TEXT
+from sample import FR1_TEXT, UTTERANCE_DOC
 from test_marks import NEW_FR1_TEXT, rewrite_fr1, snapshot
 
 MARK_LABEL = "失効"
@@ -124,7 +124,7 @@ def test_A3_2_ノードごとに出所と印の有無と承認待ちが出る(sa
 
 def test_A3_2_破棄したノードは出所の後ろに破棄が出る(sample):
     u = sample.uids
-    sample.ledger("discard", u["a5"], "--text", "破棄", "--verbatim-ref", "発言")
+    sample.ledger("discard", u["a5"], "--text", "破棄", "--source", UTTERANCE_DOC)
     text = sample.ledger("tree", u["br1_1"], "--up")
     assert f"{u['a5']} [承認・破棄]" in text
     assert f"{u['br1_1']} [整理]" in text
@@ -173,10 +173,10 @@ def test_A3_5_親の指定の承認の出どころと時刻と承認待ちが出
     u = sample.uids
     data = json.loads(sample.ledger("show", u["a5"], "--json"))
     assert set(data["parents_approved"]) == {"ref", "at"}
-    assert data["parents_approved"]["ref"] == "試験の発言"
+    assert data["parents_approved"]["ref"] == UTTERANCE_DOC
     assert data["pending"] is False
     text = sample.ledger("show", u["a5"])
-    assert f"親の指定の承認: {data['parents_approved']['at']}（試験の発言）" in text
+    assert f"親の指定の承認: {data['parents_approved']['at']}（{UTTERANCE_DOC}）" in text
     assert "承認待ち" not in text
 
     fresh = sample.ledger("register", "--doc", "docs/plan.md", "--origin", "整理", "--parent", u["plan"], "--text", "次の計画")
@@ -250,7 +250,7 @@ def test_A3_4_文書ごとに失効と承認待ちと提案が要る仕様と承
 
 def test_A3_4_承認を破棄した補完は承認されていない補完に数えられる(sample):
     u = sample.uids
-    sample.ledger("discard", u["approval"], "--text", "破棄", "--verbatim-ref", "発言")
+    sample.ledger("discard", u["approval"], "--text", "破棄", "--source", UTTERANCE_DOC)
     by_path = {entry["path"]: entry for entry in json.loads(sample.ledger("docs", "--json"))["documents"]}
     assert by_path["docs/plan.md"]["unapproved_supplements"] == 1
     assert by_path["docs/rules.md"]["unapproved_supplements"] == 0
@@ -308,7 +308,7 @@ def test_A3_3_親が2つとも変わったノードの印の理由に親ごと�
     rules = sample.repo / "docs/rules.md"
     rules.write_text(rules.read_text(encoding="utf-8").replace("改定される親", "改定された親"), encoding="utf-8")
     sample.ledger("import")
-    sample.ledger("discard", dropped, "--text", "破棄", "--verbatim-ref", "発言")
+    sample.ledger("discard", dropped, "--text", "破棄", "--source", UTTERANCE_DOC)
 
     text = sample.ledger("show", child)
     reasons = text.split("  印:")[1]

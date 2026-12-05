@@ -18,7 +18,7 @@ import pytest
 from conftest import commit_at, run_git
 from ledger_flow import journal
 from ledger_flow.provenance import open_provenance
-from sample import Sample, ledger, tag_statement
+from sample import APPROVE_TEXT, UTTERANCE_DOC, Sample, ledger, tag_statement
 
 RECORD = "aidlc/spaces/default/intents/261013-search"
 REQ = f"{RECORD}/inception/requirements-analysis/requirements.md"
@@ -248,6 +248,7 @@ def build(repo, audit=BASE_AUDIT, files=None):
         UNITS: UNITS_BODY,
         UNITS_Q: UNITS_QUESTIONS,
         AUDIT: audit,
+        UTTERANCE_DOC: f"# 発言の記録\n\n- {APPROVE_TEXT}\n- 答え直す\n",
         **(files or {}),
     }
     for path, text in contents.items():
@@ -607,7 +608,7 @@ def test_A7_7_答え直すと直接の子に破棄の失効が移る(revised):
     new = revised.answers_to(revised.nodes()[asked])[0]
     assert new["origin"] == "承認" and u["a"] not in new["links"]
 
-    revised.sample.ledger("discard", u["a"], "--text", "答え直す", "--verbatim-ref", "発言", "--replaced-by", new["uid"])
+    revised.sample.ledger("discard", u["a"], "--text", "答え直す", "--source", UTTERANCE_DOC, "--replaced-by", new["uid"])
     marks = revised.marks()
     assert [(r["parent"], r["cause"]) for r in marks[u["unit"]]["reasons"]] == [(u["a"], "破棄")]
     assert new["uid"] not in marks

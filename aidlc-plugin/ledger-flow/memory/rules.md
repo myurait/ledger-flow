@@ -18,6 +18,7 @@
 - AI-DLC が ID を振る記述 (FR・NFR・AC・BR) も、ほかの記述と同じに登録して、UID のタグを付ける。
 - 登録・記録したノードの親の指定をユーザーに示し、承認の発言を受けて `ledger approve` を実行する。
   - `ledger approve <UID> --prompt <発言の番号>`
+  - 発言の番号が無いときは、発言の原文が残っている監査ログのファイルを指定する: `ledger approve <UID> --text <ユーザーの発言の原文> --source <監査ログのファイル>`。`ledger discard` も同じ。
 - 親を指定できない記述は、ユーザーに提案し、承認か回答の発言を `ledger answer --to <記述の UID>` で記録する。
 - 回答・承認を記録するときは、発言の原文の出どころを指定する。発言の番号 (`--prompt <発言の番号>`) か、原文と監査ログの行 (`--text <原文> --verbatim-ref <監査ログの行>`) を指定する。
 
@@ -37,4 +38,4 @@
 - 維持できないものは破棄する。ユーザーの承認の発言を受けて実行する。
   - `ledger discard <失効したノードの UID> --prompt <発言の番号>`
 - ユーザーが答え直すときは、聞き直す質問を「質問・提案を出す前」の手順で登録して、質問ファイルに足す。回答は旧い回答を指定して記録する。
-  - `ledger answer --origin 一次回答 --text <ユーザーの発言の原文> --verbatim-ref <監査ログの行> --replaces <旧い回答の UID>`
+  - `ledger answer --origin 一次回答 --text <ユーザーの発言の原文> --source <監査ログのファイル> --replaces <旧い回答の UID>`

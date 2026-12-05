@@ -5,7 +5,7 @@ import stat
 import subprocess
 
 from conftest import run_ledger
-from sample import FR1_TEXT
+from sample import FR1_TEXT, UTTERANCE_DOC
 
 MISSING = "ledgerが入っていないので、出所と因果の記録を行っていない"
 
@@ -300,8 +300,8 @@ def test_A5_6_schema_1の保存場所では保存の操作がエラーになりh
         ["answer", "--origin", "一次回答", "--text", "答え"],
         ["register", "--doc", "docs/plan.md", "--origin", "補完", "--text", "記述"],
         ["doc", "add", "docs/plan.md"],
-        ["approve", u["q5"], "--text", "x", "--verbatim-ref", "y"],
-        ["discard", u["q5"], "--text", "x", "--verbatim-ref", "y"],
+        ["approve", u["q5"], "--text", "破棄", "--source", UTTERANCE_DOC],
+        ["discard", u["q5"], "--text", "破棄", "--source", UTTERANCE_DOC],
         ["adopt", "docs/plan.md"],
         ["import"],
         ["check"],
