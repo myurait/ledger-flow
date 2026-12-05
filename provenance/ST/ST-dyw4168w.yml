@@ -10,7 +10,10 @@ location:
   tag: '[ST-dyw4168w]'
 normative: true
 origin: 補完
-parents_approved: {}
+parents_approved:
+  at: '2026-12-05T11:28:40Z'
+  fingerprint: 8G64U4r_MIyKfBRq-YYNVRaU5o_J6fNMt4E6JsQ3uS0=
+  ref: design/20_確認の記録.md
 recorded_at: '2026-12-05T09:33:49Z'
 ref: ''
 replaced_by: ''
