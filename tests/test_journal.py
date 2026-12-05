@@ -1,7 +1,7 @@
 import json
 
 from ledger_flow import journal
-from sample import APPROVE_REF, APPROVE_TEXT, ledger
+from sample import APPROVE_REF, APPROVE_TEXT, UTTERANCE_DOC, ledger
 
 ROW_FIELDS = {"ts", "clone", "op", "uid", "before", "after", "parents", "ref"}
 
@@ -50,9 +50,9 @@ def test_A2_3_approveとdiscardの行にユーザーの発言の原文と出ど�
     assert set(approve["after"]) == {"links", "parents_approved"}
     assert approve["after"]["parents_approved"]["ref"] == APPROVE_REF
 
-    sample.ledger("discard", u["approval"], "--text", "破棄してよい", "--verbatim-ref", "別の発言")
+    sample.ledger("discard", u["approval"], "--text", "破棄してよい", "--source", UTTERANCE_DOC)
     last = journal.read_all(sample.store)[-1]
-    assert (last["op"], last["uid"], last["said"], last["ref"]) == ("discard", u["approval"], "破棄してよい", "別の発言")
+    assert (last["op"], last["uid"], last["said"], last["ref"]) == ("discard", u["approval"], "破棄してよい", UTTERANCE_DOC)
     assert (last["before"]["state"], last["after"]["state"]) == ("有効", "破棄")
 
 

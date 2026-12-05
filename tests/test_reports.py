@@ -3,7 +3,7 @@ import shutil
 
 from conftest import run_git
 from ledger_flow import journal
-from sample import FR1_TEXT, Sample
+from sample import FR1_TEXT, UTTERANCE_DOC, Sample
 
 
 def snapshot(directory):
@@ -92,13 +92,13 @@ def test_A4_3_一次回答が付いた補完は承認されていない補完か
     sample.approve(answer)
     assert kinds_of(sample, "承認されていない補完") == []
 
-    sample.ledger("discard", answer, "--text", "取り消す", "--verbatim-ref", "発言")
+    sample.ledger("discard", answer, "--text", "取り消す", "--source", UTTERANCE_DOC)
     assert kinds_of(sample, "承認されていない補完") == [question]
 
 
 def test_A4_3_承認が破棄された補完は承認されていない補完に戻る(sample):
     u = sample.uids
-    sample.ledger("discard", u["approval"], "--text", "取り消す", "--verbatim-ref", "発言")
+    sample.ledger("discard", u["approval"], "--text", "取り消す", "--source", UTTERANCE_DOC)
     assert kinds_of(sample, "承認されていない補完") == [u["plan"]]
 
 
@@ -186,13 +186,13 @@ def test_A4_11_すべての保存の操作が経緯のログに行を足す(samp
     requirements.write_text(requirements.read_text(encoding="utf-8") + f"\n- 追加の記述を書き直した [{statement}]\n", encoding="utf-8")
     _, row = run_and_count("import")
     assert (row["op"], row["uid"]) == ("import", statement)
-    _, row = run_and_count("approve", statement, "--text", "親でよい", "--verbatim-ref", "発言")
+    _, row = run_and_count("approve", statement, "--text", "親でよい", "--source", UTTERANCE_DOC)
     assert (row["op"], row["uid"], row["said"]) == ("approve", statement, "親でよい")
-    _, row = run_and_count("discard", statement, "--text", "不要", "--verbatim-ref", "発言")
+    _, row = run_and_count("discard", statement, "--text", "不要", "--source", UTTERANCE_DOC)
     assert (row["op"], row["uid"], row["said"]) == ("discard", statement, "不要")
     replacement = sample.ledger("answer", "--origin", "一次回答", "--text", "答え直し")
     before = len(journal.read_all(sample.store))
-    sample.ledger("answer", "--origin", "承認", "--to", question, "--text", "B", "--replaces", answer)
+    sample.ledger("answer", "--origin", "承認", "--to", question, "--text", "B", "--source", UTTERANCE_DOC, "--replaces", answer)
     assert len(journal.read_all(sample.store)) == before + 2
     assert replacement
 

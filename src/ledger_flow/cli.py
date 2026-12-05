@@ -32,19 +32,20 @@ def _add_utterance(parser, what):
     parser.add_argument("--text", help=f"{what}の原文。--prompt と合わせると、原文の中の抜粋")
     parser.add_argument("--prompt", type=int, help="発言の置き場所の発言の番号。本文は発言の原文になる")
     parser.add_argument("--session", help="発言のセッションの識別子（既定は最も新しいセッション）")
-    parser.add_argument("--verbatim-ref", help="原文の出どころ")
+    parser.add_argument("--source", help="発言の原文が残っている文書のパス（リポジトリの中のファイル）。--text と合わせて指定する")
     _add_location(parser)
 
 
 def _utterance(args, prov):
-    text, ref = args.text, args.verbatim_ref
+    text, ref = args.text, None
     if args.prompt is not None:
-        text, source = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
-        ref = ref or source
-    elif text is None or not ref:
-        raise LedgerError("--prompt か、--text と --verbatim-ref の両方が要ります")
+        text, ref = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
+    elif text is None or not args.source:
+        raise LedgerError("--prompt か、--text と --source の両方が要ります")
     if not text.strip():
         raise LedgerError("ユーザーの発言の原文が空です。保存しません")
+    if args.source:
+        ref = records._verbatim_source(prov, args.source, text)
     return text, ref
 
 
@@ -207,6 +208,8 @@ def _run_with_provenance(args, prov):
             ref = ref or source
         elif args.text is None:
             raise LedgerError("--text か --prompt のどちらかが要ります")
+        if args.replaces and args.prompt is None and not args.source:
+            raise LedgerError("--replaces には、--prompt か --source が要ります")
         if not text.strip():
             raise LedgerError("回答・承認の本文が空です。保存しません")
         print(

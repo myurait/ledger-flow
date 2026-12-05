@@ -11,7 +11,8 @@ from ledger_flow.cli import main
 from ledger_flow.statements import split_statements
 
 APPROVE_TEXT = "親の指定でよい。"
-APPROVE_REF = "試験の発言"
+UTTERANCE_DOC = "docs/utterances.md"
+APPROVE_REF = UTTERANCE_DOC
 FIRST_REQUEST ="検索は、投稿をまとめて扱えるようにしたい。"
 FR1_TEXT = "検索の単位は投稿とする。"
 Q5_TEXT = "Q5 選択肢A: 検索結果は投稿ごとに出す。"
@@ -22,6 +23,25 @@ DOCUMENTS = {
     "docs/requirements.md": f"# 要件\n\n## 機能要件\n\n- {FR1_TEXT}\n",
     "docs/rules.md": f"# 業務ルール\n\n- {BR_TEXT}\n",
     "docs/plan.md": f"# 計画\n\n- {PLAN_TEXT}\n",
+    UTTERANCE_DOC: "# 発言の記録\n\n"
+    + "".join(
+        f"- {line}\n"
+        for line in (
+            APPROVE_TEXT,
+            "この親でよい",
+            "この計画でよい。",
+            "破棄してよい",
+            "破棄",
+            "取り消す",
+            "親でよい",
+            "不要",
+            "答え直す",
+            "答え直しの発言",
+            "B",
+            "C",
+            "答え直し",
+        )
+    ),
 }
 
 
@@ -65,7 +85,7 @@ class Sample:
 
     def approve(self, *uids):
         """uids の親の指定を、1 つの発言で承認する。標準出力の UID の並びを返す。"""
-        return self.ledger("approve", *uids, "--text", APPROVE_TEXT, "--verbatim-ref", APPROVE_REF).split()
+        return self.ledger("approve", *uids, "--text", APPROVE_TEXT, "--source", APPROVE_REF).split()
 
     def edit_node(self, uid, attributes):
         """ノードのファイルの属性を、ツールを通さずに書き換える。"""

@@ -2,13 +2,14 @@ import pytest
 
 from ledger_flow import journal
 from ledger_flow.provenance import open_provenance
+from sample import UTTERANCE_DOC
 from test_marks import snapshot
 
-REF = "ある発言"
+REF = UTTERANCE_DOC
 
 
 def discard(sample, *uids, replaced_by=None):
-    args = ["discard", *uids, "--text", "破棄してよい", "--verbatim-ref", REF]
+    args = ["discard", *uids, "--text", "破棄してよい", "--source", UTTERANCE_DOC]
     if replaced_by:
         args += ["--replaced-by", replaced_by]
     return sample.ledger(*args)
@@ -72,7 +73,7 @@ def test_A4_5_replaced_byの条件に合わない指定はどのノードも保�
     for name, (uids, target) in cases.items():
         before = snapshot(sample.store)
         error = sample.ledger_error(
-            "discard", *uids, "--text", "破棄", "--verbatim-ref", REF, "--replaced-by", target
+            "discard", *uids, "--text", "破棄", "--source", UTTERANCE_DOC, "--replaced-by", target
         )
         assert error, name
         assert snapshot(sample.store) == before, name
@@ -82,8 +83,8 @@ def test_すでに破棄したノードと存在しないUIDの破棄はエラ�
     u = sample.uids
     discard(sample, u["approval"])
     before = snapshot(sample.store)
-    assert sample.ledger_error("discard", u["approval"], "--text", "x", "--verbatim-ref", REF)
-    assert sample.ledger_error("discard", u["plan"], "QA-zzzzzzzz", "--text", "x", "--verbatim-ref", REF)
+    assert sample.ledger_error("discard", u["approval"], "--text", "破棄", "--source", UTTERANCE_DOC)
+    assert sample.ledger_error("discard", u["plan"], "QA-zzzzzzzz", "--text", "破棄", "--source", UTTERANCE_DOC)
     assert snapshot(sample.store) == before
 
 

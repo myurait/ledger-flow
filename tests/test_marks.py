@@ -4,7 +4,7 @@ import pytest
 
 from conftest import run_git, run_ledger
 from ledger_flow.provenance import open_provenance
-from sample import FR1_TEXT, Sample, tag_statement
+from sample import FR1_TEXT, UTTERANCE_DOC, Sample, tag_statement
 
 NEW_FR1_TEXT = "検索の単位は投稿グループとする。"
 
@@ -166,7 +166,7 @@ def test_A4_7_上位と下位を1回のapproveに指定すると上位から順�
 
 def test_A4_6_親が破棄されると破棄を理由にした失効になる(sample):
     u = sample.uids
-    sample.ledger("discard", u["q5"], "--text", "破棄してよい", "--verbatim-ref", "試験の発言")
+    sample.ledger("discard", u["q5"], "--text", "破棄してよい", "--source", UTTERANCE_DOC)
     marks, _ = sample.check()
     assert u["q5"] not in marks
     assert marks[u["a5"]]["reasons"][0]["parent"] == u["q5"]
@@ -295,9 +295,9 @@ def test_A2_11_原文の出どころが無い一次回答と承認を検査が�
     assert missing() == sorted([bare_answer, bare_approval])
     assert kept_answer not in missing() and kept_approval not in missing()
 
-    sample.ledger("discard", bare_answer, "--text", "破棄", "--verbatim-ref", "audit/test.md#6")
+    sample.ledger("discard", bare_answer, "--text", "破棄", "--source", UTTERANCE_DOC)
     assert missing() == [bare_approval]
-    sample.ledger("discard", bare_approval, "--text", "破棄", "--verbatim-ref", "audit/test.md#7")
+    sample.ledger("discard", bare_approval, "--text", "破棄", "--source", UTTERANCE_DOC)
     assert missing() == []
 
 

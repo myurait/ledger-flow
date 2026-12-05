@@ -10,7 +10,7 @@ from conftest import commit_at, run_git
 from ledger_flow.errors import LedgerError
 from ledger_flow.history import parse_said_at
 from ledger_flow.provenance import open_provenance
-from sample import Sample, ledger
+from sample import APPROVE_TEXT, UTTERANCE_DOC, Sample, ledger
 
 D1 = "2026-01-10T12:00:00+00:00"
 D2 = "2026-02-10T12:00:00+00:00"
@@ -78,6 +78,7 @@ def build_repo(repo):
 def history(tmp_path):
     repo = tmp_path / "repo"
     commits = build_repo(repo)
+    (repo / UTTERANCE_DOC).write_text(f"# 発言の記録\n\n- {APPROVE_TEXT}\n", encoding="utf-8")
     sample = Sample(repo, {})
     ledger("init", "--store", sample.store, "--repo", repo)
     sample.ledger("doc", "add", "docs/requirements.md")
