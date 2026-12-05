@@ -31,7 +31,7 @@ AIに仕様の決定や設計をさせると、重大な手戻りが起きます
 
 - [AI-DLC](https://github.com/awslabs/aidlc-workflows) を作り替えずに、pluginで拡張します。
 - ツリーの記録には [Doorstop](https://github.com/doorstop-dev/doorstop) を使います。
-- 既存の部品に無い働き（回答・承認の記録、孫以降までの「失効」の計算、表示、解消）だけを、コマンド `ledger` として作ります。
+- 既存の部品に無い働き（回答・承認の記録、孫以降までの「失効」の計算、表示、承認と破棄）だけを、コマンド `ledger` として作ります。
 - 「失効」の印は、表示と報告に使います。作業は止めません。
 - 手元のマシンとgitだけで動きます。外部サービスは使いません。
 - コマンドの本体は、特定のAIツールに依りません。AIツールごとに違う部分は、コマンドを起動するだけの薄い部分に分けます。
@@ -49,10 +49,10 @@ uv tool install git+https://github.com/myurait/ledger-flow@<コミット>
 ```bash
 ledger init
 ledger doc add docs/requirements.md
-ledger doc add docs/design.md --upstream docs/requirements.md
+ledger doc add docs/design.md
 ```
 
-質問・提案と、それへのユーザーの回答・承認を記録し、記述を登録します。記述の登録で返るUIDを、文書の記述の末尾にタグ（`[ST-xxxxxxxx]` の形）として付けます。
+質問・提案と、それへのユーザーの回答・承認を記録し、記述を登録します。親になるのは、指定したノード（`--to`・`--premise`・`--parent`）だけで、ツールが自動で結ぶノードはありません。記述の登録で返るUIDを、文書の記述の末尾にタグ（`[ST-xxxxxxxx]` の形）として付けます。
 
 ```bash
 ledger ask --doc docs/design.md --text "検索の結果は投稿ごとに出すか" --premise <前提のUID>
@@ -61,7 +61,13 @@ ledger register --doc docs/design.md --origin 整理 --parent <回答のUID> --t
 ledger import
 ```
 
-上位の記述を書き直したあとに検査すると、その記述を前提にした回答と、その下の記述・承認に「失効」の印が出ます。
+親の指定はAIが行い、ユーザーが `ledger approve` で承認します。親の指定が承認されていないノードは、「承認待ち」と表示されます。
+
+```bash
+ledger approve <UID>... --prompt <発言の番号>
+```
+
+上位の記述を書き直したあとに検査すると、その記述を親にしたノードと、その下のノードに「失効」の印が出ます。
 
 ```bash
 ledger check
@@ -70,7 +76,7 @@ ledger show <UID>
 ledger docs
 ```
 
-印は、ユーザーの承認を根拠にした維持か、答え直しで解消します。コマンドの一覧と条件は [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) にあります。
+失効したノードは、AIの提案とユーザーの発言を根拠に、1つずつ扱います。紐付けを維持できるノードは `ledger approve` で再有効化し、維持できないノードは `ledger discard` で破棄します。既存のノードの親を付け替えるコマンドはありません。旧いノードを破棄し、新しい親で登録し直します。コマンドの一覧と条件は [design/13_コマンドとファイルの形.md](design/13_コマンドとファイルの形.md) にあります。
 
 開発では、次の1つのコマンドで、すべての試験を実行します。
 
