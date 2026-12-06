@@ -1,0 +1,61 @@
+id: ADR-0002
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/adr/0002-drop-doorstop-dependency.md
+  anchor: ADR-0002
+parents:
+- id: OWNER-05
+  role: 前提
+  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+text: 'Doorstop依存を廃止し、軽量な独自YAMLストアへ移行する
+
+  - **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）
+
+  - **日付**: 2026-12-05（2026-12-06 承認）
+
+
+  ## コンテキスト
+
+
+  初期設計では「既存の要件管理ツールを活用し、足りない機能だけ自作する」方針から Doorstop 3.2 を採用した。しかし実装を進めた結果、Doorstop
+  の設計前提（文書階層ごとの固定親子、ファイル内本文ベースのフィンガープリント、検証時の自動フォーマット・`git add` 等）が `ledger-flow`
+  の要件とことごとく衝突した。
+
+
+  現在の実装コード（`src/ledger_flow/`）を確認すると、以下の状態になっている。
+
+
+  - `doorstop_env.py` で Doorstop の主要設定8項目をすべて無効化している。
+
+  - フィンガープリント計算（`item.stamp()`）、循環・リンク切れ検証（`tree.validate()`）、リンク更新（`item.clear()`）、カスタム検証関数（`extensions.item_validator`）のいずれも未使用で、すべて自前実装済み。
+
+  - Doorstop から得ている実機能は「1ノード1YAMLファイルの読み書き」と「SHA-256＋Base64ハッシュ（標準ライブラリ3行相当）」のみ。
+
+  - 一方で、LGPLv3ライセンスの依存（本リポジトリはMIT）、Python `<3.15` 制約、全ノードファイルへの未使用フィールド6個（`active`,
+  `normative`, `level`, `header`, `ref`, `reviewed`）の混入、`QA`/`ST` の人工的ディレクトリ分割、テスト実行時間（約66秒）の肥大化を抱えている。
+
+
+  ## 決定
+
+
+  - `doorstop` への依存を廃止する。
+
+  - `PyYAML` と Python 標準ライブラリ（`hashlib`, `pathlib`, `json`）のみで、1ノード1YAMLファイル＋追記専用JSONLログを読み書きする軽量ストア（`provenance/nodes/*.yml`）を直接実装する。
+
+
+  ## 影響
+
+
+  - 依存パッケージが最小化され、MITライセンスの純潔性とPythonバージョンの柔軟性が向上する。
+
+  - ノードYAMLから不要なDoorstop固有属性が消え、人間にもAIにも読みやすいクリーンなスキーマになる。
+
+  - `doorstop.build()` のオーバーヘッドがなくなり、CLI起動・センサー実行・テスト実行が大幅に高速化される。
+
+  - `provenance/` のスキーマバージョンを更新する（既存試作データは移行スクリプトまたは再生成で対応）。'
+recorded_at: '2026-12-06T13:28:30Z'
+verbatim_ref: ''
+replaced_by: ''
+baseline: false

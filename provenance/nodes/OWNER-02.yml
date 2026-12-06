@@ -1,0 +1,13 @@
+id: OWNER-02
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 前提となるのは上位の文章全体ではなく直接参照すべき直接関連する内容のノード。ツリーノード構造に従っていない失効機能は必要としていない。
+recorded_at: '2026-12-06T13:28:29Z'
+verbatim_ref: design/20_確認の記録.md
+replaced_by: ''
+baseline: false

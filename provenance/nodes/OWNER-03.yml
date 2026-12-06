@@ -1,0 +1,13 @@
+id: OWNER-03
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 失効は機械的に行われるが、再有効化や破棄はAIが主導し、ユーザーの承認を得て行う。親を記述できない仕様はユーザーに必ず提案する。
+recorded_at: '2026-12-06T13:28:29Z'
+verbatim_ref: design/20_確認の記録.md
+replaced_by: ''
+baseline: false
