@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ledger-flow ローカル承認UI — プロトタイプ比較ギャラリー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8f9fb,#0e1116);--surface:light-dark(#ffffff,#161b23);--panel:light-dark(#f2f4f8,#1d232e);--ink:light-dark(#141821,#e8ecf3);--sub:light-dark(#586274,#9aa5b8);--line:light-dark(#dde2eb,#2b3342);--red:light-dark(#c4281c,#ff7b6e);--red-bg:light-dark(#fdf0ee,#341817);--amber:light-dark(#9c5900,#f0b14a);--amber-bg:light-dark(#fef6e7,#2c2211);--green:light-dark(#1b7a4c,#58c98f);--green-bg:light-dark(#eaf7f0,#12291e);--blue:light-dark(#1d57c4,#73a2f7);--blue-bg:light-dark(#edf3fe,#162540);--shadow:light-dark(0 1px 3px rgba(15,23,42,.06),0 2px 8px rgba(0,0,0,.3))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto;padding:32px 24px 64px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.brand{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:6px}
+h1{margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;line-height:1.2}
+.lead{margin:8px 0 0;color:var(--sub);max-width:680px;font-size:14px}
+.controls{display:flex;gap:10px;align-items:center}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--sub);background:var(--panel)}
+.status-strip{margin-top:24px;padding:16px 20px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;justify-content:space-between;box-shadow:var(--shadow)}
+.gate{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.gate.blocked .dot{background:var(--red)}.gate.blocked{color:var(--red)}
+.gate.clear .dot{background:var(--green)}.gate.clear{color:var(--green)}
+.metrics{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--sub)}
+.metrics b{color:var(--ink);font-family:"IBM Plex Mono",monospace;margin-left:4px}
+.grid{margin-top:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.card:hover{transform:translateY(-2px);border-color:var(--blue);box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.preview{height:180px;background:var(--panel);border-bottom:1px solid var(--line);padding:16px;display:flex;align-items:center;justify-content:center}
+.preview svg{width:100%;height:100%;display:block}
+.body{padding:20px;display:flex;flex-direction:column;flex:1}
+.tag{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:500;color:var(--blue);background:var(--blue-bg);padding:3px 8px;border-radius:5px;align-self:flex-start}
+h2{margin:10px 0 6px;font-size:18px;letter-spacing:-.01em}
+.desc{margin:0;font-size:13.5px;color:var(--sub);line-height:1.6}
+.points{margin:14px 0 20px;padding:0 0 0 18px;font-size:13px;color:var(--ink);flex:1}
+.points li{margin-bottom:6px}
+.cta{display:flex;align-items:center;justify-content:center;padding:10px 16px;border-radius:8px;background:var(--ink);color:var(--surface);font-weight:600;font-size:14px;text-decoration:none;transition:opacity .15s}
+.cta:hover{opacity:.88}
+.foot-note{margin-top:28px;font-size:13px;color:var(--sub);line-height:1.7;padding:16px 20px;border-radius:10px;background:var(--panel)}
+code{font-family:"IBM Plex Mono",monospace;font-size:.9em;background:var(--surface);padding:1px 5px;border-radius:4px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">ledger-flow v0.3 · Local Decision UI</div>
+      <h1>承認・失効復旧UI プロトタイプ比較</h1>
+      <p class="lead">現行試作（全面グラフ＋詳細カード＋差分比較）の触り心地を下敷きに、用途の異なる3案をブラッシュアップしました。3案とも <code>ledger ui</code> 経由では実データを直接更新でき、単体HTMLとして開いた場合は見本シナリオで対話シミュレーションできます。</p>
+    </div>
+    <div class="controls">
+      <button class="btn" id="themeBtn">テーマ切替</button>
+    </div>
+  </header>
+
+  <section class="status-strip" id="statusStrip">
+    <div class="gate blocked" id="gateState"><span class="dot"></span><span id="gateText">接続を確認中…</span></div>
+    <div class="metrics" id="metrics"></div>
+  </section>
+
+  <main class="grid">
+    <article class="card">
+      <div class="preview">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <rect x="6" y="8" width="204" height="134" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <path d="M58 46 C82 46 82 46 106 46" stroke="var(--red)" stroke-width="2" fill="none"/>
+          <path d="M58 46 C82 46 82 96 106 96" stroke="var(--line)" stroke-width="1.5" fill="none"/>
+          <path d="M150 46 C168 46 168 68 180 68" stroke="var(--red)" stroke-dasharray="4 3" stroke-width="1.8" fill="none"/>
+          <rect x="16" y="34" width="42" height="24" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
+          <rect x="106" y="34" width="44" height="24" rx="4" fill="var(--red-bg)" stroke="var(--red)" stroke-width="1.5"/>
+          <rect x="106" y="84" width="44" height="24" rx="4" fill="var(--amber-bg)" stroke="var(--amber)" stroke-width="1.5"/>
+          <rect x="178" y="56" width="26" height="24" rx="4" fill="var(--red-bg)" stroke="var(--red)" stroke-width="1.5"/>
+          <rect x="218" y="8" width="96" height="134" rx="6" fill="var(--surface)" stroke="var(--blue)" stroke-width="1.5"/>
+          <rect x="228" y="20" width="52" height="8" rx="3" fill="var(--red)"/>
+          <rect x="228" y="36" width="76" height="24" rx="4" fill="var(--panel)"/>
+          <rect x="228" y="68" width="36" height="28" rx="4" fill="var(--red-bg)"/>
+          <rect x="268" y="68" width="36" height="28" rx="4" fill="var(--green-bg)"/>
+          <rect x="228" y="114" width="76" height="18" rx="5" fill="var(--ink)"/>
+        </svg>
+      </div>
+      <div class="body">
+        <span class="tag">PROTOTYPE A · 正統進化</span>
+        <h2>Canvas Inspector（グラフ中心）</h2>
+        <p class="desc">現行試作の「左→右の全面因果グラフ」の操作感をそのまま活かし、パン・ズーム・依存パス強調と右ドック型インスペクタへ洗練させた王道案。</p>
+        <ul class="points">
+          <li>ドラッグパン・ホイールズーム・検索で大規模グラフも迷わない</li>
+          <li>右ドック型インスペクタでグラフを隠さず親差分と提案を比較</li>
+          <li>親の付け替え（Rebind）の後継自動サジェスト＆一括確定バー</li>
+        </ul>
+        <a class="cta" href="proto-a-canvas.html" data-route="/a">案Aを開く</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="preview">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <rect x="6" y="8" width="108" height="134" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <rect x="14" y="18" width="92" height="8" rx="4" fill="var(--panel)"/>
+          <rect x="14" y="18" width="36" height="8" rx="4" fill="var(--green)"/>
+          <rect x="14" y="36" width="92" height="24" rx="5" fill="var(--red-bg)" stroke="var(--red)" stroke-width="1.5"/>
+          <rect x="14" y="66" width="92" height="22" rx="5" fill="var(--panel)"/>
+          <rect x="14" y="94" width="92" height="22" rx="5" fill="var(--amber-bg)" stroke="var(--amber)"/>
+          <rect x="122" y="8" width="192" height="58" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <path d="M168 37 L206 37 L244 37" stroke="var(--red)" stroke-width="2" fill="none"/>
+          <rect x="134" y="27" width="34" height="20" rx="4" fill="var(--panel)" stroke="var(--ink)"/>
+          <rect x="196" y="27" width="44" height="20" rx="4" fill="var(--red-bg)" stroke="var(--red)" stroke-width="1.8"/>
+          <rect x="260" y="27" width="40" height="20" rx="4" fill="var(--red-bg)" stroke="var(--red)"/>
+          <rect x="122" y="74" width="192" height="68" rx="6" fill="var(--surface)" stroke="var(--blue)" stroke-width="1.5"/>
+          <rect x="132" y="84" width="82" height="28" rx="4" fill="var(--red-bg)"/>
+          <rect x="220" y="84" width="84" height="28" rx="4" fill="var(--green-bg)"/>
+          <rect x="132" y="118" width="52" height="16" rx="4" fill="var(--blue)"/>
+          <rect x="190" y="118" width="52" height="16" rx="4" fill="var(--ink)"/>
+          <rect x="248" y="118" width="56" height="16" rx="4" fill="var(--red)"/>
+        </svg>
+      </div>
+      <div class="body">
+        <span class="tag">PROTOTYPE B · 処理速度重視</span>
+        <h2>Triage Workbench（2ペイン）</h2>
+        <p class="desc">失効ノードが複数出たとき、上流→下流のトポロジカル順キューで迷わず一気に片付けられる意思決定ワークベンチ案。</p>
+        <ul class="points">
+          <li>左キューに親優先順で未処理項目を整列＆ゲート進捗バー表示</li>
+          <li>右上に選択ノード中心の局所グラフ、右下に差分とAI推奨案</li>
+          <li>キーボード操作（<code>J/K</code>・<code>1/2/3</code>）とAI推奨一括選択</li>
+        </ul>
+        <a class="cta" href="proto-b-triage.html" data-route="/b">案Bを開く</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="preview">
+        <svg viewBox="0 0 320 150" aria-hidden="true">
+          <rect x="6" y="8" width="166" height="134" rx="6" fill="var(--surface)" stroke="var(--line)"/>
+          <rect x="16" y="18" width="70" height="8" rx="3" fill="var(--ink)"/>
+          <rect x="16" y="34" width="146" height="24" rx="4" fill="var(--panel)"/>
+          <rect x="16" y="64" width="146" height="34" rx="4" fill="var(--red-bg)" stroke="var(--red)" stroke-width="1.5"/>
+          <rect x="16" y="104" width="146" height="26" rx="4" fill="var(--amber-bg)" stroke="var(--amber)"/>
+          <rect x="180" y="8" width="134" height="134" rx="6" fill="var(--surface)" stroke="var(--blue)" stroke-width="1.5"/>
+          <path d="M214 36 L252 36" stroke="var(--red)" stroke-width="2" fill="none"/>
+          <rect x="190" y="26" width="28" height="20" rx="4" fill="var(--panel)" stroke="var(--ink)"/>
+          <rect x="248" y="26" width="54" height="20" rx="4" fill="var(--red-bg)" stroke="var(--red)"/>
+          <rect x="190" y="58" width="114" height="44" rx="4" fill="var(--panel)"/>
+          <rect x="190" y="112" width="114" height="20" rx="5" fill="var(--ink)"/>
+        </svg>
+      </div>
+      <div class="body">
+        <span class="tag">PROTOTYPE C · 仕様書ファースト</span>
+        <h2>Document-Synced Split（文書連動）</h2>
+        <p class="desc">仕様書を上から読む感覚のまま、失効箇所・未承認仮説を文書内で視覚的に識別し、右側の因果グラフと連動判断できる案。</p>
+        <ul class="points">
+          <li>文書ストリーム内で失効箇所を赤帯警告し「正の仕様」と明確分離</li>
+          <li>クリックした仕様項目に同期して右側に因果グラフと差分を展開</li>
+          <li><code>ledger context</code>（AIへ渡す正の仕様）のプレビュータブ内蔵</li>
+        </ul>
+        <a class="cta" href="proto-c-docsplit.html" data-route="/c">案Cを開く</a>
+      </div>
+    </article>
+  </main>
+
+  <div class="foot-note">
+    <strong>共通設計（v0.3）：</strong>
+    旧設計の「親の指定の承認待ち（<code>parents_approved</code>）」は撤廃し、<code>proposed</code>（提案中）・<code>active</code>（有効）・<code>invalidated</code>（失効）・<code>discarded</code>（破棄）の4状態に統一しています。親が破棄されたノードも、後継ノードへの<strong>親付け替え（Rebind）</strong>でUIDを保ったまま再有効化できます。
+  </div>
+</div>
+<script>
+const isServer = location.protocol.startsWith("http");
+if (isServer) {
+  document.querySelectorAll("a[data-route]").forEach(a => a.href = a.dataset.route);
+  fetch("/api/state").then(r => r.json()).then(d => {
+    const g = document.getElementById("gateState");
+    const t = document.getElementById("gateText");
+    if (d.gate_blocked) {
+      g.className = "gate blocked";
+      t.textContent = `ゲート遮断中（${d.name}）— 未処理の失効または提案があります`;
+    } else {
+      g.className = "gate clear";
+      t.textContent = `ゲート通過可能（${d.name}）— すべての仕様が整合しています`;
+    }
+    const c = d.counts || {};
+    document.getElementById("metrics").innerHTML =
+      `<span>有効<b>${c.active ?? 0}</b></span><span>失効<b>${c.invalidated ?? 0}</b></span><span>提案中<b>${c.proposed ?? 0}</b></span><span>破棄<b>${c.discarded ?? 0}</b></span>`;
+  }).catch(() => {
+    document.getElementById("gateText").textContent = "ローカルAPI未接続（見本シナリオで試用可能）";
+  });
+} else {
+  document.getElementById("gateText").textContent = "スタンドアロン表示（各案に見本シナリオを内蔵）";
+  document.getElementById("metrics").innerHTML =
+    `<span>見本シナリオ: 失効<b>5</b> / 提案中<b>2</b> / 有効<b>5</b> / 破棄<b>1</b></span>`;
+}
+document.getElementById("themeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+};
+</script>
+</body>
+</html>

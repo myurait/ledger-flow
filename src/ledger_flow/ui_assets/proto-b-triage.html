@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案B: Triage Workbench — ledger-flow 承認UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8f9fb,#0e1116);--surface:light-dark(#ffffff,#161b23);--panel:light-dark(#f1f3f7,#1c222d);--ink:light-dark(#141821,#e8ecf3);--on:light-dark(#ffffff,#0e1116);--sub:light-dark(#586274,#9aa5b8);--line:light-dark(#d8dee8,#2c3444);--active:light-dark(#2f3a4c,#b5bfd1);--active-bg:light-dark(#ffffff,#191f29);--proposed:light-dark(#9c5900,#f0b14a);--proposed-bg:light-dark(#fef6e7,#2c2211);--invalidated:light-dark(#c4281c,#ff7b6e);--invalidated-bg:light-dark(#fdf0ee,#351817);--discarded:light-dark(#647082,#8c96a8);--discarded-bg:light-dark(#eef1f5,#1f242e);--blue:light-dark(#1d57c4,#73a2f7);--blue-bg:light-dark(#edf3fe,#162540);--green:light-dark(#1b7a4c,#58c98f);--green-bg:light-dark(#eaf7f0,#12291e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.h-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:17px;letter-spacing:-.01em}
+.proto-nav{display:flex;gap:4px;background:var(--panel);padding:3px;border-radius:8px;border:1px solid var(--line)}
+.proto-nav a{font-size:12px;font-weight:500;padding:4px 9px;border-radius:6px;color:var(--sub);text-decoration:none}
+.proto-nav a.cur{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.h-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font:inherit;font-size:12.5px;font-weight:500;padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--panel)}
+.btn.blue{background:var(--blue-bg);color:var(--blue);border-color:color-mix(in srgb,var(--blue) 35%,transparent);font-weight:600}
+.main{flex:1;display:grid;grid-template-columns:360px 1fr;overflow:hidden}
+@media(max-width:900px){.main{grid-template-columns:1fr;grid-template-rows:38vh 1fr}}
+.queue-pane{background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.q-head{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+.prog-row{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:6px}
+.prog-bar{height:7px;border-radius:999px;background:var(--line);overflow:hidden}
+.prog-fill{height:100%;background:var(--green);transition:width .25s ease}
+.q-filters{display:flex;gap:6px;margin-top:10px;align-items:center}
+.q-filters button{font:inherit;font-size:12px;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--sub);cursor:pointer}
+.q-filters button[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink);font-weight:600}
+.q-list{flex:1;overflow-y:auto;padding:8px}
+.q-item{width:100%;text-align:left;font:inherit;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:9px 11px;margin-bottom:7px;cursor:pointer;display:block;transition:background .12s,border-color .12s}
+.q-item:hover{background:var(--panel)}
+.q-item.cur{background:var(--cb);border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 20%,transparent)}
+.qi-top{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.qi-ord{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--sub);background:var(--panel);padding:1px 5px;border-radius:4px}
+.qi-uid{font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;color:var(--ink)}
+.qi-st{font-size:11px;font-weight:700;color:var(--c);margin-left:auto}
+.qi-txt{font-size:12.5px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qi-foot{margin-top:5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px}
+.pill{padding:1px 7px;border-radius:5px;font-weight:600}
+.pill.ai{background:var(--blue-bg);color:var(--blue)}
+.pill.picked{background:var(--green-bg);color:var(--green)}
+.pill.wait{background:var(--panel);color:var(--sub)}
+.work-pane{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.mini-graph-wrap{height:230px;min-height:170px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;overflow:auto;padding:12px}
+.mg-label{position:sticky;left:0;top:0;font-size:11.5px;font-weight:600;color:var(--sub);display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;z-index:2}
+.mg-svg{display:block}
+g.mn{cursor:pointer}
+.mnb{height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:8px;padding:6px 9px;font-size:11.5px;line-height:1.35;color:var(--ink);overflow:hidden}
+.mnb.focus{border-width:2.6px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 24%,transparent)}
+.mnb.discarded{border-style:dashed;opacity:.75}
+path.me{fill:none;stroke:var(--line);stroke-width:1.6}
+path.me.cause{stroke:var(--invalidated);stroke-width:2.3}
+path.me.carry{stroke:var(--invalidated);stroke-dasharray:5 4;stroke-width:1.7}
+.detail-pane{flex:1;overflow-y:auto;padding:18px 24px}
+.d-card{max-width:860px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dc-head{padding:12px 18px;background:var(--cb);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dc-head .uid{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:13px}
+.dc-head .st{font-weight:700;font-size:12.5px;color:var(--c)}
+.dc-head .loc{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--sub);margin-left:auto}
+.dc-body{padding:16px 18px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--sub);margin:14px 0 5px}
+.lbl:first-child{margin-top:0}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 13px;font-size:14.5px;line-height:1.7;white-space:pre-wrap}
+.diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:720px){.diff-grid{grid-template-columns:1fr}}
+.diff-col{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.6}
+.diff-col .cap{font-size:11px;font-weight:600;color:var(--sub);margin-bottom:4px}
+del{background:var(--invalidated-bg);color:var(--invalidated);text-decoration:line-through;padding:0 2px;border-radius:2px}
+ins{background:var(--green-bg);color:var(--green);text-decoration:none;padding:0 2px;border-radius:2px}
+.ai-banner{margin-top:12px;padding:12px 14px;border-radius:9px;background:var(--blue-bg);border:1px solid color-mix(in srgb,var(--blue) 35%,transparent);font-size:13.5px}
+.ai-banner strong{color:var(--blue);font-size:12.5px;display:block;margin-bottom:3px}
+.rebind-row{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:13px}
+.rebind-row select{flex:1;min-width:220px;font:inherit;font-size:13px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.dc-actions{padding:14px 18px;border-top:1px solid var(--line);background:var(--bg);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act{font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.act kbd{font-family:"IBM Plex Mono",monospace;font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--panel);color:var(--sub)}
+.act[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
+.act[aria-pressed=true] kbd{background:color-mix(in srgb,var(--on) 20%,transparent);color:var(--on)}
+.nav-keys{margin-left:auto;font-size:12px;color:var(--sub)}
+footer.dock{background:var(--ink);color:var(--on);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.dock-sum{font-size:13.5px;margin-right:auto}
+.dock-warn{color:#ffd166;font-size:12.5px}
+.dock-input{font:inherit;font-size:12.5px;padding:6px 10px;border-radius:7px;border:1px solid color-mix(in srgb,var(--on) 30%,transparent);background:color-mix(in srgb,var(--on) 10%,transparent);color:var(--on);width:220px}
+.dock-btn{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:7px;border:1px solid color-mix(in srgb,var(--on) 40%,transparent);background:transparent;color:var(--on);cursor:pointer}
+.dock-btn.commit{background:var(--on);color:var(--ink);border-color:var(--on)}
+.dock-btn:disabled{opacity:.4;cursor:not-allowed}
+.toast{position:fixed;right:20px;bottom:68px;background:var(--ink);color:var(--on);padding:10px 16px;border-radius:9px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:20;opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="h-left">
+      <h1>Triage Workbench <span style="font-size:12px;font-weight:500;color:var(--sub)">案B</span></h1>
+      <nav class="proto-nav" id="protoNav">
+        <a href="index.html" data-r="/">比較</a>
+        <a href="proto-a-canvas.html" data-r="/a">案A: グラフ中心</a>
+        <a href="proto-b-triage.html" data-r="/b" class="cur">案B: トリアージ</a>
+        <a href="proto-c-docsplit.html" data-r="/c">案C: 文書連動</a>
+      </nav>
+    </div>
+    <div class="h-right">
+      <button class="btn blue" id="adoptAllAi">AI推奨案を一括選択</button>
+      <button class="btn" id="modeToggle">見本に切替</button>
+      <button class="btn" id="themeBtn">テーマ</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="queue-pane">
+      <div class="q-head">
+        <div class="prog-row"><span id="progTitle">トリアージ進捗</span><span id="progNum" style="font-family:'IBM Plex Mono',monospace"></span></div>
+        <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        <div class="q-filters" id="qFilters">
+          <button data-f="todo" aria-pressed="true">要判断のみ</button>
+          <button data-f="all" aria-pressed="false">全ノード</button>
+        </div>
+      </div>
+      <div class="q-list" id="qList"></div>
+    </section>
+
+    <section class="work-pane">
+      <div class="mini-graph-wrap">
+        <div class="mg-label">
+          <span id="mgTitle">因果サブグラフ（選択ノードの上流・下流）</span>
+          <button class="btn" id="toggleFullGraph" style="padding:3px 9px;font-size:11.5px">全体グラフを表示</button>
+        </div>
+        <div id="mgStage"></div>
+      </div>
+      <div class="detail-pane" id="detailPane"></div>
+    </section>
+  </div>
+
+  <footer class="dock">
+    <div class="dock-sum" id="dockSum">左のキュー（上流→下流順）から順に判断してください。</div>
+    <input class="dock-input" id="reasonInput" placeholder="確定メモ（任意）">
+    <button class="dock-btn" id="clearBtn">選択解除</button>
+    <button class="dock-btn commit" id="commitBtn" disabled>選択した判断を確定</button>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SAMPLE_STATE = {
+  name: "見本プロジェクト（AI-DLC 仕様巻き戻りシナリオ）",
+  gate_blocked: true,
+  nodes: [
+    { uid:"REQ-00", kind:"answer", origin:"一次回答", status:"active", effective_status:"active", text:"SNS投稿の検索機能を作る。関連する連投（スレッド）をまとめて探せるようにしたい。", path:"docs/intent.md", line:4, recorded_at:"2026-12-01T09:00:00Z", parents:[], children:["FR1"], mark:null, proposal:null },
+    { uid:"FR1", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"検索の単位は投稿グループ（スレッド単位）とする。グループ内のいずれかの投稿が一致すればグループ単位で結果を返す。", path:"docs/requirements.md", line:12, recorded_at:"2026-12-01T09:10:00Z", parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"SNS投稿検索"}], children:["Q5","A5","AC1.1","SPEC-rate-01"], mark:null, proposal:null },
+    { uid:"Q5", kind:"question", origin:"補完", status:"active", effective_status:"invalidated", text:"検索結果の表示形式はどれにしますか？\nA. 投稿ごとに1件として一覧表示\nB. 投稿日時で折りたたんで表示", path:"docs/design-questions.md", line:8, recorded_at:"2026-12-02T10:00:00Z", parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"検索の単位は投稿グループとする。"}], children:["A5"], mark:{uid:"Q5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一の投稿とする。",current_text:"検索の単位は投稿グループ（スレッド単位）とする。グループ内のいずれかの投稿が一致すればグループ単位で結果を返す。"}]}, proposal:{action:"破棄",text:"FR1が投稿グループ単位へ改定されたため、単一投稿前提の選択肢A/Bは崩壊しています。破棄して再質問を推奨します。"} },
+    { uid:"A5", kind:"answer", origin:"承認", status:"active", effective_status:"invalidated", text:"A（投稿ごとに1件として一覧表示）", path:"docs/design-questions.md", line:15, recorded_at:"2026-12-02T10:05:00Z", parents:[{uid:"Q5",role:"対象",origin:"補完",status:"invalidated",text:"表示形式の質問"},{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"投稿グループ単位"}], children:["BR1.1"], mark:{uid:"A5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一の投稿とする。",current_text:"検索の単位は投稿グループ（スレッド単位）とする。グループ内のいずれかの投稿が一致すればグループ単位で結果を返す。"}]}, proposal:{action:"破棄",text:"前提のFR1改定および質問Q5の破棄に伴い維持できません。破棄を推奨します。"} },
+    { uid:"AC1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索クエリは2文字以上の日本語・英数字を受け付け、500ms以内に応答すること。", path:"docs/requirements.md", line:22, recorded_at:"2026-12-02T10:10:00Z", parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"投稿グループ単位"}], children:["PLAN-02"], mark:{uid:"AC1.1",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一の投稿とする。",current_text:"検索の単位は投稿グループ（スレッド単位）とする。グループ内のいずれかの投稿が一致すればグループ単位で結果を返す。"}]}, proposal:{action:"再有効化",text:"クエリ文字数と500ms目標は検索単位の変更後もそのまま有効です。再有効化を推奨します。"} },
+    { uid:"BR1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索結果のページネーションは投稿IDの昇順カーソルで行う。", path:"docs/rules.md", line:10, recorded_at:"2026-12-02T11:00:00Z", parents:[{uid:"A5",role:"前提",origin:"承認",status:"invalidated",text:"A"}], children:["PLAN-01"], mark:{uid:"BR1.1",direct:false,reasons:[]}, proposal:{action:"破棄",text:"上位のA5が破棄対象のため、投稿ID基準のページネーションは破棄しグループID基準へ再設計します。"} },
+    { uid:"PLAN-01", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"postsテーブルにカーソル用複合インデックス (created_at, post_id) を追加する。", path:"docs/plan.md", line:8, recorded_at:"2026-12-03T09:00:00Z", parents:[{uid:"BR1.1",role:"前提",origin:"整理",status:"invalidated",text:"ページネーション"}], children:[], mark:{uid:"PLAN-01",direct:false,reasons:[]}, proposal:{action:"破棄",text:"BR1.1の破棄に伴い不要です。グループ向けインデックスへ差し替えます。"} },
+    { uid:"PLAN-02", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索APIのP95レイテンシ500msを検証する負荷テストをCIに組み込む。", path:"docs/plan.md", line:15, recorded_at:"2026-12-03T09:10:00Z", parents:[{uid:"AC1.1",role:"前提",origin:"整理",status:"invalidated",text:"500ms以内"}], children:[], mark:{uid:"PLAN-02",direct:false,reasons:[]}, proposal:{action:"再有効化",text:"親のAC1.1を再有効化すれば、負荷テスト計画もそのまま維持できます。"} },
+    { uid:"SPEC-key-seq", kind:"spec", origin:"整理", status:"discarded", effective_status:"discarded", text:"投稿キーはDBの自動採番連番（BIGINT）とする。", path:"docs/rules.md", line:24, recorded_at:"2026-12-02T11:30:00Z", parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"SNS検索"}], children:["SPEC-idx-key"], mark:null, proposal:null, discard:{reason:"UUIDv7へ変更",at:"2026-12-04T16:00:00Z",replaced_by:"SPEC-key-uuid"} },
+    { uid:"SPEC-key-uuid", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"投稿およびグループの主キーは時系列ソート可能なUUIDv7とする。", path:"docs/rules.md", line:28, recorded_at:"2026-12-04T16:00:00Z", parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"SNS検索"}], children:[], mark:null, proposal:null },
+    { uid:"SPEC-idx-key", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"外部公開APIのURLパスには主キーをそのまま使用する。", path:"docs/rules.md", line:34, recorded_at:"2026-12-02T12:00:00Z", parents:[{uid:"SPEC-key-seq",role:"前提",origin:"整理",status:"discarded",text:"連番キー",replaced_by:"SPEC-key-uuid"}], children:[], mark:{uid:"SPEC-idx-key",direct:true,reasons:[{parent:"SPEC-key-seq",role:"前提",cause:"parent_discarded",cause_label:"親の破棄",recorded_text:"投稿キーはDBの自動採番連番（BIGINT）とする。",current_text:"投稿キーはDBの自動採番連番（BIGINT）とする。"}]}, proposal:{action:"親付け替え",suggested_parents:["SPEC-key-uuid"],text:"旧親 SPEC-key-seq の後継 SPEC-key-uuid へ親を付け替えることで、UIDを保ったまま維持できます。"} },
+    { uid:"SPEC-batch-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索インデックスの再構築バッチは毎日午前3時（JST）に自動実行する。", path:"docs/plan.md", line:22, recorded_at:"2026-12-05T11:00:00Z", parents:[], children:[], mark:null, proposal:{action:"承認",text:"ユーザー発言に無い運用時刻をAIが仮置きしました。承認しますか？"} },
+    { uid:"SPEC-rate-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索APIのレート制限は1ユーザーあたり60リクエスト/分とする。", path:"docs/requirements.md", line:30, recorded_at:"2026-12-05T11:05:00Z", parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"投稿グループ単位"}], children:[], mark:null, proposal:{action:"承認",text:"負荷保護のため暫定値を補完しました。採用するか承認してください。"} }
+  ]
+};
+
+const IS_SERVER = location.protocol.startsWith("http");
+if (IS_SERVER) document.querySelectorAll("#protoNav a[data-r]").forEach(a => a.href = a.dataset.r);
+
+const ST_LABEL = { active:"有効", proposed:"提案中", invalidated:"失効", discarded:"破棄" };
+const ST_COL = { active:"--active", proposed:"--proposed", invalidated:"--invalidated", discarded:"--discarded" };
+const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", discard:"破棄" };
+const AI_TO_ACT = { "承認":"approve", "再有効化":"revalidate", "親付け替え":"rebind", "破棄":"discard" };
+
+let useSample = !IS_SERVER;
+let state = structuredClone(SAMPLE_STATE);
+let U = {}, filterMode = "todo", focus = null, showFull = false;
+let selections = {};
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clip = (t, n = 48) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
+
+function diffHtml(a, b) {
+  a = String(a || ""); b = String(b || "");
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return [
+    esc(a.slice(0, i)) + "<del>" + esc(a.slice(i, a.length - j)) + "</del>" + esc(a.slice(a.length - j)),
+    esc(b.slice(0, i)) + "<ins>" + esc(b.slice(i, b.length - j)) + "</ins>" + esc(b.slice(b.length - j))
+  ];
+}
+
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+function depthMap() {
+  const d = {}, seen = new Set();
+  const getD = id => {
+    if (id in d) return d[id];
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => U[x]);
+    d[id] = ps.length ? 1 + Math.max(...ps.map(getD)) : 0;
+    return d[id];
+  };
+  state.nodes.forEach(n => getD(n.uid));
+  return d;
+}
+
+function queueItems() {
+  const d = depthMap();
+  const list = state.nodes.filter(n => filterMode === "all" || n.effective_status === "invalidated" || n.effective_status === "proposed");
+  // Sort upstream-first (invalidated direct -> invalidated cascade -> proposed -> rest)
+  const prio = n => n.effective_status === "invalidated" ? (n.mark?.direct ? 0 : 1) : n.effective_status === "proposed" ? 2 : 3;
+  return list.sort((a, b) => (d[a.uid] - d[b.uid]) || (prio(a) - prio(b)) || a.uid.localeCompare(b.uid));
+}
+
+function defaultRebindTarget(n) {
+  const discardedP = n.parents.filter(p => U[p.uid]?.effective_status === "discarded");
+  const active = state.nodes.filter(x => x.uid !== n.uid && x.effective_status === "active");
+  return n.proposal?.suggested_parents?.[0] || discardedP.map(p => U[p.uid]?.discard?.replaced_by).find(Boolean) || active[0]?.uid || "";
+}
+
+function renderQueue() {
+  const allTodo = state.nodes.filter(n => n.effective_status === "invalidated" || n.effective_status === "proposed");
+  const pickedTodo = allTodo.filter(n => selections[n.uid]).length;
+  const pct = allTodo.length ? Math.round((pickedTodo / allTodo.length) * 100) : 100;
+  $("#progTitle").textContent = allTodo.length === 0 ? "ゲート通過可能（未処理 0件）" : `要判断キュー（上流→下流順）`;
+  $("#progNum").textContent = allTodo.length ? `${pickedTodo} / ${allTodo.length} 選択済` : "CLEAR";
+  $("#progFill").style.width = pct + "%";
+
+  const items = queueItems();
+  if (!focus || !items.some(x => x.uid === focus)) focus = items[0]?.uid || state.nodes[0]?.uid || null;
+
+  $("#qList").innerHTML = items.length ? items.map((n, idx) => {
+    const st = n.effective_status, col = ST_COL[st] || "--active";
+    const sel = selections[n.uid];
+    const blockedParent = n.parents.find(p => U[p.uid]?.effective_status === "invalidated" && !selections[p.uid]);
+    return `<button class="q-item${focus === n.uid ? " cur" : ""}" data-uid="${esc(n.uid)}" style="--c:var(${col});--cb:var(${col}-bg)">
+      <div class="qi-top"><span class="qi-ord">#${idx + 1}</span><span class="qi-uid">${esc(n.uid)}</span><span class="qi-st">${ST_LABEL[st]}</span></div>
+      <div class="qi-txt">${esc(clip(n.text, 64))}</div>
+      <div class="qi-foot">
+        ${n.proposal ? `<span class="pill ai">AI推奨: ${esc(n.proposal.action)}</span>` : ""}
+        ${sel ? `<span class="pill picked">✓ ${ACT_LABEL[sel.action]}</span>` : ""}
+        ${blockedParent && !sel ? `<span class="pill wait">親 ${esc(blockedParent.uid)} の判断待ち</span>` : ""}
+      </div>
+    </button>`;
+  }).join("") : `<div style="padding:24px;text-align:center;color:var(--sub);font-size:13px">未処理の失効・提案ノードはありません。<br>すべての仕様が整合しています。</div>`;
+}
+
+function renderMiniGraph() {
+  if (!focus || !U[focus]) { $("#mgStage").innerHTML = ""; return; }
+  let subset;
+  if (showFull) {
+    subset = state.nodes;
+    $("#mgTitle").textContent = "全体因果グラフ（クリックで対象切替）";
+    $("#toggleFullGraph").textContent = "局所グラフに戻す";
+  } else {
+    const ids = new Set([focus]);
+    const up = [focus], down = [focus];
+    while (up.length) { const c = up.pop(); (U[c]?.parents || []).forEach(p => { if (U[p.uid] && !ids.has(p.uid)) { ids.add(p.uid); up.push(p.uid); } }); }
+    while (down.length) { const c = down.pop(); (U[c]?.children || []).forEach(k => { if (U[k] && !ids.has(k)) { ids.add(k); down.push(k); } }); }
+    subset = state.nodes.filter(n => ids.has(n.uid));
+    $("#mgTitle").textContent = `因果サブグラフ（${focus} の上流・下流 ${subset.length}ノード）`;
+    $("#toggleFullGraph").textContent = "全体グラフを表示";
+  }
+  const subIds = new Set(subset.map(n => n.uid));
+  const d = {}, seen = new Set();
+  const getD = id => {
+    if (id in d) return d[id]; if (seen.has(id)) return 0; seen.add(id);
+    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => subIds.has(x));
+    d[id] = ps.length ? 1 + Math.max(...ps.map(getD)) : 0; return d[id];
+  };
+  subset.forEach(n => getD(n.uid));
+  const cols = []; subset.forEach(n => (cols[d[n.uid]] = cols[d[n.uid]] || []).push(n));
+  const NW = 176, NH = 60, GX = 46, GY = 12, PAD = 8;
+  const pmap = {};
+  cols.forEach((c, k) => c.forEach((n, i) => pmap[n.uid] = { x: PAD + k * (NW + GX), y: PAD + i * (NH + GY) }));
+  const w = PAD * 2 + Math.max(1, cols.length) * (NW + GX) - GX;
+  const h = PAD * 2 + Math.max(1, ...cols.map(c => c.length)) * (NH + GY) - GY;
+  let edges = "", boxes = "";
+  for (const n of subset) for (const p of n.parents) {
+    const a = pmap[p.uid], b = pmap[n.uid]; if (!a || !b) continue;
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+    const isCause = n.mark && n.mark.reasons.some(r => r.parent === p.uid);
+    const isCarry = !isCause && n.mark && U[p.uid] && (U[p.uid].effective_status === "invalidated" || U[p.uid].effective_status === "discarded");
+    edges += `<path class="me${isCause ? " cause" : isCarry ? " carry" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+  }
+  for (const n of subset) {
+    const p = pmap[n.uid], st = n.effective_status, col = ST_COL[st] || "--active";
+    const sel = selections[n.uid];
+    boxes += `<g class="mn" data-uid="${esc(n.uid)}" transform="translate(${p.x} ${p.y})"><foreignObject width="${NW}" height="${NH}"><div xmlns="http://www.w3.org/1999/xhtml" class="mnb ${st}${focus === n.uid ? " focus" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div style="display:flex;justify-content:space-between;font-size:10.5px"><span style="font-family:'IBM Plex Mono',monospace;color:var(--sub)">${esc(n.uid)}</span><strong style="color:var(--c)">${ST_LABEL[st]}${sel ? " ✓" : ""}</strong></div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${esc(clip(n.text, 24))}</div></div></foreignObject></g>`;
+  }
+  $("#mgStage").innerHTML = `<svg class="mg-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${edges}${boxes}</svg>`;
+}
+
+function renderDetail() {
+  const pane = $("#detailPane");
+  if (!focus || !U[focus]) { pane.innerHTML = ""; return; }
+  const n = U[focus], st = n.effective_status, col = ST_COL[st] || "--active";
+  const sel = selections[n.uid];
+  const discardedP = n.parents.filter(p => U[p.uid]?.effective_status === "discarded");
+  const activeCands = state.nodes.filter(x => x.uid !== n.uid && x.effective_status === "active");
+  const chosenRebind = sel?.action === "rebind" ? (sel.parents?.[0] || defaultRebindTarget(n)) : defaultRebindTarget(n);
+
+  let body = `<div class="lbl">${esc(n.origin || "導入前")} · ${esc(n.kind)}</div><div class="box">${esc(n.text)}</div>`;
+  if (n.mark && n.mark.reasons.length) {
+    for (const r of n.mark.reasons) {
+      body += `<div class="lbl">変更された親: ${esc(r.parent)}（${esc(r.role)} / ${esc(r.cause_label)}）</div>`;
+      if (r.cause === "parent_revised") {
+        const [a, b] = diffHtml(r.recorded_text, r.current_text);
+        body += `<div class="diff-grid"><div class="diff-col"><div class="cap">記録時点の親本文</div>${a}</div><div class="diff-col"><div class="cap">現在の親本文</div>${b}</div></div>`;
+      } else {
+        body += `<div class="box" style="border-color:var(--invalidated);background:var(--invalidated-bg)">親ノード <strong>${esc(r.parent)}</strong> は破棄されています。</div>`;
+      }
+    }
+  } else if (st === "invalidated") {
+    body += `<div class="lbl">失効理由</div><div class="box" style="background:var(--invalidated-bg);border-color:var(--invalidated)">上位ノードの失効が連鎖しています。左キューの上位項目とあわせて再有効化または破棄を選択してください。</div>`;
+  }
+
+  if (n.proposal) {
+    body += `<div class="ai-banner"><strong>AI推奨アクション: ${esc(n.proposal.action)}</strong>${esc(n.proposal.text)}</div>`;
+  }
+
+  if (st === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind")) {
+    body += `<div class="rebind-row"><strong>親の付け替え先:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 44))}</option>`).join("")}</select></div>`;
+  }
+
+  let actions = "";
+  if (st === "proposed") {
+    actions = mkAct(n.uid, "approve", "承認して有効化", "--green", "1") + mkAct(n.uid, "discard", "却下・破棄", "--invalidated", "3");
+  } else if (st === "invalidated") {
+    if (!discardedP.length) actions += mkAct(n.uid, "revalidate", "再有効化", "--green", "1");
+    actions += mkAct(n.uid, "rebind", "親付け替え", "--blue", "2") + mkAct(n.uid, "discard", "破棄", "--invalidated", "3");
+  } else if (st === "active") {
+    actions = mkAct(n.uid, "discard", "破棄", "--invalidated", "3");
+  }
+
+  pane.innerHTML = `<div class="d-card">
+    <div class="dc-head" style="--c:var(${col});--cb:var(${col}-bg)"><span class="st">${ST_LABEL[st]}</span><span class="uid">${esc(n.uid)}</span><span class="loc">${esc(n.path || "")}${n.line ? ":" + n.line : ""}</span></div>
+    <div class="dc-body">${body}</div>
+    ${actions ? `<div class="dc-actions">${actions}<span class="nav-keys">ショートカット: J/K 移動 · 1/2/3 選択</span></div>` : ""}
+  </div>`;
+}
+
+function mkAct(uid, act, label, colVar, key) {
+  const pressed = selections[uid]?.action === act;
+  return `<button class="act" data-act="${act}" data-uid="${esc(uid)}" style="--c:var(${colVar})" aria-pressed="${pressed}"><kbd>${key}</kbd>${label}</button>`;
+}
+
+function renderDock() {
+  const entries = Object.entries(selections);
+  const warnings = [];
+  for (const [uid, s] of entries) {
+    if (s.action === "revalidate") {
+      for (const p of (U[uid]?.parents || [])) {
+        if (U[p.uid]?.effective_status === "invalidated" && !["revalidate", "rebind"].includes(selections[p.uid]?.action)) {
+          warnings.push(`${uid} を再有効化するには親 ${p.uid} も再有効化してください`);
+        }
+      }
+    }
+  }
+  const counts = {}; entries.forEach(([, s]) => counts[s.action] = (counts[s.action] || 0) + 1);
+  const sum = Object.entries(counts).map(([k, v]) => `${ACT_LABEL[k]} ${v}件`).join(" / ");
+  $("#dockSum").innerHTML = warnings.length
+    ? `<span class="dock-warn">⚠ ${esc(warnings[0])}</span>`
+    : entries.length ? `選択中: <strong>${esc(sum)}</strong>` : "左のキュー（上流→下流順）から順に判断してください。";
+  $("#commitBtn").disabled = entries.length === 0 || warnings.length > 0;
+  $("#modeToggle").textContent = useSample ? (IS_SERVER ? "実データに戻る" : "見本をリセット") : "見本シナリオ";
+}
+
+function renderAll() {
+  U = Object.fromEntries(state.nodes.map(n => [n.uid, n]));
+  renderQueue();
+  renderMiniGraph();
+  renderDetail();
+  renderDock();
+}
+
+function pickAction(uid, act, autoAdvance = false) {
+  const n = U[uid]; if (!n) return;
+  if (selections[uid]?.action === act) delete selections[uid];
+  else if (act === "rebind") {
+    const selEl = $("#rebindSelect");
+    const target = selEl ? selEl.value : defaultRebindTarget(n);
+    selections[uid] = { action: "rebind", parents: target ? [target] : [] };
+  } else selections[uid] = { action: act };
+  if (autoAdvance && selections[uid]) {
+    const items = queueItems();
+    const idx = items.findIndex(x => x.uid === uid);
+    if (idx >= 0 && idx + 1 < items.length) focus = items[idx + 1].uid;
+  }
+  renderAll();
+}
+
+function simulateLocally(actions) {
+  for (const a of actions) {
+    const n = U[a.uid]; if (!n) continue;
+    if (a.action === "approve" || a.action === "revalidate") { n.status = "active"; n.effective_status = "active"; n.mark = null; }
+    else if (a.action === "rebind") {
+      n.parents = (a.parents || []).map(pid => ({ uid: pid, role: "前提", origin: U[pid]?.origin || "", status: "active", text: U[pid]?.text || "" }));
+      n.status = "active"; n.effective_status = "active"; n.mark = null;
+    } else if (a.action === "discard") {
+      n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
+      n.discard = { reason: a.reason || "シミュレーションで破棄", at: new Date().toISOString(), replaced_by: "" };
+    }
+  }
+  state.nodes.forEach(n => n.children = []);
+  state.nodes.forEach(n => n.parents.forEach(p => { if (U[p.uid]) U[p.uid].children.push(n.uid); }));
+}
+
+async function commitSelections() {
+  const reason = $("#reasonInput").value.trim();
+  const actions = Object.entries(selections).map(([uid, s]) => ({ uid, action: s.action, parents: s.parents || [], reason }));
+  if (!actions.length) return;
+  if (!useSample && IS_SERVER) {
+    const res = await fetch("/api/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
+    const data = await res.json();
+    if (!res.ok) { toast("エラー: " + (data.error || "確定失敗")); return; }
+    state = data.state; selections = {}; $("#reasonInput").value = "";
+    renderAll(); toast(`${data.applied.length} 件の判断を確定・保存しました`);
+  } else {
+    simulateLocally(actions); selections = {}; $("#reasonInput").value = "";
+    renderAll(); toast(`${actions.length} 件の判断を適用しました（見本シミュレーション）`);
+  }
+}
+
+async function loadState() {
+  if (!useSample && IS_SERVER) {
+    try {
+      const res = await fetch("/api/state");
+      if (res.ok) { state = await res.json(); selections = {}; focus = null; renderAll(); return; }
+    } catch {}
+  }
+  state = structuredClone(SAMPLE_STATE); selections = {}; focus = null; renderAll();
+}
+
+document.addEventListener("click", async e => {
+  const qi = e.target.closest(".q-item, g.mn");
+  if (qi) { focus = qi.dataset.uid; renderAll(); return; }
+  const fb = e.target.closest("#qFilters button");
+  if (fb) {
+    filterMode = fb.dataset.f;
+    document.querySelectorAll("#qFilters button").forEach(b => b.setAttribute("aria-pressed", b === fb));
+    renderAll(); return;
+  }
+  const ab = e.target.closest(".act");
+  if (ab) { pickAction(ab.dataset.uid, ab.dataset.act, false); return; }
+  if (e.target.id === "adoptAllAi") {
+    for (const n of state.nodes) {
+      if ((n.effective_status === "invalidated" || n.effective_status === "proposed") && n.proposal) {
+        const act = AI_TO_ACT[n.proposal.action];
+        if (!act) continue;
+        selections[n.uid] = act === "rebind" ? { action: "rebind", parents: [defaultRebindTarget(n)].filter(Boolean) } : { action: act };
+      }
+    }
+    renderAll(); toast("AI推奨案をすべて選択しました。差分を確認のうえ確定してください。");
+  } else if (e.target.id === "toggleFullGraph") { showFull = !showFull; renderMiniGraph(); }
+  else if (e.target.id === "clearBtn") { selections = {}; renderAll(); }
+  else if (e.target.id === "commitBtn") await commitSelections();
+  else if (e.target.id === "themeBtn") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  else if (e.target.id === "modeToggle") { useSample = IS_SERVER ? !useSample : true; await loadState(); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "rebindSelect" && focus && selections[focus]?.action === "rebind") {
+    selections[focus].parents = [e.target.value]; renderDock();
+  }
+});
+document.addEventListener("keydown", e => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  const items = queueItems();
+  const idx = items.findIndex(x => x.uid === focus);
+  if (e.key === "j" && idx + 1 < items.length) { focus = items[idx + 1].uid; renderAll(); }
+  else if (e.key === "k" && idx > 0) { focus = items[idx - 1].uid; renderAll(); }
+  else if (focus && U[focus]) {
+    const st = U[focus].effective_status;
+    if (e.key === "1") pickAction(focus, st === "proposed" ? "approve" : "revalidate", true);
+    else if (e.key === "2" && st === "invalidated") pickAction(focus, "rebind", false);
+    else if (e.key === "3") pickAction(focus, "discard", true);
+  }
+});
+loadState();
+</script>
+</body>
+</html>
