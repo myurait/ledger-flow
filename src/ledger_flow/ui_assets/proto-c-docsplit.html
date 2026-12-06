@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案C: Document-Synced Split — ledger-flow 承認UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f8f9fb,#0e1116);--surface:light-dark(#ffffff,#161b23);--panel:light-dark(#f1f3f7,#1c222d);--ink:light-dark(#141821,#e8ecf3);--on:light-dark(#ffffff,#0e1116);--sub:light-dark(#586274,#9aa5b8);--line:light-dark(#d8dee8,#2c3444);--active:light-dark(#2f3a4c,#b5bfd1);--active-bg:light-dark(#ffffff,#191f29);--proposed:light-dark(#9c5900,#f0b14a);--proposed-bg:light-dark(#fef6e7,#2c2211);--invalidated:light-dark(#c4281c,#ff7b6e);--invalidated-bg:light-dark(#fdf0ee,#351817);--discarded:light-dark(#647082,#8c96a8);--discarded-bg:light-dark(#eef1f5,#1f242e);--blue:light-dark(#1d57c4,#73a2f7);--blue-bg:light-dark(#edf3fe,#162540);--green:light-dark(#1b7a4c,#58c98f);--green-bg:light-dark(#eaf7f0,#12291e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100%}
+header{background:var(--surface);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.h-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:17px;letter-spacing:-.01em}
+.proto-nav{display:flex;gap:4px;background:var(--panel);padding:3px;border-radius:8px;border:1px solid var(--line)}
+.proto-nav a{font-size:12px;font-weight:500;padding:4px 9px;border-radius:6px;color:var(--sub);text-decoration:none}
+.proto-nav a.cur{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.h-right{display:flex;gap:8px;align-items:center}
+.btn{font:inherit;font-size:12.5px;font-weight:500;padding:6px 11px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--panel)}
+.split{flex:1;display:grid;grid-template-columns:1.15fr 0.85fr;overflow:hidden}
+@media(max-width:960px){.split{grid-template-columns:1fr;grid-template-rows:52% 48%}}
+.doc-pane{display:flex;flex-direction:column;background:var(--surface);border-right:1px solid var(--line);overflow:hidden}
+.doc-tabs{display:flex;gap:4px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+.doc-tabs button{font:inherit;font-size:12.5px;padding:7px 12px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--sub);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.doc-tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);border-color:var(--line);font-weight:600;position:relative;top:1px}
+.doc-tabs .badge-r{font-family:"IBM Plex Mono",monospace;font-size:10.5px;padding:0 5px;border-radius:8px;background:var(--invalidated-bg);color:var(--invalidated)}
+.doc-tabs .badge-a{font-family:"IBM Plex Mono",monospace;font-size:10.5px;padding:0 5px;border-radius:8px;background:var(--proposed-bg);color:var(--proposed)}
+.doc-scroll{flex:1;overflow-y:auto;padding:20px 26px 40px}
+.doc-heading{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--sub);margin:0 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.clause{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:9px;padding:12px 15px;margin-bottom:12px;background:var(--cb);cursor:pointer;transition:box-shadow .14s,transform .1s}
+.clause:hover{box-shadow:0 3px 12px rgba(0,0,0,.06)}
+.clause.cur{box-shadow:0 0 0 2.5px color-mix(in srgb,var(--c) 35%,transparent)}
+.clause.discarded{border-style:dashed;opacity:.75}
+.cl-head{display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
+.cl-id{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;color:var(--ink)}
+.cl-origin{font-size:11px;color:var(--sub);background:var(--surface);padding:1px 7px;border-radius:4px;border:1px solid var(--line)}
+.cl-status{font-size:11.5px;font-weight:700;color:var(--c)}
+.cl-pick{font-size:11.5px;font-weight:700;color:var(--blue);margin-left:auto}
+.cl-banner{font-size:12px;font-weight:600;color:var(--invalidated);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.cl-text{font-size:14.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.clause.invalidated .cl-text{opacity:.82}
+.clause.discarded .cl-text{text-decoration:line-through;color:var(--sub)}
+.cl-parents{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--sub)}
+.cl-parents span{font-family:"IBM Plex Mono",monospace;background:var(--surface);border:1px solid var(--line);padding:1px 6px;border-radius:4px}
+.ctx-pre{margin:0;white-space:pre-wrap;font:13px/1.7 "IBM Plex Mono",monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px;color:var(--ink)}
+.sync-pane{display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.graph-box{height:230px;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 14px;overflow:auto}
+.gb-title{font-size:11.5px;font-weight:600;color:var(--sub);margin-bottom:8px}
+g.sn{cursor:pointer}
+.snb{height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:7px;padding:5px 8px;font-size:11px;line-height:1.35;color:var(--ink);overflow:hidden}
+.snb.focus{border-width:2.5px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 24%,transparent)}
+path.se{fill:none;stroke:var(--line);stroke-width:1.5}
+path.se.cause{stroke:var(--invalidated);stroke-width:2.2}
+path.se.carry{stroke:var(--invalidated);stroke-dasharray:5 4;stroke-width:1.7}
+.inspect-scroll{flex:1;overflow-y:auto;padding:16px 18px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--sub);margin:12px 0 5px}
+.lbl:first-child{margin-top:0}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.compare>div{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;line-height:1.55}
+.compare .cap{font-size:11px;font-weight:600;color:var(--sub);margin-bottom:4px}
+del{background:var(--invalidated-bg);color:var(--invalidated);text-decoration:line-through}
+ins{background:var(--green-bg);color:var(--green);text-decoration:none}
+.ai-card{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--blue-bg);border:1px solid color-mix(in srgb,var(--blue) 35%,transparent);font-size:13px}
+.ai-card strong{color:var(--blue);font-size:12px;display:block;margin-bottom:2px}
+.rebind-sel{width:100%;font:inherit;font-size:13px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);margin-top:6px}
+.act-row{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+.act{flex:1;min-width:96px;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.act[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
+footer.dock{background:var(--ink);color:var(--on);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.dock-sum{font-size:13.5px;margin-right:auto}
+.dock-warn{color:#ffd166;font-size:12.5px}
+.dock-input{font:inherit;font-size:12.5px;padding:6px 10px;border-radius:7px;border:1px solid color-mix(in srgb,var(--on) 30%,transparent);background:color-mix(in srgb,var(--on) 10%,transparent);color:var(--on);width:210px}
+.dock-btn{font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:7px;border:1px solid color-mix(in srgb,var(--on) 40%,transparent);background:transparent;color:var(--on);cursor:pointer}
+.dock-btn.commit{background:var(--on);color:var(--ink);border-color:var(--on)}
+.dock-btn:disabled{opacity:.4;cursor:not-allowed}
+.toast{position:fixed;right:20px;bottom:68px;background:var(--ink);color:var(--on);padding:10px 16px;border-radius:9px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:20;opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="h-left">
+      <h1>Document-Synced Split <span style="font-size:12px;font-weight:500;color:var(--sub)">案C</span></h1>
+      <nav class="proto-nav" id="protoNav">
+        <a href="index.html" data-r="/">比較</a>
+        <a href="proto-a-canvas.html" data-r="/a">案A: グラフ中心</a>
+        <a href="proto-b-triage.html" data-r="/b">案B: トリアージ</a>
+        <a href="proto-c-docsplit.html" data-r="/c" class="cur">案C: 文書連動</a>
+      </nav>
+    </div>
+    <div class="h-right">
+      <button class="btn" id="modeToggle">見本に切替</button>
+      <button class="btn" id="themeBtn">テーマ</button>
+    </div>
+  </header>
+
+  <div class="split">
+    <section class="doc-pane">
+      <div class="doc-tabs" id="docTabs" role="tablist"></div>
+      <div class="doc-scroll" id="docScroll"></div>
+    </section>
+    <section class="sync-pane">
+      <div class="graph-box">
+        <div class="gb-title" id="gbTitle">連動因果グラフ（左で選んだ仕様の上流・下流）</div>
+        <div id="graphStage"></div>
+      </div>
+      <div class="inspect-scroll" id="inspectPane"></div>
+    </section>
+  </div>
+
+  <footer class="dock">
+    <div class="dock-sum" id="dockSum">左の仕様書から項目をクリックし、右側で因果差分と処置を確認します。</div>
+    <input class="dock-input" id="reasonInput" placeholder="確定メモ（任意）">
+    <button class="dock-btn" id="clearBtn">選択解除</button>
+    <button class="dock-btn commit" id="commitBtn" disabled>選択した判断を確定</button>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SAMPLE_STATE = {
+  name: "見本プロジェクト（AI-DLC 仕様巻き戻りシナリオ）",
+  gate_blocked: true,
+  nodes: [
+    { uid:"REQ-00", kind:"answer", origin:"一次回答", status:"active", effective_status:"active", text:"タスク一覧の検索機能を作る。関連するサブタスク群をまとめて探せるようにしたい。", path:"docs/intent.md", line:4, parents:[], children:["FR1"], mark:null, proposal:null },
+    { uid:"FR1", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"検索の単位はタスクグループ（グループ単位）とする。グループ内のいずれかのタスクが一致すればグループ単位で結果を返す。", path:"docs/requirements.md", line:12, parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"タスク検索"}], children:["Q5","A5","AC1.1","SPEC-rate-01"], mark:null, proposal:null },
+    { uid:"AC1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索クエリは2文字以上の日本語・英数字を受け付け、500ms以内に応答すること。", path:"docs/requirements.md", line:22, parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"タスクグループ単位"}], children:["PLAN-02"], mark:{uid:"AC1.1",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。グループ内のいずれかのタスクが一致すればグループ単位で結果を返す。"}]}, proposal:{action:"再有効化",text:"クエリ文字数と500ms目標は検索単位の変更後もそのまま成立します。"} },
+    { uid:"SPEC-rate-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索APIのレート制限は1ユーザーあたり60リクエスト/分とする。", path:"docs/requirements.md", line:30, parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"タスクグループ単位"}], children:[], mark:null, proposal:{action:"承認",text:"負荷保護のためAIが暫定値を補完しました。採用するか承認してください。"} },
+    { uid:"Q5", kind:"question", origin:"補完", status:"active", effective_status:"invalidated", text:"検索結果の表示形式はどれにしますか？\nA. タスクごとに1件として一覧表示\nB. タスク日時で折りたたんで表示", path:"docs/design-questions.md", line:8, parents:[{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"タスクグループ単位"}], children:["A5"], mark:{uid:"Q5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。グループ内のいずれかのタスクが一致すればグループ単位で結果を返す。"}]}, proposal:{action:"破棄",text:"単一タスク前提の選択肢A/Bは崩壊しているため破棄して再質問します。"} },
+    { uid:"A5", kind:"answer", origin:"承認", status:"active", effective_status:"invalidated", text:"A（タスクごとに1件として一覧表示）", path:"docs/design-questions.md", line:15, parents:[{uid:"Q5",role:"対象",origin:"補完",status:"invalidated",text:"表示形式の質問"},{uid:"FR1",role:"前提",origin:"整理",status:"active",text:"タスクグループ単位"}], children:["BR1.1"], mark:{uid:"A5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。グループ内のいずれかのタスクが一致すればグループ単位で結果を返す。"}]}, proposal:{action:"破棄",text:"FR1改定およびQ5破棄に伴い維持できません。破棄します。"} },
+    { uid:"BR1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索結果のページネーションはタスクIDの昇順カーソルで行う。", path:"docs/rules.md", line:10, parents:[{uid:"A5",role:"前提",origin:"承認",status:"invalidated",text:"A"}], children:["PLAN-01"], mark:{uid:"BR1.1",direct:false,reasons:[]}, proposal:{action:"破棄",text:"A5の破棄に伴いグループID基準へ再設計が必要です。"} },
+    { uid:"SPEC-key-seq", kind:"spec", origin:"整理", status:"discarded", effective_status:"discarded", text:"タスクキーはDBの自動採番連番（BIGINT）とする。", path:"docs/rules.md", line:24, parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"タスク検索"}], children:["SPEC-idx-key"], mark:null, proposal:null, discard:{reason:"ULIDへ変更",at:"2026-12-04T16:00:00Z",replaced_by:"SPEC-key-uuid"} },
+    { uid:"SPEC-key-uuid", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"タスクおよびグループの主キーは時系列ソート可能なULIDとする。", path:"docs/rules.md", line:28, parents:[{uid:"REQ-00",role:"前提",origin:"一次回答",status:"active",text:"タスク検索"}], children:[], mark:null, proposal:null },
+    { uid:"SPEC-idx-key", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"外部公開APIのURLパスには主キーをそのまま使用する。", path:"docs/rules.md", line:34, parents:[{uid:"SPEC-key-seq",role:"前提",origin:"整理",status:"discarded",text:"連番キー",replaced_by:"SPEC-key-uuid"}], children:[], mark:{uid:"SPEC-idx-key",direct:true,reasons:[{parent:"SPEC-key-seq",role:"前提",cause:"parent_discarded",cause_label:"親の破棄",recorded_text:"連番キー",current_text:"連番キー"}]}, proposal:{action:"親付け替え",suggested_parents:["SPEC-key-uuid"],text:"後継の SPEC-key-uuid へ親を付け替えることで維持できます。"} },
+    { uid:"PLAN-01", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"postsテーブルにカーソル用複合インデックス (created_at, task_id) を追加する。", path:"docs/plan.md", line:8, parents:[{uid:"BR1.1",role:"前提",origin:"整理",status:"invalidated",text:"ページネーション"}], children:[], mark:{uid:"PLAN-01",direct:false,reasons:[]}, proposal:{action:"破棄",text:"BR1.1の破棄に伴い不要です。"} },
+    { uid:"PLAN-02", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索APIのP95レイテンシ500msを検証する負荷テストをCIに組み込む。", path:"docs/plan.md", line:15, parents:[{uid:"AC1.1",role:"前提",origin:"整理",status:"invalidated",text:"500ms以内"}], children:[], mark:{uid:"PLAN-02",direct:false,reasons:[]}, proposal:{action:"再有効化",text:"AC1.1を再有効化すれば維持できます。"} },
+    { uid:"SPEC-batch-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索インデックスの再構築バッチは毎日午前3時（JST）に自動実行する。", path:"docs/plan.md", line:22, parents:[], children:[], mark:null, proposal:{action:"承認",text:"ユーザー発言に無い運用時刻の仮置きです。承認しますか？"} }
+  ]
+};
+
+const IS_SERVER = location.protocol.startsWith("http");
+if (IS_SERVER) document.querySelectorAll("#protoNav a[data-r]").forEach(a => a.href = a.dataset.r);
+
+const ST_LABEL = { active:"有効", proposed:"提案中", invalidated:"失効", discarded:"破棄" };
+const ST_COL = { active:"--active", proposed:"--proposed", invalidated:"--invalidated", discarded:"--discarded" };
+const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", discard:"破棄" };
+
+let useSample = !IS_SERVER;
+let state = structuredClone(SAMPLE_STATE);
+let U = {}, activeTab = "", focus = null, selections = {};
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clip = (t, n = 40) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
+
+function diffHtml(a, b) {
+  a = String(a || ""); b = String(b || "");
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return [
+    esc(a.slice(0, i)) + "<del>" + esc(a.slice(i, a.length - j)) + "</del>" + esc(a.slice(a.length - j)),
+    esc(b.slice(0, i)) + "<ins>" + esc(b.slice(i, b.length - j)) + "</ins>" + esc(b.slice(b.length - j))
+  ];
+}
+
+function toast(msg) {
+  const el = $("#toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2500);
+}
+
+function docGroups() {
+  const map = new Map();
+  for (const n of state.nodes) {
+    const key = n.path || "（文書未紐付け・質問回答）";
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(n);
+  }
+  for (const arr of map.values()) arr.sort((a, b) => (a.line || 9999) - (b.line || 9999) || a.uid.localeCompare(b.uid));
+  return map;
+}
+
+function buildContextMarkdown() {
+  const active = state.nodes.filter(n => n.effective_status === "active");
+  const inv = state.nodes.filter(n => n.effective_status === "invalidated");
+  const prop = state.nodes.filter(n => n.effective_status === "proposed");
+  const disc = state.nodes.filter(n => n.effective_status === "discarded");
+  const lines = [
+    "# AI向け仕様コンテキスト（ledger context プレビュー）",
+    "",
+    `- 有効（正の仕様）: ${active.length}件 / 失効（参照禁止）: ${inv.length}件 / 未承認提案: ${prop.length}件 / 破棄済み: ${disc.length}件`,
+    ""
+  ];
+  if (inv.length) {
+    lines.push("## 参照禁止：失効済みノード（正の仕様として使用不可）", "");
+    inv.forEach(n => lines.push(`- **${n.uid}** [${n.origin || "導入前"}]: ${clip(n.text, 70)}`));
+    lines.push("");
+  }
+  if (prop.length) {
+    lines.push("## 未承認の提案（確定前）", "");
+    prop.forEach(n => lines.push(`- **${n.uid}** [${n.origin}]: ${clip(n.text, 70)}`));
+    lines.push("");
+  }
+  lines.push("## 有効な仕様・決定（正の仕様）", "");
+  active.forEach(n => lines.push(`- **${n.uid}** [${n.origin || "導入前"}]: ${clip(n.text, 70)}`));
+  if (disc.length) {
+    lines.push("", "## 参照禁止：破棄済みノード（過去の決定）", "");
+    disc.forEach(n => lines.push(`- ~~**${n.uid}**~~${n.discard?.replaced_by ? " → " + n.discard.replaced_by : ""}: ${clip(n.text, 70)}`));
+  }
+  return lines.join("\n");
+}
+
+function renderDocPane() {
+  const groups = docGroups();
+  const keys = [...groups.keys()];
+  if (!activeTab || (activeTab !== "__context__" && !groups.has(activeTab))) activeTab = keys[0] || "__context__";
+
+  $("#docTabs").innerHTML = keys.map(k => {
+    const arr = groups.get(k);
+    const inv = arr.filter(n => n.effective_status === "invalidated").length;
+    const prop = arr.filter(n => n.effective_status === "proposed").length;
+    const shortName = k.split("/").pop();
+    return `<button role="tab" data-tab="${esc(k)}" aria-selected="${activeTab === k}">${esc(shortName)}${inv ? `<span class="badge-r">失効${inv}</span>` : ""}${prop ? `<span class="badge-a">提案${prop}</span>` : ""}</button>`;
+  }).join("") + `<button role="tab" data-tab="__context__" aria-selected="${activeTab === "__context__"}">AIコンテキスト (ledger context)</button>`;
+
+  const scroll = $("#docScroll");
+  if (activeTab === "__context__") {
+    scroll.innerHTML = `<div class="doc-heading">AIエージェントへ供給される正の仕様と参照禁止リスト（リアルタイム反映）</div><pre class="ctx-pre">${esc(buildContextMarkdown())}</pre>`;
+    return;
+  }
+
+  const list = groups.get(activeTab) || [];
+  if (!focus || !U[focus]) focus = list[0]?.uid || state.nodes[0]?.uid || null;
+
+  scroll.innerHTML = `<div class="doc-heading">${esc(activeTab)}（管理対象仕様 ${list.length}件）</div>` + list.map(n => {
+    const st = n.effective_status, col = ST_COL[st] || "--active";
+    const sel = selections[n.uid];
+    return `<article class="clause ${st}${focus === n.uid ? " cur" : ""}" data-uid="${esc(n.uid)}" style="--c:var(${col});--cb:var(${col}-bg)">
+      <div class="cl-head">
+        <span class="cl-id">${esc(n.uid)}</span>
+        <span class="cl-origin">${esc(n.origin || "導入前")}</span>
+        <span class="cl-status">${ST_LABEL[st]}</span>
+        ${sel ? `<span class="cl-pick">✓ ${ACT_LABEL[sel.action]}を選択</span>` : ""}
+      </div>
+      ${st === "invalidated" ? `<div class="cl-banner">⚠ 失効済み — 前提変更により正の仕様として使用不可</div>` : ""}
+      ${st === "proposed" ? `<div class="cl-banner" style="color:var(--proposed)">● 未承認仮説 — ユーザー承認前は確定仕様ではありません</div>` : ""}
+      <div class="cl-text">${esc(n.text)}</div>
+      ${n.parents.length ? `<div class="cl-parents">前提:${n.parents.map(p => `<span>${esc(p.uid)}</span>`).join("")}</div>` : ""}
+    </article>`;
+  }).join("");
+}
+
+function renderSyncedGraph() {
+  if (!focus || !U[focus]) { $("#graphStage").innerHTML = ""; return; }
+  const ids = new Set([focus]);
+  const up = [focus], down = [focus];
+  while (up.length) { const c = up.pop(); (U[c]?.parents || []).forEach(p => { if (U[p.uid] && !ids.has(p.uid)) { ids.add(p.uid); up.push(p.uid); } }); }
+  while (down.length) { const c = down.pop(); (U[c]?.children || []).forEach(k => { if (U[k] && !ids.has(k)) { ids.add(k); down.push(k); } }); }
+  const subset = state.nodes.filter(n => ids.has(n.uid));
+  const subIds = new Set(subset.map(n => n.uid));
+  const d = {}, seen = new Set();
+  const getD = id => {
+    if (id in d) return d[id]; if (seen.has(id)) return 0; seen.add(id);
+    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => subIds.has(x));
+    d[id] = ps.length ? 1 + Math.max(...ps.map(getD)) : 0; return d[id];
+  };
+  subset.forEach(n => getD(n.uid));
+  const cols = []; subset.forEach(n => (cols[d[n.uid]] = cols[d[n.uid]] || []).push(n));
+  const NW = 162, NH = 56, GX = 40, GY = 10, PAD = 6;
+  const pmap = {};
+  cols.forEach((c, k) => c.forEach((n, i) => pmap[n.uid] = { x: PAD + k * (NW + GX), y: PAD + i * (NH + GY) }));
+  const w = PAD * 2 + Math.max(1, cols.length) * (NW + GX) - GX;
+  const h = PAD * 2 + Math.max(1, ...cols.map(c => c.length)) * (NH + GY) - GY;
+  let edges = "", boxes = "";
+  for (const n of subset) for (const p of n.parents) {
+    const a = pmap[p.uid], b = pmap[n.uid]; if (!a || !b) continue;
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+    const isCause = n.mark && n.mark.reasons.some(r => r.parent === p.uid);
+    const isCarry = !isCause && n.mark && U[p.uid] && (U[p.uid].effective_status === "invalidated" || U[p.uid].effective_status === "discarded");
+    edges += `<path class="se${isCause ? " cause" : isCarry ? " carry" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+  }
+  for (const n of subset) {
+    const p = pmap[n.uid], st = n.effective_status, col = ST_COL[st] || "--active";
+    boxes += `<g class="sn" data-uid="${esc(n.uid)}" transform="translate(${p.x} ${p.y})"><foreignObject width="${NW}" height="${NH}"><div xmlns="http://www.w3.org/1999/xhtml" class="snb ${st}${focus === n.uid ? " focus" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div style="display:flex;justify-content:space-between;font-size:10px"><span style="font-family:'IBM Plex Mono',monospace;color:var(--sub)">${esc(n.uid)}</span><strong style="color:var(--c)">${ST_LABEL[st]}</strong></div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">${esc(clip(n.text, 20))}</div></div></foreignObject></g>`;
+  }
+  $("#gbTitle").textContent = `${focus} の連動因果グラフ（クリックで他文書ノードへ移動）`;
+  $("#graphStage").innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">${edges}${boxes}</svg>`;
+}
+
+function renderInspect() {
+  const pane = $("#inspectPane");
+  if (!focus || !U[focus]) { pane.innerHTML = ""; return; }
+  const n = U[focus], st = n.effective_status;
+  const sel = selections[n.uid];
+  const discardedP = n.parents.filter(p => U[p.uid]?.effective_status === "discarded");
+  const activeCands = state.nodes.filter(x => x.uid !== n.uid && x.effective_status === "active");
+  const defaultRebind = n.proposal?.suggested_parents?.[0] || discardedP.map(p => U[p.uid]?.discard?.replaced_by).find(Boolean) || activeCands[0]?.uid || "";
+  const chosenRebind = sel?.action === "rebind" ? (sel.parents?.[0] || defaultRebind) : defaultRebind;
+
+  let html = `<div class="lbl">選択中の仕様: ${esc(n.uid)}（${ST_LABEL[st]}）</div>`;
+  if (n.mark && n.mark.reasons.length) {
+    for (const r of n.mark.reasons) {
+      html += `<div class="lbl">親 ${esc(r.parent)} の変更差分（${esc(r.cause_label)}）</div>`;
+      if (r.cause === "parent_revised") {
+        const [a, b] = diffHtml(r.recorded_text, r.current_text);
+        html += `<div class="compare"><div><div class="cap">記録時点</div>${a}</div><div><div class="cap">現在</div>${b}</div></div>`;
+      } else {
+        html += `<div style="padding:8px 10px;border-radius:7px;background:var(--invalidated-bg);font-size:12.5px">親 <strong>${esc(r.parent)}</strong> が破棄されています。</div>`;
+      }
+    }
+  } else if (st === "invalidated") {
+    html += `<div style="padding:8px 10px;border-radius:7px;background:var(--invalidated-bg);font-size:12.5px">上位ノードの失効により連鎖失効しています。</div>`;
+  } else {
+    html += `<div style="font-size:13px;color:var(--sub)">文書: ${esc(n.path || "—")}</div>`;
+  }
+
+  if (n.proposal) {
+    html += `<div class="ai-card"><strong>AIの提案: ${esc(n.proposal.action)}</strong>${esc(n.proposal.text)}</div>`;
+  }
+
+  if (st === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind")) {
+    html += `<div class="lbl">親の付け替え先（Rebind）</div><select class="rebind-sel" id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select>`;
+  }
+
+  let btns = "";
+  if (st === "proposed") btns = mkBtn(n.uid, "approve", "承認する", "--green") + mkBtn(n.uid, "discard", "却下・破棄", "--invalidated");
+  else if (st === "invalidated") {
+    if (!discardedP.length) btns += mkBtn(n.uid, "revalidate", "再有効化", "--green");
+    btns += mkBtn(n.uid, "rebind", "親付け替え", "--blue") + mkBtn(n.uid, "discard", "破棄", "--invalidated");
+  } else if (st === "active") btns = mkBtn(n.uid, "discard", "破棄する", "--invalidated");
+
+  if (btns) html += `<div class="act-row">${btns}</div>`;
+  pane.innerHTML = html;
+}
+
+function mkBtn(uid, act, label, col) {
+  return `<button class="act" data-act="${act}" data-uid="${esc(uid)}" style="--c:var(${col})" aria-pressed="${selections[uid]?.action === act}">${label}</button>`;
+}
+
+function renderDock() {
+  const entries = Object.entries(selections);
+  const warnings = [];
+  for (const [uid, s] of entries) {
+    if (s.action === "revalidate") {
+      for (const p of (U[uid]?.parents || [])) {
+        if (U[p.uid]?.effective_status === "invalidated" && !["revalidate", "rebind"].includes(selections[p.uid]?.action)) {
+          warnings.push(`${uid} を再有効化するには親 ${p.uid} も再有効化が必要です`);
+        }
+      }
+    }
+  }
+  const counts = {}; entries.forEach(([, s]) => counts[s.action] = (counts[s.action] || 0) + 1);
+  const sum = Object.entries(counts).map(([k, v]) => `${ACT_LABEL[k]} ${v}件`).join(" / ");
+  $("#dockSum").innerHTML = warnings.length
+    ? `<span class="dock-warn">⚠ ${esc(warnings[0])}</span>`
+    : entries.length ? `選択中: <strong>${esc(sum)}</strong>` : "左の仕様書から項目をクリックし、右側で因果差分と処置を確認します。";
+  $("#commitBtn").disabled = entries.length === 0 || warnings.length > 0;
+  $("#modeToggle").textContent = useSample ? (IS_SERVER ? "実データに戻る" : "見本をリセット") : "見本シナリオ";
+}
+
+function renderAll() {
+  U = Object.fromEntries(state.nodes.map(n => [n.uid, n]));
+  renderDocPane();
+  renderSyncedGraph();
+  renderInspect();
+  renderDock();
+}
+
+function simulateLocally(actions) {
+  for (const a of actions) {
+    const n = U[a.uid]; if (!n) continue;
+    if (a.action === "approve" || a.action === "revalidate") { n.status = "active"; n.effective_status = "active"; n.mark = null; }
+    else if (a.action === "rebind") {
+      n.parents = (a.parents || []).map(pid => ({ uid: pid, role: "前提", origin: U[pid]?.origin || "", status: "active", text: U[pid]?.text || "" }));
+      n.status = "active"; n.effective_status = "active"; n.mark = null;
+    } else if (a.action === "discard") {
+      n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
+      n.discard = { reason: a.reason || "シミュレーションで破棄", at: new Date().toISOString(), replaced_by: "" };
+    }
+  }
+  state.nodes.forEach(n => n.children = []);
+  state.nodes.forEach(n => n.parents.forEach(p => { if (U[p.uid]) U[p.uid].children.push(n.uid); }));
+}
+
+async function commitSelections() {
+  const reason = $("#reasonInput").value.trim();
+  const actions = Object.entries(selections).map(([uid, s]) => ({ uid, action: s.action, parents: s.parents || [], reason }));
+  if (!actions.length) return;
+  if (!useSample && IS_SERVER) {
+    const res = await fetch("/api/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
+    const data = await res.json();
+    if (!res.ok) { toast("エラー: " + (data.error || "確定失敗")); return; }
+    state = data.state; selections = {}; $("#reasonInput").value = "";
+    renderAll(); toast(`${data.applied.length} 件の判断を確定・保存しました`);
+  } else {
+    simulateLocally(actions); selections = {}; $("#reasonInput").value = "";
+    renderAll(); toast(`${actions.length} 件の判断を適用しました（見本シミュレーション）`);
+  }
+}
+
+async function loadState() {
+  if (!useSample && IS_SERVER) {
+    try {
+      const res = await fetch("/api/state");
+      if (res.ok) { state = await res.json(); selections = {}; focus = null; activeTab = ""; renderAll(); return; }
+    } catch {}
+  }
+  state = structuredClone(SAMPLE_STATE); selections = {}; focus = null; activeTab = ""; renderAll();
+}
+
+document.addEventListener("click", async e => {
+  const tb = e.target.closest("#docTabs button");
+  if (tb) { activeTab = tb.dataset.tab; renderDocPane(); return; }
+  const cl = e.target.closest(".clause");
+  if (cl) { focus = cl.dataset.uid; renderAll(); return; }
+  const sn = e.target.closest("g.sn");
+  if (sn) {
+    focus = sn.dataset.uid;
+    const targetPath = U[focus]?.path || "（文書未紐付け・質問回答）";
+    if (activeTab !== "__context__") activeTab = targetPath;
+    renderAll(); return;
+  }
+  const ab = e.target.closest(".act");
+  if (ab) {
+    const uid = ab.dataset.uid, act = ab.dataset.act;
+    if (selections[uid]?.action === act) delete selections[uid];
+    else if (act === "rebind") {
+      const selEl = $("#rebindSelect");
+      const target = selEl ? selEl.value : (state.nodes.find(x => x.effective_status === "active")?.uid || "");
+      selections[uid] = { action: "rebind", parents: target ? [target] : [] };
+    } else selections[uid] = { action: act };
+    renderAll(); return;
+  }
+  if (e.target.id === "clearBtn") { selections = {}; renderAll(); }
+  else if (e.target.id === "commitBtn") await commitSelections();
+  else if (e.target.id === "themeBtn") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  else if (e.target.id === "modeToggle") { useSample = IS_SERVER ? !useSample : true; await loadState(); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "rebindSelect" && focus && selections[focus]?.action === "rebind") {
+    selections[focus].parents = [e.target.value]; renderDock();
+  }
+});
+loadState();
+</script>
+</body>
+</html>
