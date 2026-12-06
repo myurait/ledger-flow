@@ -1,0 +1,36 @@
+id: ADR-0004
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/adr/0004-invalidation-guard-and-local-ui.md
+  anchor: ADR-0004
+parents:
+- id: OWNER-01
+  role: 前提
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+- id: OWNER-03
+  role: 前提
+  hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
+- id: OWNER-05
+  role: 前提
+  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+text: "失効ガードの強化とローカルWeb UI中心の承認モデルへの転換\n- **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）\n\
+  - **日付**: 2026-12-05（2026-12-06 承認）\n\n## コンテキスト\n\n現行の試作には、運用上の2つの大きな矛盾がある。\n\n\
+  1. **失効仕様の誤用を防げていない**:\n   オーナーは「失効したノードは過去の決定であり、正の仕様として使ってはならない」と明言しているが、現行設計は「一切作業を止めない（全センサー\
+  \ `advisory`）」かつ「Markdown文書上は一切変化しない」ため、AIが失効した仕様をそのまま正として読み込んで後続設計・実装を進めてしまうリスクが残っている。\n\
+  2. **プロンプト強制照合（`--prompt` / `--source`）の形式主義とツール依存**:\n   AIが勝手に失効を解除できないようにするため、Claude\
+  \ Code の `UserPromptSubmit` フックで全プロンプトを `.inbox/` に保存し、番号照合または部分文字列一致（`--source`）を強制する仕組みを作った。しかし、ファイル編集権限を持つAIに対して部分一致チェックはセキュリティとして機能せず、かえって\
+  \ AI-DLC の監査ログ仕様と噛み合わずに Claude Code 専用フック併用を強いる原因になっていた。\n\n## 決定\n\n1. **フェーズ別の3段失効ガードを導入する**:\n\
+  \   - **執筆時（Write）**: 作業を止めず、変更によって失効した影響ノードのみを軽量通知する。\n   - **ゲート時（Gate）**: 未処理の\
+  \ `invalidated` ノードまたは未承認の `proposed` ノードが残っている場合、デフォルトでゲート通過をブロックする（再有効化・親付け替え・破棄、または明示的なリスク受容の記録が必要）。\n\
+  \   - **読み込み時（Read）**: AIエージェント向けに、現在有効な仕様と参照禁止（失効・破棄済み）仕様を明示する `ledger context`\
+  \ コマンドを提供する。\n2. **ローカルWeb UI（`ledger ui`）を人間による承認・再有効化・破棄の中核インターフェースにする**:\n  \
+  \ - 画面試作（`design/30_画面の試作/index.html`）を発展させ、ローカル専用Webサーバー上でグラフ・親の変更差分・AIの復旧提案を見ながら、人間が直接ボタンを押して確定できる仕組みにする。\n\
+  \   - `--prompt` のための Claude Code 専用 `UserPromptSubmit` フック強制と部分一致 `--source` 照合を廃止する（CLIからの操作は軽量な理由・参照メタデータ記録とする）。\n\
+  \n## 影響\n\n- 失効した仕様が次工程へ素通りするミッションクリティカルな穴を塞げる。\n- 承認の確定主体が物理的に人間（ブラウザUI操作）になるため、不自然なプロンプト監視フックなしで「AIが勝手に承認しない」原則を誠実に実現できる。\n\
+  - Claude Code 以外のAIツール（Codex, Cursor, Kiro等）でも同一の承認体験がそのまま利用でき、特定AIツール非依存の原則が真に達成される。"
+recorded_at: '2026-12-06T13:28:30Z'
+verbatim_ref: ''
+replaced_by: ''
+baseline: false

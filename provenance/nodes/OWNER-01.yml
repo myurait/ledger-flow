@@ -1,0 +1,13 @@
+id: OWNER-01
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 前提が改定されているということはすでに正の状態ではない。過去の決定として扱い、一語の「失効（invalidated）」で定義する。上位が失効すれば下位も失効するのは自明なので下位の理由は記録不要。
+recorded_at: '2026-12-06T13:28:29Z'
+verbatim_ref: design/13_コマンドとファイルの形.md
+replaced_by: ''
+baseline: false

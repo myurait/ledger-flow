@@ -1,8 +1,8 @@
-schema: 2
-tool_version: 0.2.0
-baseline_commit: f2ee5582326d5aceeac851a6c177447c4ca4ea1d
+schema: 3
+tool_version: 0.3.0
+baseline_commit: null
 documents:
-- path: design/10_設計.md
-- path: design/11_統合の管理.md
-- path: design/12_実装の計画.md
-- path: design/13_コマンドとファイルの形.md
+- path: spec/adr/0001-drop-parent-approval-gate.md
+- path: spec/adr/0002-drop-doorstop-dependency.md
+- path: spec/adr/0003-spec-item-granularity.md
+- path: spec/adr/0004-invalidation-guard-and-local-ui.md

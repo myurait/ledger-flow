@@ -1,0 +1,25 @@
+id: OWNER-05
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-04
+  role: 対象
+  hash: AsZ2cXlqShLOLo8D5JNYR2GpENmjN2f3GC863s5Nlsk=
+- id: OWNER-01
+  role: 前提
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+- id: OWNER-02
+  role: 前提
+  hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
+- id: OWNER-03
+  role: 前提
+  hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
+text: '意思決定チェックリスト（D1〜D5: parents_approved撤廃・Doorstop脱却・仕様アイテム粒度・3段失効ガード・ローカル承認UI3案）を推奨案で全件承認する。'
+recorded_at: '2026-12-06T13:28:30Z'
+verbatim_ref: review/README.md
+replaced_by: ''
+baseline: false

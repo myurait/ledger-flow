@@ -1,0 +1,13 @@
+id: OWNER-04
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 親の指定が明確に定まるものについて承認を要求する必要はない。AIの提案時点でノードの親は確定済みになる。
+recorded_at: '2026-12-06T13:28:29Z'
+verbatim_ref: design/20_確認の記録.md
+replaced_by: ''
+baseline: false
