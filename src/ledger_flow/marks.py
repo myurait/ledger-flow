@@ -4,23 +4,13 @@ from dataclasses import dataclass
 
 from ledger_flow import journal, reports
 from ledger_flow.vocab import (
-    APPROVAL,
     CAUSE_DISCARDED,
-    CAUSE_REAPPROVED,
+    CAUSE_LABELS,
+    CAUSE_REVALIDATED,
     CAUSE_REVISED,
-    ORGANIZED,
-    ORIGINS,
-    PRIMARY,
-    ROLE_TARGET,
-    STATE_DISCARDED,
-    STATE_VALID,
+    STATUS_DISCARDED,
+    STATUS_PROPOSED,
 )
-
-REPORT_NO_TARGET = "承認が対象を持たない"
-REPORT_NO_PARENT = "整理が親を持たない"
-REPORT_BAD_ORIGIN = "出所が不正"
-REPORT_ORPHAN_APPROVAL = "対象の提案が残っていない承認"
-REPORT_NO_VERBATIM = "原文の出どころが無い"
 
 
 @dataclass
@@ -28,18 +18,28 @@ class CheckResult:
     marks: list
     reports: list
 
+    @property
+    def gate_blocked(self):
+        """未処理の失効または未承認提案が存在するか（ゲート遮断条件）。"""
+        has_proposed = any(r["kind"] == reports.REPORT_PROPOSED for r in self.reports)
+        return bool(self.marks or has_proposed)
+
     def as_dict(self):
-        return {"marks": self.marks, "reports": self.reports}
+        return {
+            "gate_blocked": self.gate_blocked,
+            "marks": self.marks,
+            "reports": self.reports,
+        }
 
     def to_json(self):
         return json.dumps(self.as_dict(), ensure_ascii=False, indent=2)
 
     def format_text(self):
         if not self.marks and not self.reports:
-            return "失効したノードも、出所の形の報告もありません。"
+            return "失効ノードも警告もありません。すべての仕様は整合しています。"
         lines = []
         for mark in self.marks:
-            lines.append(f"失効: {mark['uid']} [{mark['origin'] or '出所なし'}]")
+            lines.append(f"失効: {mark['uid']} [{mark['origin'] or '導入前'}]")
             for reason in mark["reasons"]:
                 lines.extend(f"  {line}" for line in reason_lines(reason))
         for report in self.reports:
@@ -49,7 +49,7 @@ class CheckResult:
 
 
 def run_check(prov):
-    """印の計算と出所の形の報告。ファイルは保存しない。"""
+    """失効ノードの動的算出と整合性検査を実行する。ファイルは一切変更しない。"""
     nodes = prov.nodes()
     fingerprints = {}
 
@@ -59,13 +59,16 @@ def run_check(prov):
         return fingerprints[uid]
 
     recorded = index_recorded(journal.read_all(prov.store))
-    active = {uid for uid, node in nodes.items() if node.state == STATE_VALID and node.parents_approved}
+    # 破棄済み以外のすべてのノードが失効計算の対象（parents_approved による除外なし）
+    live = {uid for uid, node in nodes.items() if node.status != STATUS_DISCARDED}
 
     revised = {}
-    for uid in active:
+    for uid in live:
         node = nodes[uid]
         reasons = []
-        for parent_uid, stored in node.links:
+        for link in node.parents:
+            parent_uid = link.id
+            stored = link.hash
             if parent_uid not in nodes:
                 continue
             if not stored or stored == current(parent_uid):
@@ -74,30 +77,34 @@ def run_check(prov):
             entry = recorded_entry(recorded, uid, parent_uid, stored)
             recorded_text = entry.get("text") if entry else None
             current_text = prov.body_of(parent)
-            if parent.state == STATE_DISCARDED:
+            if parent.status == STATUS_DISCARDED:
                 cause = CAUSE_DISCARDED
-            elif recorded_text != current_text:
+            elif recorded_text is not None and recorded_text != current_text:
                 cause = CAUSE_REVISED
             else:
-                cause = CAUSE_REAPPROVED
+                cause = CAUSE_REVALIDATED
             reasons.append(
                 {
                     "parent": parent_uid,
-                    "role": node.roles.get(parent_uid, ""),
+                    "role": link.role,
                     "cause": cause,
+                    "cause_label": CAUSE_LABELS.get(cause, cause),
                     "recorded_text": recorded_text,
                     "current_text": current_text,
                 }
             )
         if reasons:
-            revised[uid] = sorted(reasons, key=lambda reason: reason["parent"])
+            revised[uid] = sorted(reasons, key=lambda r: r["parent"])
 
-    above = {uid: sorted(parent for parent, _ in nodes[uid].links if parent in active) for uid in active}
-    inherited = {uid: set() for uid in active}
+    above = {
+        uid: sorted(link.id for link in nodes[uid].parents if link.id in live)
+        for uid in live
+    }
+    inherited = {uid: set() for uid in live}
     changed = True
     while changed:
         changed = False
-        for uid in active:
+        for uid in live:
             gained = set()
             for up in above[uid]:
                 gained |= inherited[up]
@@ -109,50 +116,34 @@ def run_check(prov):
                 changed = True
 
     marks = []
-    for uid in sorted(active):
+    for uid in sorted(live):
         if uid not in revised and not inherited[uid]:
             continue
-        marks.append({"uid": uid, "origin": nodes[uid].origin, "reasons": revised.get(uid, [])})
-    return CheckResult(marks, _shape_reports(nodes) + reports.collect(prov))
+        marks.append(
+            {
+                "uid": uid,
+                "origin": nodes[uid].origin,
+                "status": nodes[uid].status,
+                "direct": uid in revised,
+                "reasons": revised.get(uid, []),
+            }
+        )
+    return CheckResult(marks, reports.collect(prov))
 
 
-def _shape_reports(nodes):
-    reports = []
-    for uid in sorted(nodes):
-        node = nodes[uid]
-        parents = {parent for parent, _ in node.links}
-        if node.origin not in ORIGINS:
-            if node.origin or not node.baseline:
-                reports.append(
-                    {
-                        "kind": REPORT_BAD_ORIGIN,
-                        "uid": uid,
-                        "detail": f"出所が一次回答・整理・補完・承認のどれでもありません: 「{node.origin}」",
-                    }
-                )
-        elif node.origin == APPROVAL:
-            if not any(node.roles.get(parent) == ROLE_TARGET for parent in parents):
-                if node.said_at:
-                    reports.append(
-                        {
-                            "kind": REPORT_ORPHAN_APPROVAL,
-                            "uid": uid,
-                            "detail": f"導入前の承認（発言の時点 {node.said_at}）の、対象の提案が残っていません",
-                        }
-                    )
-                else:
-                    reports.append({"kind": REPORT_NO_TARGET, "uid": uid, "detail": "承認に、対象がありません"})
-        elif node.origin == ORGANIZED and not parents:
-            reports.append({"kind": REPORT_NO_PARENT, "uid": uid, "detail": "整理に、親がありません"})
-        if node.origin in (PRIMARY, APPROVAL) and node.state == STATE_VALID and not node.verbatim_ref:
-            reports.append(
-                {"kind": REPORT_NO_VERBATIM, "uid": uid, "detail": "一次回答・承認に、原文の出どころがありません"}
-            )
-    return reports
+def effective_status(node, invalidated_uids):
+    """4状態（proposed / active / invalidated / discarded）を返す。"""
+    if node.status == STATUS_DISCARDED:
+        return STATUS_DISCARDED
+    if node.id in invalidated_uids:
+        return "invalidated"
+    if node.status == STATUS_PROPOSED:
+        return STATUS_PROPOSED
+    return node.status
 
 
 def index_recorded(rows):
-    """子の UID ごとに、親の UID と、その親を記録した行の対応を作る。"""
+    """(子UID, 親UID) ごとに経緯ログの親記録を収集する。"""
     index = defaultdict(list)
     for row in rows:
         for parent in row.get("parents") or []:
@@ -161,7 +152,6 @@ def index_recorded(rows):
 
 
 def recorded_entry(index, uid, parent_uid, stored):
-    """経緯のログのうち、保存したフィンガープリントに合う親の行。無ければ最後の行。"""
     entries = index.get((uid, parent_uid), [])
     for entry in reversed(entries):
         if entry.get("fingerprint") == stored:
@@ -170,16 +160,16 @@ def recorded_entry(index, uid, parent_uid, stored):
 
 
 def reason_lines(reason):
-    """印の理由 1 つを、テキストの行にする。"""
+    label = reason.get("cause_label") or CAUSE_LABELS.get(reason["cause"], reason["cause"])
     return [
-        f"改定された上位: {reason['parent']}（{reason['role']}）理由: {reason['cause']}",
-        f"  記録した時点: {one_line(reason['recorded_text'])}",
+        f"変更された親: {reason['parent']}（{reason['role']}）原因: {label}",
+        f"  記録時点: {one_line(reason['recorded_text'])}",
         f"  現在: {one_line(reason['current_text'])}",
     ]
 
 
 def one_line(text):
     if text is None:
-        return "（経緯のログに記録がありません）"
+        return "（履歴に記録がありません）"
     flat = " ".join(str(text).split())
     return flat if len(flat) <= 80 else flat[:80] + "…"

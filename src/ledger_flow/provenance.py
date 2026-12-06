@@ -1,26 +1,36 @@
+import base64
 import hashlib
 import json
+import re
 import secrets
 import string
 import time
 from collections import defaultdict
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from doorstop.core.types import Stamp
+import yaml
 
-from ledger_flow import history, journal
+from ledger_flow import journal
 from ledger_flow.config import check_schema, load_config
-from ledger_flow.doorstop_env import doorstop_tree
 from ledger_flow.errors import LedgerError
-from ledger_flow.statements import find_by_tag, split_statements
-from ledger_flow.vocab import APPROVAL, PRIMARY, ROLE_TARGET, STATE_DISCARDED, STATE_VALID
+from ledger_flow.init_store import NODES_DIR, PROPOSALS_DIR
+from ledger_flow.spec_parser import find_spec_item
+from ledger_flow.vocab import (
+    KIND_SPEC,
+    STATUS_ACTIVE,
+    STATUS_DISCARDED,
+    STATUS_PROPOSED,
+    SUPPLEMENT,
+)
 
 _ALPHABET = string.ascii_lowercase + string.digits
+_VALID_ID = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,63}$")
 
 
-def new_name():
-    """英小文字で始まる、英小文字と数字の 8 文字。時刻と乱数から作る。"""
+def new_uid(prefix):
+    """衝突しにくいノードID（<PREFIX>-<8文字>）を生成する。"""
     seed = hashlib.sha256(f"{time.time_ns()}:{secrets.token_hex(16)}".encode()).digest()
     number = int.from_bytes(seed, "big")
     chars = []
@@ -28,105 +38,125 @@ def new_name():
         number, index = divmod(number, len(_ALPHABET))
         chars.append(_ALPHABET[index])
     chars[0] = string.ascii_lowercase[_ALPHABET.index(chars[0]) % 26]
-    return "".join(chars)
+    return f"{prefix}-{''.join(chars)}"
 
 
-def _text(value):
-    # Doorstop は長い文字列を末尾に改行を足した形で保存するので、取得のたびに空白を落とす。
-    return str(value or "").strip()
+def validate_uid(uid):
+    value = str(uid or "").strip()
+    if not _VALID_ID.fullmatch(value):
+        raise LedgerError(f"ノードIDの形式が不正です: {uid}")
+    return value
 
 
+def fingerprint_of(uid, body, status, parents):
+    """ノードのフィンガープリント（SHA-256 / URL-safe Base64）を計算する。"""
+    normalized_parents = sorted([p.id if isinstance(p, ParentLink) else p[0], p.hash if isinstance(p, ParentLink) else p[1]] for p in parents)
+    payload = json.dumps([uid, str(body).strip(), status, normalized_parents], ensure_ascii=False)
+    digest = hashlib.sha256(payload.encode("utf-8")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii")
+
+
+@dataclass
+class ParentLink:
+    id: str
+    role: str
+    hash: str
+
+
+@dataclass
 class Node:
-    """Doorstop の項目を、ledger-flow の欄の名前で取得する。"""
-
-    def __init__(self, item):
-        self.item = item
+    id: str
+    kind: str
+    origin: str
+    status: str
+    text: str
+    parents: list[ParentLink] = field(default_factory=list)
+    path: str = ""
+    anchor: str = ""
+    verbatim_ref: str = ""
+    recorded_at: str = ""
+    said_at: str = ""
+    replaced_by: str = ""
+    baseline: bool = False
 
     @property
     def uid(self):
-        return str(self.item.uid)
+        return self.id
 
     @property
-    def prefix(self):
-        return str(self.item.document.prefix)
+    def parent_ids(self):
+        return [link.id for link in self.parents]
 
-    @property
-    def text(self):
-        return str(self.item.text)
+    def role_of(self, parent_id):
+        for link in self.parents:
+            if link.id == parent_id:
+                return link.role
+        return ""
 
-    @property
-    def links(self):
-        return sorted((str(uid), str(uid.stamp)) for uid in self.item.links)
+    def to_yaml_dict(self):
+        data = {
+            "id": self.id,
+            "kind": self.kind,
+            "origin": self.origin,
+            "status": self.status,
+            "location": {"path": self.path, "anchor": self.anchor},
+            "parents": [{"id": p.id, "role": p.role, "hash": p.hash} for p in self.parents],
+            "text": self.text,
+            "recorded_at": self.recorded_at,
+            "verbatim_ref": self.verbatim_ref,
+            "replaced_by": self.replaced_by,
+            "baseline": self.baseline,
+        }
+        if self.said_at:
+            data["said_at"] = self.said_at
+        return data
 
-    @property
-    def roles(self):
-        return {str(uid): _text(role) for uid, role in (self.item.get("roles") or {}).items()}
-
-    @property
-    def origin(self):
-        return _text(self.item.get("origin"))
-
-    @property
-    def state(self):
-        return _text(self.item.get("state"))
-
-    @property
-    def path(self):
-        return _text((self.item.get("location") or {}).get("path"))
-
-    @property
-    def tag(self):
-        return _text((self.item.get("location") or {}).get("tag"))
-
-    @property
-    def verbatim_ref(self):
-        return _text(self.item.get("verbatim_ref"))
-
-    @property
-    def recorded_at(self):
-        return _text(self.item.get("recorded_at"))
-
-    @property
-    def said_at(self):
-        return _text(self.item.get("said_at"))
-
-    @property
-    def replaced_by(self):
-        return _text(self.item.get("replaced_by"))
-
-    @property
-    def parents_approved(self):
-        value = self.item.get("parents_approved") or {}
-        return {str(key): _text(item) for key, item in value.items()} if isinstance(value, dict) else {}
-
-    @property
-    def baseline(self):
-        return bool(self.item.get("baseline"))
-
-    @property
-    def derived(self):
-        return bool(self.item.derived)
-
-    @property
-    def parents(self):
-        roles = self.roles
-        return [(uid, roles.get(uid, "")) for uid, _ in self.links]
-
-
-def fingerprint_of(uid, body, state, links):
-    """UID・本文・state と、親の UID とリンクのフィンガープリントの組（UID の順）から計算する。"""
-    payload = json.dumps([uid, body, state, sorted([parent, stored] for parent, stored in links)], ensure_ascii=False)
-    return Stamp.digest(payload)
+    @classmethod
+    def from_yaml_dict(cls, data, fallback_id=""):
+        location = data.get("location") or {}
+        raw_parents = data.get("parents") or []
+        parents = [
+            ParentLink(
+                id=str(item.get("id", "")),
+                role=str(item.get("role", "")),
+                hash=str(item.get("hash", "")),
+            )
+            for item in raw_parents
+            if isinstance(item, dict) and item.get("id")
+        ]
+        return cls(
+            id=str(data.get("id") or fallback_id),
+            kind=str(data.get("kind") or KIND_SPEC),
+            origin=str(data.get("origin") or ""),
+            status=str(data.get("status") or STATUS_ACTIVE),
+            text=str(data.get("text") or "").strip(),
+            parents=parents,
+            path=str(location.get("path") or ""),
+            anchor=str(location.get("anchor") or ""),
+            verbatim_ref=str(data.get("verbatim_ref") or ""),
+            recorded_at=str(data.get("recorded_at") or ""),
+            said_at=str(data.get("said_at") or ""),
+            replaced_by=str(data.get("replaced_by") or ""),
+            baseline=bool(data.get("baseline", False)),
+        )
 
 
 class Provenance:
-    def __init__(self, store, repo, tree):
-        self.store = store
-        self.repo = repo
-        self.tree = tree
+    """Doorstop非依存の軽量YAMLノードストア。"""
+
+    def __init__(self, store, repo):
+        self.store = Path(store)
+        self.repo = Path(repo)
         self._nodes = None
         self._documents = {}
-        self._baseline = {}
+
+    @property
+    def nodes_dir(self):
+        return self.store / NODES_DIR
+
+    @property
+    def proposals_dir(self):
+        return self.store / PROPOSALS_DIR
 
     def config(self):
         return load_config(self.store)
@@ -134,10 +164,14 @@ class Provenance:
     def nodes(self):
         if self._nodes is None:
             self._nodes = {}
-            for document in self.tree.documents:
-                for item in document:
-                    node = Node(item)
-                    self._nodes[node.uid] = node
+            if self.nodes_dir.is_dir():
+                for file in sorted(self.nodes_dir.glob("*.yml")):
+                    if file.name.startswith("."):
+                        continue
+                    data = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
+                    if isinstance(data, dict):
+                        node = Node.from_yaml_dict(data, fallback_id=file.stem)
+                        self._nodes[node.id] = node
         return self._nodes
 
     def node(self, uid):
@@ -147,75 +181,36 @@ class Provenance:
             raise LedgerError(f"ノードが見つかりません: {uid}") from None
 
     def inside_repo(self, path):
-        """文書のパスが、リポジトリの根の配下を指すか。絶対パスと、根の外に出るパスは指さない。"""
         try:
             return (self.repo / path).resolve().is_relative_to(self.repo.resolve())
         except (OSError, ValueError):
             return False
 
     def document_text(self, path):
-        """文書の本文。リポジトリの外を指すパスと、ファイルが無いパスでは None。"""
         if path not in self._documents:
             file = self.repo / path
             readable = bool(path) and self.inside_repo(path) and file.is_file()
             self._documents[path] = file.read_text(encoding="utf-8") if readable else None
         return self._documents[path]
 
-    def write_document(self, path, text):
-        (self.repo / path).write_text(text, encoding="utf-8")
-        self._documents[path] = text
-
     def body_of(self, node):
-        """フィンガープリントの計算に使う本文。"""
-        if node.tag and node.path:
+        """フィンガープリント計算に使う本文。文書上に宣言的アンカーが見つかれば最新本文を使う。"""
+        if node.anchor and node.path:
             text = self.document_text(node.path)
             if text is not None:
-                statement = find_by_tag(split_statements(text), node.tag)
-                if statement:
-                    return statement.body
+                found = find_spec_item(text, node.anchor)
+                if found:
+                    return found.body
         return node.text
 
     def fingerprint(self, node):
-        return fingerprint_of(node.uid, self.body_of(node), node.state, node.links)
-
-    def baseline_bodies(self, path):
-        """導入の時点のコミットの文書の、記述の本文の集合。導入の時点が無い・その時点に文書が無ければ空。"""
-        commit = self.config().get("baseline_commit")
-        if not commit:
-            return set()
-        if path not in self._baseline:
-            bodies = history.statement_bodies(self.repo, commit, path) if self.inside_repo(path) else None
-            self._baseline[path] = bodies or set()
-        return self._baseline[path]
-
-    def baseline_untagged(self, path, statements):
-        """タグの無い記述のうち、導入の時点の同じ文書に同じ本文の記述があるもの（出所の記録なし（導入前））。"""
-        bodies = self.baseline_bodies(path)
-        return [statement for statement in statements if statement.tag is None and statement.body in bodies]
-
-    def is_pending(self, node):
-        """親の指定の承認待ちか。親を持つ有効なノードで、承認が無いか、承認の後に本文が改められている。"""
-        if node.state != STATE_VALID or not node.links:
-            return False
-        approved = node.parents_approved
-        return not approved or approved.get("fingerprint") != self.fingerprint(node)
-
-    def pending_uids(self):
-        return {uid for uid, node in self.nodes().items() if self.is_pending(node)}
-
-    def answered_uids(self):
-        """承認待ちでない、有効な一次回答・承認のノードが、対象にしているノードの UID。"""
-        answered = set()
-        for node in self.nodes().values():
-            if node.origin in (APPROVAL, PRIMARY) and node.state == STATE_VALID and not self.is_pending(node):
-                answered.update(uid for uid, role in node.parents if role == ROLE_TARGET)
-        return answered
+        return fingerprint_of(node.id, self.body_of(node), node.status, node.parents)
 
     def descendants(self, uid):
         children = defaultdict(set)
         for node in self.nodes().values():
-            for parent_uid, _ in node.links:
-                children[parent_uid].add(node.uid)
+            for link in node.parents:
+                children[link.id].add(node.id)
         found, queue = set(), [uid]
         while queue:
             for child in children.get(queue.pop(), ()):
@@ -224,136 +219,241 @@ class Provenance:
                     queue.append(child)
         return found
 
+    def ancestors(self, uid):
+        nodes = self.nodes()
+        found, queue = set(), [uid]
+        while queue:
+            current = queue.pop()
+            node = nodes.get(current)
+            if not node:
+                continue
+            for link in node.parents:
+                if link.id not in found and link.id in nodes:
+                    found.add(link.id)
+                    queue.append(link.id)
+        return found
+
+    def _write_node(self, node):
+        self.nodes_dir.mkdir(parents=True, exist_ok=True)
+        file = self.nodes_dir / f"{node.id}.yml"
+        rendered = yaml.safe_dump(
+            node.to_yaml_dict(),
+            allow_unicode=True,
+            sort_keys=False,
+            default_flow_style=False,
+        )
+        file.write_text(rendered, encoding="utf-8")
+        self.nodes()[node.id] = node
+
+    def _allocate_uid(self, prefix, explicit_id=None):
+        if explicit_id:
+            uid = validate_uid(explicit_id)
+            if uid in self.nodes() or (self.nodes_dir / f"{uid}.yml").exists():
+                raise LedgerError(f"ノードIDがすでに存在します: {uid}")
+            return uid
+        for _ in range(100):
+            uid = new_uid(prefix)
+            if uid not in self.nodes() and not (self.nodes_dir / f"{uid}.yml").exists():
+                return uid
+        raise LedgerError("一意なノードIDを採番できませんでした")
+
     def create_node(
         self,
-        prefix,
         *,
-        text,
+        kind,
         origin,
-        parents,
-        op,
+        text,
+        parents=(),
+        op="register",
+        prefix=None,
+        uid=None,
+        status=None,
         path="",
-        tag_from_uid=False,
+        anchor="",
         verbatim_ref="",
-        derived=None,
         baseline=False,
-        said_at=None,
+        said_at="",
         ref=None,
-        name=None,
-        tag="",
+        actor="ai",
     ):
-        """ノードを作って保存し、経緯のログに 1 行を足す。parents は (UID, 役割) の並び。
-
-        tag_from_uid が真なら、location のタグを、払い出した UID を角括弧で囲んだ形にする。tag を渡すと、location のタグをその値にする。
-        name を渡すと、UID の名前をその値にする。
-        """
-        parent_nodes = [(self.node(uid), role) for uid, role in parents]
-        fingerprints = {node.uid: self.fingerprint(node) for node, _ in parent_nodes}
-        document = self.tree.find_document(prefix)
-        item = self._new_item(document, name)
-        item.auto = False
-        item.set_attributes(
-            {
-                "text": text,
-                "links": [{node.uid: fingerprints[node.uid]} for node, _ in parent_nodes],
-                "roles": {node.uid: role for node, role in parent_nodes},
-                "origin": origin,
-                "state": STATE_VALID,
-                "location": {"path": path, "tag": tag or (f"[{item.uid}]" if tag_from_uid else "")},
-                "verbatim_ref": verbatim_ref,
-                "recorded_at": journal.recorded_at(),
-                "replaced_by": "",
-                "baseline": baseline,
-                "derived": (not parent_nodes) if derived is None else derived,
-                "parents_approved": {},
-                **({"said_at": said_at} if said_at else {}),
-            }
+        parent_nodes = [(self.node(pid), role) for pid, role in parents]
+        links = [
+            ParentLink(id=parent.id, role=role, hash=self.fingerprint(parent))
+            for parent, role in parent_nodes
+        ]
+        if status is None:
+            if origin == SUPPLEMENT or (kind == KIND_SPEC and not links and not baseline):
+                status = STATUS_PROPOSED
+            else:
+                status = STATUS_ACTIVE
+        node_id = self._allocate_uid(prefix or ("SPEC" if kind == KIND_SPEC else "QA"), explicit_id=uid)
+        node = Node(
+            id=node_id,
+            kind=kind,
+            origin=origin,
+            status=status,
+            text=str(text).strip(),
+            parents=links,
+            path=path,
+            anchor=anchor,
+            verbatim_ref=verbatim_ref,
+            recorded_at=journal.recorded_at(),
+            said_at=said_at or "",
+            baseline=baseline,
         )
-        item.save()
-        node = Node(item)
-        self.nodes()[node.uid] = node
+        self._write_node(node)
         journal.append(
             self.store,
             op,
-            node.uid,
+            node.id,
             None,
-            {"text": node.text, "state": node.state, "links": fingerprints},
-            parents=self._parent_entries(parent_nodes, fingerprints),
-            ref=ref,
+            self._snapshot(node),
+            parents=self._parent_entries(parent_nodes, links),
+            ref=ref or verbatim_ref or None,
+            actor=actor,
         )
         return node
 
-    def _parent_entries(self, parent_nodes, fingerprints):
-        return [
-            {"uid": parent.uid, "role": role, "text": self.body_of(parent), "fingerprint": fingerprints[parent.uid]}
+    def update_text(self, node, text, op="sync", actor="tool"):
+        before = self._snapshot(node)
+        node.text = str(text).strip()
+        self._write_node(node)
+        journal.append(self.store, op, node.id, before, self._snapshot(node), actor=actor)
+
+    def approve_proposal(self, node, *, reason="", ref=None, actor="human"):
+        """提案中（proposed）のノードをユーザー承認により有効（active）へ昇格する。"""
+        before = self._snapshot(node)
+        parent_nodes = [(self.node(link.id), link.role) for link in node.parents]
+        node.parents = [
+            ParentLink(id=parent.id, role=role, hash=self.fingerprint(parent))
             for parent, role in parent_nodes
         ]
-
-    def discard(self, node, said, ref, replaced_by=None):
-        """ノードの state を破棄にして保存し、経緯のログに discard の行を足す。"""
-        before = {"state": node.state}
-        attributes = {"state": STATE_DISCARDED}
-        after = {"state": STATE_DISCARDED}
-        if replaced_by:
-            attributes["replaced_by"] = replaced_by
-            after["replaced_by"] = replaced_by
-        self._edit(node, attributes)
-        journal.append(self.store, "discard", node.uid, before, after, ref=ref, said=said)
-
-    def change_text(self, node, text, op):
-        """ノードの本文を変えて保存し、経緯のログに 1 行を足す。"""
-        before = self._snapshot(node)
-        self._edit(node, {"text": text})
-        journal.append(self.store, op, node.uid, before, self._snapshot(node))
-
-    def approve(self, node, said, ref):
-        """親へのリンクを、親の現在の内容から計算したフィンガープリントで保存し直し、親の指定を承認済みにする。"""
-        parents = node.parents
-        parent_nodes = [(self.node(uid), role) for uid, role in parents]
-        fingerprints = {parent.uid: self.fingerprint(parent) for parent, _ in parent_nodes}
-        own = fingerprint_of(node.uid, self.body_of(node), node.state, fingerprints.items())
-        approved = {"ref": ref, "at": journal.recorded_at(), "fingerprint": own}
-        before = {"links": dict(node.links), "parents_approved": node.parents_approved}
-        self._edit(
-            node,
-            {
-                "links": [{parent.uid: fingerprints[parent.uid]} for parent, _ in parent_nodes],
-                "roles": {parent.uid: role for parent, role in parent_nodes},
-                "parents_approved": approved,
-            },
-        )
+        node.status = STATUS_ACTIVE
+        self._write_node(node)
         journal.append(
             self.store,
             "approve",
-            node.uid,
+            node.id,
             before,
-            {"links": fingerprints, "parents_approved": approved},
-            parents=self._parent_entries(parent_nodes, fingerprints),
+            self._snapshot(node),
+            parents=self._parent_entries(parent_nodes, node.parents),
+            reason=reason or None,
             ref=ref,
-            said=said,
+            actor=actor,
         )
 
-    @staticmethod
-    def _edit(node, attributes):
-        """項目を取得してから属性を変えて保存する。取得せずに保存すると、ほかの属性が消える。"""
-        node.item.load()
-        node.item.set_attributes(attributes)
+    def revalidate(self, node, *, reason="", ref=None, actor="human"):
+        """失効ノードの親リンクハッシュを最新に更新し、再有効化する。"""
+        before = self._snapshot(node)
+        parent_nodes = [(self.node(link.id), link.role) for link in node.parents]
+        node.parents = [
+            ParentLink(id=parent.id, role=role, hash=self.fingerprint(parent))
+            for parent, role in parent_nodes
+        ]
+        node.text = self.body_of(node)
+        if node.status == STATUS_PROPOSED:
+            node.status = STATUS_ACTIVE
+        self._write_node(node)
+        journal.append(
+            self.store,
+            "revalidate",
+            node.id,
+            before,
+            self._snapshot(node),
+            parents=self._parent_entries(parent_nodes, node.parents),
+            reason=reason or None,
+            ref=ref,
+            actor=actor,
+        )
+
+    def rebind(self, node, new_parents, *, reason="", ref=None, actor="human"):
+        """親リンクを新しい有効ノード群へ付け替えて再有効化する。"""
+        before = self._snapshot(node)
+        parent_nodes = [(self.node(pid), role) for pid, role in new_parents]
+        node.parents = [
+            ParentLink(id=parent.id, role=role, hash=self.fingerprint(parent))
+            for parent, role in parent_nodes
+        ]
+        node.text = self.body_of(node)
+        if node.status == STATUS_PROPOSED:
+            node.status = STATUS_ACTIVE
+        self._write_node(node)
+        journal.append(
+            self.store,
+            "rebind",
+            node.id,
+            before,
+            self._snapshot(node),
+            parents=self._parent_entries(parent_nodes, node.parents),
+            reason=reason or None,
+            ref=ref,
+            actor=actor,
+        )
+
+    def discard(self, node, *, reason="", ref=None, replaced_by="", actor="human"):
+        """ノードを破棄（discarded）にする。ファイルと履歴は残す。"""
+        before = self._snapshot(node)
+        node.status = STATUS_DISCARDED
+        if replaced_by:
+            node.replaced_by = replaced_by
+        self._write_node(node)
+        journal.append(
+            self.store,
+            "discard",
+            node.id,
+            before,
+            self._snapshot(node),
+            reason=reason or None,
+            ref=ref,
+            actor=actor,
+        )
+
+    def load_proposals(self):
+        """AIが保存した復旧提案（provenance/proposals/*.json）を読み込む。"""
+        merged = {}
+        if self.proposals_dir.is_dir():
+            for file in sorted(self.proposals_dir.glob("*.json")):
+                try:
+                    data = json.loads(file.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(data, dict):
+                    merged.update(data)
+        return merged
+
+    def save_proposal(self, uid, action, text, suggested_parents=()):
+        """UI表示用のAI復旧提案を provenance/proposals/proposals.json に保存する。"""
+        self.node(uid)
+        self.proposals_dir.mkdir(parents=True, exist_ok=True)
+        path = self.proposals_dir / "proposals.json"
+        data = {}
+        if path.is_file():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError):
+                data = {}
+        entry = {"action": action, "text": text}
+        if suggested_parents:
+            entry["suggested_parents"] = list(suggested_parents)
+        data[uid] = entry
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return entry
+
+    def _parent_entries(self, parent_nodes, links):
+        hashes = {link.id: link.hash for link in links}
+        return [
+            {"uid": parent.id, "role": role, "text": self.body_of(parent), "fingerprint": hashes[parent.id]}
+            for parent, role in parent_nodes
+        ]
 
     @staticmethod
     def _snapshot(node):
-        return {"text": node.text, "state": node.state, "links": dict(node.links)}
-
-    def _new_item(self, document, name=None):
-        directory = Path(document.path)
-        if name:
-            if (directory / f"{document.prefix}{document.sep}{name}.yml").exists():
-                raise LedgerError(f"UID がすでにあります: {document.prefix}{document.sep}{name}")
-            return document.add_item(name=name, reorder=False)
-        for _ in range(100):
-            name = new_name()
-            if not (directory / f"{document.prefix}{document.sep}{name}.yml").exists():
-                return document.add_item(name=name, reorder=False)
-        raise LedgerError("UID を払い出せませんでした")
+        return {
+            "text": node.text,
+            "status": node.status,
+            "parents": [{"id": p.id, "role": p.role, "hash": p.hash} for p in node.parents],
+            **({"replaced_by": node.replaced_by} if node.replaced_by else {}),
+        }
 
 
 @contextmanager
@@ -361,5 +461,4 @@ def open_provenance(store, repo=None):
     store = Path(store).resolve()
     check_schema(store)
     repo = Path(repo).resolve() if repo else store.parent
-    with doorstop_tree(store) as tree:
-        yield Provenance(store, repo, tree)
+    yield Provenance(store, repo)

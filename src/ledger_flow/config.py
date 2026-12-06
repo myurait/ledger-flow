@@ -6,15 +6,17 @@ import yaml
 from ledger_flow.errors import LedgerError
 
 CONFIG_FILE = "config.yml"
-SCHEMA = 2
-OLD_SCHEMA_MESSAGE = "保存場所のスキーマが古い。作り直しが要る"
+SCHEMA = 3
+OLD_SCHEMA_MESSAGE = "保存場所のスキーマが古い（v3 未満）です。ledger init で作り直すか移行してください"
 
 
 def load_config(store):
     path = Path(store) / CONFIG_FILE
     if not path.is_file():
-        raise LedgerError(f"設定ファイルがありません: {path}（ledger init で作ってください）")
+        raise LedgerError(f"設定ファイルがありません: {path}（ledger init で作成してください）")
     config = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(config, dict):
+        raise LedgerError(f"設定ファイルの形式が不正です: {path}")
     config.setdefault("documents", [])
     if config["documents"] is None:
         config["documents"] = []
@@ -22,7 +24,7 @@ def load_config(store):
 
 
 def check_schema(store):
-    """スキーマが古い保存場所では LedgerError にする。"""
+    """スキーマ v3 以外の保存場所では LedgerError を送出する。"""
     if load_config(store).get("schema") != SCHEMA:
         raise LedgerError(OLD_SCHEMA_MESSAGE)
 
@@ -33,7 +35,7 @@ def save_config(store, config):
 
 
 def normalize_document_path(value, repo):
-    """文書のパスを、リポジトリの根からの相対パス（スラッシュ区切り）にする。"""
+    """文書のパスをリポジトリルートからの相対パス（POSIX形式）に正規化する。"""
     path = Path(value)
     if path.is_absolute():
         try:
@@ -50,4 +52,4 @@ def find_document_entry(config, path):
     for entry in config["documents"]:
         if entry.get("path") == path:
             return entry
-    raise LedgerError(f"文書が登録されていません: {path}（ledger doc add で足してください）")
+    raise LedgerError(f"文書が登録されていません: {path}（ledger doc add で登録してください）")
