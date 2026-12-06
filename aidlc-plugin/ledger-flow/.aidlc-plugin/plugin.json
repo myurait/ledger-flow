@@ -1,7 +1,7 @@
 {
   "name": "ledger-flow",
-  "version": "0.2.0",
-  "description": "AI-DLC の成果物と質問・回答の出所と因果を ledger-flow で記録する",
+  "version": "0.3.0",
+  "description": "AI-DLC の仕様・仮説・質問回答の因果グラフと失効を ledger-flow で管理する",
   "author": { "name": "ledger-flow" },
   "dependencies": ["core"],
   "aidlc": {

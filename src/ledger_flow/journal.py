@@ -18,7 +18,7 @@ def recorded_at():
 
 
 def clone_label(store):
-    """<host>-<clone>。クローンの識別子は、最初の保存のときに作る。"""
+    """<host>-<clone>。クローン識別子は初回書き込み時に生成する。"""
     path = Path(store) / CLONE_ID_FILE
     clone = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
     if not clone:
@@ -28,20 +28,21 @@ def clone_label(store):
     return f"{host}-{clone}"
 
 
-def append(store, op, uid, before, after, parents=None, ref=None, said=None):
+def append(store, op, uid, before, after, parents=None, ref=None, reason=None, actor="tool"):
     label = clone_label(store)
     row = {
         "ts": timestamp_ms(),
         "clone": label,
         "op": op,
         "uid": uid,
+        "actor": actor,
         "before": before,
         "after": after,
         "parents": parents or [],
         "ref": ref,
     }
-    if said is not None:
-        row["said"] = said
+    if reason is not None:
+        row["reason"] = reason
     log_dir = Path(store) / LOG_DIR
     log_dir.mkdir(exist_ok=True)
     with (log_dir / f"{label}.jsonl").open("a", encoding="utf-8") as handle:
@@ -49,7 +50,7 @@ def append(store, op, uid, before, after, parents=None, ref=None, said=None):
 
 
 def read_all(store):
-    """log/ の全ファイルの行を、ts の順にまとめて返す。"""
+    """log/ 配下の全 JSONL ファイルを時刻順に結合して返す。"""
     rows = []
     log_dir = Path(store) / LOG_DIR
     if log_dir.is_dir():

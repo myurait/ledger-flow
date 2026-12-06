@@ -4,19 +4,19 @@ import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__, inbox, records, views
+from ledger_flow import __version__, context, records, ui_server, views
 from ledger_flow.aidlc import import_record
 from ledger_flow.errors import LedgerError
 from ledger_flow.hooks import EVENTS, hook_main, install_hooks
-from ledger_flow.importer import import_documents
 from ledger_flow.init_store import init_store
 from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
 from ledger_flow.store import find_store, target_store
+from ledger_flow.sync import sync_documents
 from ledger_flow.vocab import APPROVAL, ORGANIZED, PRIMARY, SUPPLEMENT
 
-STORE_HELP = "ノードの保存場所のパス（既定は、上へたどって最初に見つかる provenance/）"
-REPO_HELP = "対象のリポジトリの根（既定は保存場所の親）"
+STORE_HELP = "保存場所のパス（既定は上位ディレクトリから自動検出する provenance/）"
+REPO_HELP = "リポジトリルート（既定は保存場所の親ディレクトリ）"
 
 
 def _add_location(parser):
@@ -28,144 +28,160 @@ def _add_list(parser, name, help_text):
     parser.add_argument(name, nargs="+", action="extend", default=[], metavar="UID", help=help_text)
 
 
-def _add_utterance(parser, what):
-    parser.add_argument("--text", help=f"{what}の原文。--prompt と合わせると、原文の中の抜粋")
-    parser.add_argument("--prompt", type=int, help="発言の置き場所の発言の番号。本文は発言の原文になる")
-    parser.add_argument("--session", help="発言のセッションの識別子（既定は最も新しいセッション）")
-    parser.add_argument("--source", help="発言の原文が残っている文書のパス（リポジトリの中のファイル）。--text と合わせて指定する")
-    _add_location(parser)
-
-
-def _utterance(args, prov):
-    text, ref = args.text, None
-    if args.prompt is not None:
-        text, ref = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
-    elif text is None or not args.source:
-        raise LedgerError("--prompt か、--text と --source の両方が要ります")
-    if not text.strip():
-        raise LedgerError("ユーザーの発言の原文が空です。保存しません")
-    if args.source:
-        ref = records._verbatim_source(prov, args.source, text)
-    return text, ref
-
-
 def build_parser():
-    parser = argparse.ArgumentParser(prog="ledger", description="文書の出所と因果を記録するツール")
+    parser = argparse.ArgumentParser(prog="ledger", description="仕様・仮説・意思決定の因果グラフと失効を管理するツール")
     commands = parser.add_subparsers(dest="command", required=True, metavar="コマンド")
 
     commands.add_parser("version", help="バージョンを表示する")
 
-    init = commands.add_parser("init", help="ノードの保存場所を作る")
-    init.add_argument("--store", help="ノードの保存場所のパス（既定は ./provenance）")
+    init = commands.add_parser("init", help="保存場所（provenance/）を初期化する")
+    init.add_argument("--store", help="保存場所のパス（既定は ./provenance）")
     init.add_argument("--repo", help=REPO_HELP)
-    init.add_argument("--hooks", action="store_true", help="対象のリポジトリの .claude/settings.json にフックの行を足す")
+    init.add_argument("--hooks", action="store_true", help=".claude/settings.json に軽量同期フックを追加する")
 
-    doc = commands.add_parser("doc", help="対象の文書を扱う")
+    doc = commands.add_parser("doc", help="管理対象の定義文書を扱う")
     doc_commands = doc.add_subparsers(dest="doc_command", required=True, metavar="操作")
-    doc_add = doc_commands.add_parser("add", help="対象の文書の一覧に文書を足す")
-    doc_add.add_argument("path", help="文書のパス（リポジトリの根からの相対パス）")
+    doc_add = doc_commands.add_parser("add", help="定義文書を管理対象へ登録する")
+    doc_add.add_argument("path", help="リポジトリルートからの相対パス")
     _add_location(doc_add)
 
-    ask = commands.add_parser("ask", help="質問・提案（補完のノード）を登録する")
-    ask.add_argument("--doc", help="質問が属する文書のパス（AI-DLC の質問ファイルの質問には付けない）")
-    ask.add_argument("--text", required=True, help="質問・提案の文")
-    _add_list(ask, "--premise", "前提にしたノードのUID")
-    _add_location(ask)
-
-    answer = commands.add_parser("answer", help="回答・承認のノードを保存する")
-    answer.add_argument("--origin", required=True, choices=[PRIMARY, APPROVAL], help="一次回答か承認")
-    answer.add_argument("--text", help="回答・承認の文（発言の原文）。--prompt と合わせると、原文の中の抜粋")
-    answer.add_argument("--prompt", type=int, help="発言の置き場所の発言の番号。本文は発言の原文になる")
-    answer.add_argument("--session", help="発言のセッションの識別子（既定は最も新しいセッション）")
-    _add_list(answer, "--to", "答えた対象のUID")
-    _add_list(answer, "--premise", "前提にしたノードのUID")
-    answer.add_argument("--doc", help="回答が出た文書のパス")
-    answer.add_argument("--verbatim-ref", help="原文の出どころ")
-    answer.add_argument("--said-at", help="導入前の回答・承認の、発言の時点（ISO 8601 の日付か日時）")
-    answer.add_argument("--source", help="発言の原文が残っている文書のパス（リポジトリの中のファイル）")
-    answer.add_argument("--replaces", metavar="UID", help="答え直しの、置き換える旧い回答のUID")
-    _add_location(answer)
-
-    hook = commands.add_parser("hook", help="Claude Code のフックから起動される")
-    hook.add_argument("event", choices=sorted(EVENTS), metavar="イベント")
-
-    prompts = commands.add_parser("prompts", help="発言の置き場所の発言の一覧を表示する")
-    prompts.add_argument("--session", help="セッションの識別子（既定は最も新しいセッション）")
-    prompts.add_argument("--json", action="store_true", help="JSON で出す")
-    _add_location(prompts)
-
-    baseline = commands.add_parser("baseline", help="導入の時点を扱う")
+    baseline = commands.add_parser("baseline", help="導入ベースラインを扱う")
     baseline_commands = baseline.add_subparsers(dest="baseline_command", required=True, metavar="操作")
-    baseline_set = baseline_commands.add_parser("set", help="導入の時点のコミットを設定ファイルに保存する")
-    baseline_set.add_argument("commit", nargs="?", help="導入の時点のコミット（既定は現在のコミット）")
+    baseline_set = baseline_commands.add_parser("set", help="導入時点のコミットを保存する")
+    baseline_set.add_argument("commit", nargs="?", help="コミットハッシュ（既定は HEAD）")
     _add_location(baseline_set)
 
-    register = commands.add_parser("register", help="記述のノードを登録して UID を返す")
-    register.add_argument("--doc", required=True, help="記述を書く文書のパス")
-    register.add_argument("--origin", required=True, choices=[ORGANIZED, SUPPLEMENT], help="整理か補完")
-    register.add_argument("--text", required=True, help="記述の文")
-    _add_list(register, "--parent", "親にするノードのUID")
+    sync = commands.add_parser("sync", help="定義文書の宣言的仕様アイテムを一括同期する")
+    sync.add_argument("paths", nargs="*", metavar="文書のパス", help="同期対象（省略時は全登録文書）")
+    _add_location(sync)
+
+    ask = commands.add_parser("ask", help="AIの質問・提案ノードを登録する")
+    ask.add_argument("--doc", help="関連する文書のパス")
+    ask.add_argument("--uid", help="明示的なノードID")
+    ask.add_argument("--text", required=True, help="質問・提案の本文")
+    _add_list(ask, "--premise", "前提とする親ノードID")
+    _add_location(ask)
+
+    answer = commands.add_parser("answer", help="ユーザーの回答・承認ノードを保存する")
+    answer.add_argument("--origin", required=True, choices=[PRIMARY, APPROVAL], help="一次回答または承認")
+    answer.add_argument("--text", required=True, help="回答・承認の本文")
+    answer.add_argument("--uid", help="明示的なノードID")
+    _add_list(answer, "--to", "回答・承認対象のノードID")
+    _add_list(answer, "--premise", "前提とする親ノードID")
+    answer.add_argument("--doc", help="関連する文書のパス")
+    answer.add_argument("--verbatim-ref", dest="verbatim_ref", default="", help="監査ログや決定記録への参照")
+    answer.add_argument("--said-at", help="導入前の発言時刻（ISO 8601）")
+    answer.add_argument("--replaces", metavar="UID", help="置き換えて破棄する旧回答ノードID")
+    _add_location(answer)
+
+    register = commands.add_parser("register", help="仕様・決定ノードを直接登録する")
+    register.add_argument("--doc", help="所属する文書のパス")
+    register.add_argument("--origin", required=True, choices=[ORGANIZED, SUPPLEMENT], help="整理または補完")
+    register.add_argument("--text", required=True, help="仕様の本文")
+    register.add_argument("--uid", help="明示的なノードID（例: FR1, SPEC-01）")
+    _add_list(register, "--parent", "親ノードID")
     _add_location(register)
 
-    import_ = commands.add_parser("import", help="文書の記述を取り込み、ノードの本文を文書に合わせる")
-    import_.add_argument("paths", nargs="*", metavar="文書のパス", help="取り込む文書（既定は対象の文書のすべて）")
-    _add_location(import_)
+    approve = commands.add_parser("approve", help="提案中（proposed）のノードをユーザー承認して有効（active）にする")
+    approve.add_argument("uids", nargs="+", metavar="UID", help="承認するノードID")
+    approve.add_argument("--reason", default="", help="承認理由・メモ")
+    approve.add_argument("--ref", default="", help="参照先（監査ログやPRなど）")
+    _add_location(approve)
 
-    aidlc = commands.add_parser("aidlc", help="AI-DLC の記録を扱う")
-    aidlc_commands = aidlc.add_subparsers(dest="aidlc_command", required=True, metavar="操作")
-    aidlc_import = aidlc_commands.add_parser("import", help="AI-DLC の記録から、質問・回答・ゲートの承認のノードを保存する")
-    aidlc_import.add_argument("--record", required=True, help="AI-DLC の 1 つの intent の記録ディレクトリ")
-    _add_location(aidlc_import)
+    revalidate = commands.add_parser("revalidate", help="失効したノードを上位から順に再有効化する")
+    revalidate.add_argument("uids", nargs="+", metavar="UID", help="再有効化するノードID")
+    revalidate.add_argument("--reason", default="", help="再有効化の理由・確認メモ")
+    revalidate.add_argument("--ref", default="", help="参照先")
+    _add_location(revalidate)
 
-    adopt = commands.add_parser("adopt", help="導入前の記述をノードにして、文書の記述にタグを付ける")
-    adopt.add_argument("path", help="文書のパス")
-    adopt.add_argument("--text", help="ノードにする導入前の記述の本文（既定は、その文書の導入前の記述のすべて）")
-    _add_location(adopt)
+    rebind = commands.add_parser("rebind", help="ノードの親を新しい有効ノードへ付け替えて再有効化する")
+    rebind.add_argument("uid", metavar="UID", help="対象のノードID")
+    _add_list(rebind, "--parent", "付け替え先の新しい親ノードID")
+    rebind.add_argument("--reason", default="", help="付け替え理由")
+    rebind.add_argument("--ref", default="", help="参照先")
+    _add_location(rebind)
 
-    approve = commands.add_parser("approve", help="ノードの親の指定を承認する（失効したノードは再有効化する）")
-    _add_utterance(approve, "承認したユーザーの発言")
-    approve.add_argument("uids", nargs="+", metavar="UID", help="承認するノードのUID")
+    discard = commands.add_parser("discard", help="ノードを破棄（discarded）にする（履歴は保持）")
+    discard.add_argument("uids", nargs="+", metavar="UID", help="破棄するノードID")
+    discard.add_argument("--reason", default="", help="破棄の理由")
+    discard.add_argument("--ref", default="", help="参照先")
+    discard.add_argument("--replaced-by", metavar="UID", default="", help="後継ノードID（1件破棄時のみ）")
+    _add_location(discard)
 
-    discard = commands.add_parser("discard", help="ノードを破棄する")
-    _add_utterance(discard, "破棄を求めたユーザーの発言")
-    discard.add_argument("uids", nargs="+", metavar="UID", help="破棄するノードのUID")
-    discard.add_argument("--replaced-by", metavar="UID", help="置き換え先のノードのUID（破棄するノードが 1 つのときだけ）")
+    propose = commands.add_parser("propose", help="失効ノードに対するAI復旧提案をUI表示用に保存する")
+    propose.add_argument("uid", metavar="UID", help="対象のノードID")
+    propose.add_argument("--action", required=True, choices=["再有効化", "親付け替え", "破棄", "承認"], help="推奨アクション")
+    propose.add_argument("--text", required=True, help="提案理由の説明")
+    _add_list(propose, "--suggest-parent", "親付け替え時の推奨親ノードID")
+    _add_location(propose)
 
-    check = commands.add_parser("check", help="印を計算し、出所の形を検査する")
-    check.add_argument("--json", action="store_true", help="JSON で出す")
+    check = commands.add_parser("check", help="失効ノードと整合性を検査する（ファイルは変更しない）")
+    check.add_argument("--strict", action="store_true", help="未処理の失効または未承認提案があれば終了コード2でブロックする（ゲート用）")
+    check.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(check)
 
-    tree = commands.add_parser("tree", help="選んだノードから下（--up なら上）のツリーを表示する")
-    tree.add_argument("uid", metavar="UID", help="ツリーの根にするノードのUID")
-    tree.add_argument("--up", action="store_true", help="親をたどる上のツリーを出す")
-    tree.add_argument("--json", action="store_true", help="JSON で出す")
+    ctx = commands.add_parser("context", help="AI向けに有効仕様と参照禁止（失効・破棄）リストを出力する")
+    ctx.add_argument("--doc", help="特定の文書に絞り込む")
+    ctx.add_argument("--json", action="store_true", help="JSON形式で出力する")
+    _add_location(ctx)
+
+    tree = commands.add_parser("tree", help="選択ノードの上流・下流ツリーを表示する")
+    tree.add_argument("uid", metavar="UID", help="起点ノードID")
+    tree.add_argument("--up", action="store_true", help="上流（前提）方向へ辿る")
+    tree.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(tree)
 
-    show = commands.add_parser("show", help="ノードの詳細を表示する")
-    show.add_argument("uid", metavar="UID", help="ノードのUID")
-    show.add_argument("--json", action="store_true", help="JSON で出す")
+    show = commands.add_parser("show", help="ノードの詳細（親差分・履歴）を表示する")
+    show.add_argument("uid", metavar="UID", help="ノードID")
+    show.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(show)
 
-    docs = commands.add_parser("docs", help="文書ごとの、印・承認待ち・提案が要る仕様・承認されていない補完の数を表示する")
-    docs.add_argument("--json", action="store_true", help="JSON で出す")
+    docs = commands.add_parser("docs", help="文書ごとの4状態集計を表示する")
+    docs.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(docs)
+
+    aidlc = commands.add_parser("aidlc", help="AI-DLCの記録と統合する")
+    aidlc_commands = aidlc.add_subparsers(dest="aidlc_command", required=True, metavar="操作")
+    for sub_name, sub_help in (
+        ("sync", "AI-DLC記録と宣言的仕様を一括同期する"),
+        ("check", "AI-DLC記録の同期と失効検査を1コマンドで実行する（センサー用）"),
+    ):
+        sub = aidlc_commands.add_parser(sub_name, help=sub_help)
+        sub.add_argument("--record", required=True, help="AI-DLC の intent 記録ディレクトリ")
+        if sub_name == "check":
+            sub.add_argument("--mode", choices=["write", "gate"], default="write", help="センサー実行モード")
+            sub.add_argument("--json", action="store_true", help="JSON形式で出力する")
+        _add_location(sub)
+
+    ui = commands.add_parser("ui", help="ローカル承認Web UI（127.0.0.1）を起動する")
+    ui.add_argument("--variant", choices=["gallery", "a", "b", "c"], default="gallery", help="表示するUIプロトタイプ")
+    ui.add_argument("--port", type=int, default=8765, help="待受ポート（既定: 8765）")
+    ui.add_argument("--no-open", action="store_true", help="ブラウザを自動で開かない")
+    _add_location(ui)
+
+    hook = commands.add_parser("hook", help="AIツールフックから呼び出される")
+    hook.add_argument("event", choices=sorted(EVENTS), metavar="イベント")
     return parser
 
 
 def run(args):
     if args.command == "version":
         print(f"ledger-flow {__version__}")
-    elif args.command == "init":
+        return 0
+    if args.command == "init":
         _run_init(args)
-    elif args.command == "hook":
+        return 0
+    if args.command == "hook":
         return hook_main(args.event)
-    elif args.command == "prompts":
-        _run_prompts(args)
-    else:
-        store = find_store(args.store, os.environ)
-        repo = Path(args.repo) if args.repo else None
-        with open_provenance(store, repo) as prov:
-            _run_with_provenance(args, prov)
+
+    store = find_store(args.store, os.environ)
+    repo = Path(args.repo) if args.repo else None
+    if args.command == "ui":
+        ui_server.serve_ui(store, repo, port=args.port, variant=args.variant, open_browser=not args.no_open)
+        return 0
+
+    with open_provenance(store, repo) as prov:
+        return _run_with_provenance(args, prov) or 0
 
 
 def _run_init(args):
@@ -173,72 +189,70 @@ def _run_init(args):
     repo = Path(args.repo) if args.repo else None
     created = init_store(store, repo)
     if created:
-        print(f"ノードの保存場所を作りました: {store}")
+        print(f"保存場所を初期化しました: {store}")
         for name in created:
             print(f"  作成: {name}")
     else:
-        print(f"ノードの保存場所はすでにあります: {store}")
+        print(f"保存場所はすでに初期化済みです: {store}")
     if args.hooks:
         added = install_hooks(repo or store.parent)
-        print("フックの行を足しました。" if added else "フックの行はすでにあります。")
-
-
-def _run_prompts(args):
-    store = find_store(args.store, os.environ)
-    session, rows = inbox.list_prompts(store, args.session)
-    if args.json:
-        print(json.dumps({"session": session, "prompts": rows}, ensure_ascii=False, indent=2))
-        return
-    print(f"セッション: {session}")
-    for row in rows:
-        first = (row["text"].strip().splitlines() or [""])[0]
-        head = first if len(first) <= 60 else first[:60] + "…"
-        print(f"{row['id']}  {row['ts']}  {head}")
+        print("軽量フックを追加しました。" if added else "軽量フックはすでに設定済みです。")
 
 
 def _run_with_provenance(args, prov):
     if args.command == "doc":
         print(f"文書を登録しました: {records.doc_add(prov, args.path)}")
+    elif args.command == "baseline":
+        print(f"ベースラインコミットを保存しました: {records.baseline_set(prov, args.commit)}")
+    elif args.command == "sync":
+        lines = sync_documents(prov, args.paths)
+        print("\n".join(lines) if lines else "変更はありませんでした。")
     elif args.command == "ask":
-        print(records.ask(prov, args.text, args.premise, args.doc))
+        print(records.ask(prov, args.text, args.premise, args.doc, uid=args.uid))
     elif args.command == "answer":
-        text, ref = args.text, args.verbatim_ref
-        if args.prompt is not None:
-            text, source = inbox.verbatim_text(prov.store, args.prompt, args.session, args.text)
-            ref = ref or source
-        elif args.text is None:
-            raise LedgerError("--text か --prompt のどちらかが要ります")
-        if args.replaces and args.prompt is None and not args.source:
-            raise LedgerError("--replaces には、--prompt か --source が要ります")
-        if not text.strip():
-            raise LedgerError("回答・承認の本文が空です。保存しません")
+        if not args.text.strip():
+            raise LedgerError("回答・承認の本文が空です")
         print(
             records.answer(
-                prov, args.origin, text, args.to, args.premise, args.doc, ref,
-                said_at=args.said_at, source=args.source, replaces=args.replaces,
+                prov,
+                args.origin,
+                args.text,
+                args.to,
+                args.premise,
+                args.doc,
+                args.verbatim_ref,
+                said_at=args.said_at,
+                replaces=args.replaces,
+                uid=args.uid,
             )
         )
-    elif args.command == "baseline":
-        print(f"導入の時点のコミットを保存しました: {records.baseline_set(prov, args.commit)}")
     elif args.command == "register":
-        print(records.register(prov, args.doc, args.origin, args.text, args.parent))
-    elif args.command == "import":
-        lines = import_documents(prov, args.paths)
-        print("\n".join(lines) if lines else "保存したものはありません。")
-    elif args.command == "aidlc":
-        lines = import_record(prov, args.record)
-        print("\n".join(lines) if lines else "保存したものはありません。")
-    elif args.command == "adopt":
-        print("\n".join(records.adopt(prov, args.path, args.text)) or "ノードにしたものはありません。")
+        print(records.register(prov, args.doc, args.origin, args.text, args.parent, uid=args.uid))
     elif args.command == "approve":
-        text, ref = _utterance(args, prov)
-        print("\n".join(records.approve(prov, args.uids, text, ref)))
+        print("\n".join(records.approve(prov, args.uids, reason=args.reason, ref=args.ref or None)))
+    elif args.command == "revalidate":
+        print("\n".join(records.revalidate(prov, args.uids, reason=args.reason, ref=args.ref or None)))
+    elif args.command == "rebind":
+        print(records.rebind(prov, args.uid, args.parent, reason=args.reason, ref=args.ref or None))
     elif args.command == "discard":
-        text, ref = _utterance(args, prov)
-        print("\n".join(records.discard(prov, args.uids, text, ref, args.replaced_by)))
+        print(
+            "\n".join(
+                records.discard(
+                    prov, args.uids, reason=args.reason, ref=args.ref or None, replaced_by=args.replaced_by
+                )
+            )
+        )
+    elif args.command == "propose":
+        entry = prov.save_proposal(args.uid, args.action, args.text, args.suggest_parent)
+        print(json.dumps({args.uid: entry}, ensure_ascii=False))
     elif args.command == "check":
         result = run_check(prov)
         print(result.to_json() if args.json else result.format_text())
+        if args.strict and result.gate_blocked:
+            return 2
+    elif args.command == "context":
+        data = context.build_context(prov, doc=args.doc)
+        print(context.to_json(data) if args.json else context.format_context_markdown(data))
     elif args.command == "tree":
         data = views.tree(prov, args.uid, up=args.up)
         print(views.to_json(data) if args.json else views.format_tree(data))
@@ -248,12 +262,36 @@ def _run_with_provenance(args, prov):
     elif args.command == "docs":
         data = views.documents(prov)
         print(views.to_json(data) if args.json else views.format_documents(data))
+    elif args.command == "aidlc":
+        import_lines = import_record(prov, args.record)
+        sync_lines = sync_documents(prov)
+        if args.aidlc_command == "sync":
+            all_lines = import_lines + sync_lines
+            print("\n".join(all_lines) if all_lines else "変更はありませんでした。")
+        else:
+            result = run_check(prov)
+            gate_reports = [line for line in import_lines if line.startswith("報告:")]
+            payload = {
+                "mode": args.mode,
+                "gate_blocked": result.gate_blocked,
+                "synced": [line for line in import_lines + sync_lines if not line.startswith("報告:")],
+                "import_reports": gate_reports,
+                "marks": result.marks,
+                "reports": result.reports,
+            }
+            if args.json:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+            else:
+                print(result.format_text())
+            if args.mode == "gate" and result.gate_blocked:
+                return 2
+    return 0
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        return run(args) or 0
+        return run(args)
     except LedgerError as error:
         print(f"エラー: {error}", file=sys.stderr)
         return 1

@@ -4,39 +4,45 @@ from pathlib import Path
 
 from ledger_flow import journal
 from ledger_flow.aidlc_version import version_problem
-from ledger_flow.statements import split_statements
-from ledger_flow.vocab import APPROVAL, PREFIX_STATEMENT, PRIMARY, STATE_VALID, SUPPLEMENT
+from ledger_flow.spec_parser import parse_spec_items
+from ledger_flow.vocab import (
+    APPROVAL,
+    KIND_SPEC,
+    ORGANIZED,
+    ORIGINS,
+    PRIMARY,
+    ROLE_TARGET,
+    STATUS_DISCARDED,
+    STATUS_PROPOSED,
+)
 
-REPORT_UNTAGGED = "タグの無い記述"
-REPORT_UNREGISTERED = "登録の無い記述"
-REPORT_NOT_IMPORTED = "取り込みがまだの記述"
+REPORT_PROPOSED = "未承認の提案"
+REPORT_REMOVED = "文書から削除された仕様"
+REPORT_NOT_SYNCED = "未同期の本文変更"
 REPORT_ORIGINAL_CHANGED = "原文の変更"
-REPORT_LINK = "リンク"
-REPORT_UNAPPROVED = "承認されていない補完"
-REPORT_UNFOUNDED_RESAVE = "根拠の無い保存し直し"
-REPORT_JOURNAL_CHANGED = "経緯のログの変更"
-REPORT_PENDING = "親の指定の承認待ち"
-REPORT_NEEDS_PROPOSAL = "ユーザーへの提案が要る仕様"
-REPORT_AIDLC_VERSION = "AI-DLCのバージョン"
+REPORT_LINK = "リンク異常"
+REPORT_NO_TARGET = "承認に対象がない"
+REPORT_NO_PARENT = "整理に親がない"
+REPORT_BAD_ORIGIN = "出所が不正"
+REPORT_JOURNAL_CHANGED = "経緯ログの異常"
+REPORT_AIDLC_VERSION = "AI-DLCバージョン範囲外"
 
-SNIPPET_LIMIT = 40
+SNIPPET_LIMIT = 48
 
 
 def collect(prov):
-    """出所の形の報告以外の報告。ファイルは保存しない。"""
+    """整合性・未承認提案・同期状態の報告を収集する。ファイルは変更しない。"""
     nodes = prov.nodes()
     rows = journal.read_all(prov.store)
-    reports = []
-    reports += _statement_reports(prov, nodes)
-    reports += _original_text_reports(nodes, rows)
-    reports += _link_reports(prov, nodes)
-    reports += _unapproved_supplement_reports(prov, nodes)
-    reports += _unfounded_resave_reports(nodes, rows)
-    reports += _pending_reports(prov, nodes)
-    reports += _proposal_reports(prov, nodes)
-    reports += _journal_reports(prov.store)
-    reports += _aidlc_version_reports(prov)
-    return reports
+    found = []
+    found += _shape_reports(nodes)
+    found += _link_reports(prov, nodes)
+    found += _proposed_reports(prov, nodes)
+    found += _document_sync_reports(prov, nodes)
+    found += _original_text_reports(nodes, rows)
+    found += _journal_reports(prov.store)
+    found += _aidlc_version_reports(prov)
+    return found
 
 
 def _report(kind, uid, detail):
@@ -48,72 +54,51 @@ def _snippet(text):
     return flat if len(flat) <= SNIPPET_LIMIT else flat[:SNIPPET_LIMIT] + "…"
 
 
-def _statement_reports(prov, nodes):
-    reports = []
-    for entry in prov.config()["documents"]:
-        path = entry["path"]
-        text = prov.document_text(path)
-        if text is None:
-            continue
-        statements = split_statements(text)
-        before_introduction = {id(item) for item in prov.baseline_untagged(path, statements)}
-        for statement in statements:
-            place = f"{path}:{statement.start + 1}"
-            if id(statement) in before_introduction:
-                continue
-            if statement.tag is None:
-                reports.append(_report(REPORT_UNTAGGED, "", f"{place} {_snippet(statement.body)}"))
-                continue
-            node = nodes.get(statement.tag)
-            if node is None:
-                reports.append(
-                    _report(REPORT_UNREGISTERED, statement.tag, f"{place} タグのノードがありません。取り込みで補完として保存されます")
-                )
-            elif node.origin not in (PRIMARY, APPROVAL) and node.text != statement.body:
-                reports.append(
-                    _report(REPORT_NOT_IMPORTED, node.uid, f"{place} ノードの本文が文書の記述と違います")
-                )
-    return reports
-
-
-def _original_text_reports(nodes, rows):
-    created = {}
-    for row in rows:
-        if row.get("before") is None and row["uid"] not in created and row.get("after"):
-            created[row["uid"]] = row["after"].get("text")
-    reports = []
+def _shape_reports(nodes):
+    found = []
     for uid in sorted(nodes):
         node = nodes[uid]
-        if node.origin in (PRIMARY, APPROVAL) and uid in created and node.text.strip() != str(created[uid]).strip():
-            reports.append(
-                _report(REPORT_ORIGINAL_CHANGED, uid, f"経緯のログに残る作成の時点の本文と違います: {_snippet(created[uid])}")
-            )
-    return reports
+        if node.status == STATUS_DISCARDED:
+            continue
+        if node.origin not in ORIGINS:
+            if node.origin or not node.baseline:
+                found.append(
+                    _report(
+                        REPORT_BAD_ORIGIN,
+                        uid,
+                        f"出所が一次回答・承認・整理・補完のいずれでもありません: 「{node.origin}」",
+                    )
+                )
+        elif node.origin == APPROVAL:
+            if not any(link.role == ROLE_TARGET for link in node.parents) and not node.baseline:
+                found.append(_report(REPORT_NO_TARGET, uid, "承認ノードに対象（role=対象）が指定されていません"))
+        elif node.origin == ORGANIZED and not node.parents:
+            found.append(_report(REPORT_NO_PARENT, uid, "整理ノードに親ノードが指定されていません"))
+    return found
 
 
 def _link_reports(prov, nodes):
-    reports = []
+    found = []
     for uid in sorted(nodes):
         node = nodes[uid]
-        for parent_uid, stored in node.links:
-            if parent_uid not in nodes:
-                reports.append(_report(REPORT_LINK, uid, f"リンクの先のノードがありません: {parent_uid}"))
-            if not stored:
-                reports.append(_report(REPORT_LINK, uid, f"リンクのフィンガープリントが空です: {parent_uid}"))
-        for path in sorted(item for item in {node.path} if item and not prov.inside_repo(item)):
-            reports.append(_report(REPORT_LINK, uid, f"文書のパスがリポジトリの外を指しています（取得していません）: {path}"))
-    reports += _cycle_reports(nodes)
-    return reports
+        for link in node.parents:
+            if link.id not in nodes:
+                found.append(_report(REPORT_LINK, uid, f"親ノードが存在しません: {link.id}"))
+            if not link.hash:
+                found.append(_report(REPORT_LINK, uid, f"親リンクのハッシュが空です: {link.id}"))
+        if node.path and not prov.inside_repo(node.path):
+            found.append(_report(REPORT_LINK, uid, f"文書パスがリポジトリ外を指しています: {node.path}"))
+    found += _cycle_reports(nodes)
+    return found
 
 
 def _cycle_reports(nodes):
-    """リンクをたどって自分に戻るノードごとに、戻る経路を 1 つ報告する。"""
-    reports = []
+    found = []
     for start in sorted(nodes):
         route = _route_back(nodes, start)
         if route:
-            reports.append(_report(REPORT_LINK, start, f"リンクをたどると自分に戻ります: {' → '.join(route)}"))
-    return reports
+            found.append(_report(REPORT_LINK, start, f"親リンクが循環しています: {' → '.join(route)}"))
+    return found
 
 
 def _route_back(nodes, start):
@@ -121,105 +106,88 @@ def _route_back(nodes, start):
     queue = [start]
     while queue:
         uid = queue.pop(0)
-        for parent_uid, _ in nodes[uid].links:
-            if parent_uid == start:
+        for link in nodes[uid].parents:
+            if link.id == start:
                 route = [uid]
                 while route[-1] != start:
                     route.append(came_from[route[-1]])
                 return [*reversed(route), start]
-            if parent_uid in nodes and parent_uid not in came_from:
-                came_from[parent_uid] = uid
-                queue.append(parent_uid)
+            if link.id in nodes and link.id not in came_from:
+                came_from[link.id] = uid
+                queue.append(link.id)
     return None
 
 
-def proposal_needed(prov):
-    """親を記述できない仕様のノード。親を持たない補完の記述と、導入の後に親を指定せずに改められた導入前の記述。承認か一次回答が記録されたものは除く。"""
+def proposed_nodes(prov):
+    """ユーザー承認待ち（status == proposed）のノード一覧。"""
     nodes = prov.nodes()
-    answered = prov.answered_uids()
+    return [nodes[uid] for uid in sorted(nodes) if nodes[uid].status == STATUS_PROPOSED]
+
+
+def _proposed_reports(prov, nodes):
+    return [
+        _report(REPORT_PROPOSED, node.id, _snippet(prov.body_of(node)))
+        for node in proposed_nodes(prov)
+    ]
+
+
+def _document_sync_reports(prov, nodes):
+    """登録済み文書内の仕様アンカーとノードの同期ズレ・削除を検知する。一般段落は無視する。"""
     found = []
+    registered_paths = {entry["path"] for entry in prov.config()["documents"]}
+    items_by_doc = {}
+    for path in sorted(registered_paths):
+        content = prov.document_text(path)
+        if content is None:
+            continue
+        items_by_doc[path] = {item.id: item for item in parse_spec_items(content)}
+
     for uid in sorted(nodes):
         node = nodes[uid]
-        if node.prefix != PREFIX_STATEMENT or node.state != STATE_VALID or node.links or uid in answered:
+        if node.kind != KIND_SPEC or node.status == STATUS_DISCARDED or not node.anchor or node.path not in items_by_doc:
             continue
-        if node.origin == SUPPLEMENT:
-            found.append(node)
-        elif (
-            not node.origin
-            and node.baseline
-            and node.path
-            and prov.config().get("baseline_commit")
-            and prov.body_of(node) not in prov.baseline_bodies(node.path)
-        ):
-            found.append(node)
+        item = items_by_doc[node.path].get(node.anchor)
+        if item is None:
+            found.append(
+                _report(
+                    REPORT_REMOVED,
+                    uid,
+                    f"{node.path} から仕様アンカー {node.anchor} が削除されています（不要なら破棄してください）",
+                )
+            )
+        elif item.body != node.text:
+            found.append(
+                _report(
+                    REPORT_NOT_SYNCED,
+                    uid,
+                    f"{node.path}:{item.line} 文書の本文が変更されています（ledger sync で反映）",
+                )
+            )
     return found
 
 
-def unapproved_supplements(prov):
-    nodes = prov.nodes()
-    answered = prov.answered_uids()
-    proposed = {node.uid for node in proposal_needed(prov)}
-    return [
-        nodes[uid]
-        for uid in sorted(nodes)
-        if nodes[uid].origin == SUPPLEMENT
-        and nodes[uid].state == STATE_VALID
-        and uid not in answered
-        and uid not in proposed
-    ]
-
-
-def _unapproved_supplement_reports(prov, nodes):
-    return [_report(REPORT_UNAPPROVED, node.uid, _snippet(prov.body_of(node))) for node in unapproved_supplements(prov)]
-
-
-def _proposal_reports(prov, nodes):
-    return [_report(REPORT_NEEDS_PROPOSAL, node.uid, _snippet(prov.body_of(node))) for node in proposal_needed(prov)]
-
-
-def _pending_reports(prov, nodes):
-    return [
-        _report(
-            REPORT_PENDING,
-            uid,
-            "、".join(f"{parent}（{role}）" for parent, role in nodes[uid].parents),
-        )
-        for uid in sorted(nodes)
-        if prov.is_pending(nodes[uid])
-    ]
-
-
-def _unfounded_resave_reports(nodes, rows):
-    last = {}
-    last_approved = {}
+def _original_text_reports(nodes, rows):
+    created = {}
     for row in rows:
-        uid = row["uid"]
-        for parent in row.get("parents") or []:
-            last[(uid, parent["uid"])] = parent["fingerprint"]
-        if row["op"] == "approve":
-            last_approved[uid] = (row.get("after") or {}).get("parents_approved") or {}
-    reports = []
+        if row.get("before") is None and row["uid"] not in created and row.get("after"):
+            created[row["uid"]] = row["after"].get("text")
+    found = []
     for uid in sorted(nodes):
-        for parent_uid, stored in nodes[uid].links:
-            if (uid, parent_uid) in last and last[(uid, parent_uid)] != stored:
-                reports.append(
-                    _report(REPORT_UNFOUNDED_RESAVE, uid, f"{parent_uid} へのリンクのフィンガープリントが、経緯のログに残る最後の値と違います")
-                )
-        approved = nodes[uid].parents_approved
-        if approved != last_approved.get(uid, {}):
-            reports.append(
-                _report(REPORT_UNFOUNDED_RESAVE, uid, "parents_approved が、経緯のログに残る最後の approve の行の値と違います")
+        node = nodes[uid]
+        if node.origin in (PRIMARY, APPROVAL) and uid in created and node.text.strip() != str(created[uid]).strip():
+            found.append(
+                _report(REPORT_ORIGINAL_CHANGED, uid, f"一次回答・承認の原文が作成時から変更されています: {_snippet(created[uid])}")
             )
-    return reports
+    return found
 
 
 def _journal_reports(store):
-    reports = []
+    found = []
     log_dir = Path(store) / journal.LOG_DIR
     for path in sorted(log_dir.glob("*.jsonl")) if log_dir.is_dir() else []:
         times = [row["ts"] for row in _rows_of(path)]
         if times != sorted(times):
-            reports.append(_report(REPORT_JOURNAL_CHANGED, "", f"{path.name} の行の時刻が、行の順に並んでいません"))
+            found.append(_report(REPORT_JOURNAL_CHANGED, "", f"{path.name} の時刻が昇順になっていません"))
 
     listed = _git(store, "ls-tree", "--name-only", "HEAD", f"{journal.LOG_DIR}/")
     for name in (listed or b"").decode("utf-8").split():
@@ -228,10 +196,10 @@ def _journal_reports(store):
         if committed is None:
             continue
         if not file.is_file():
-            reports.append(_report(REPORT_JOURNAL_CHANGED, "", f"{file.name} がコミット済みの内容から消えています"))
+            found.append(_report(REPORT_JOURNAL_CHANGED, "", f"{file.name} がコミット済み履歴から消失しています"))
         elif not file.read_bytes().startswith(committed):
-            reports.append(_report(REPORT_JOURNAL_CHANGED, "", f"{file.name} の、コミット済みの内容が書き換えられています"))
-    return reports
+            found.append(_report(REPORT_JOURNAL_CHANGED, "", f"{file.name} のコミット済み行が書き換えられています"))
+    return found
 
 
 def _aidlc_version_reports(prov):
@@ -244,7 +212,6 @@ def _rows_of(path):
 
 
 def _git(directory, *args):
-    """git の出力。git のリポジトリでない・コミットが無い・失敗したときは None。"""
     try:
         result = subprocess.run(["git", "-C", str(directory), *args], capture_output=True)
     except OSError:
