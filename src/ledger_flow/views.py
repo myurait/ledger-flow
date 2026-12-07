@@ -156,7 +156,8 @@ def format_show(data):
     if data.get("said_at"):
         lines.append(f"  発言時刻: {data['said_at']}")
     if data.get("replaced_by"):
-        lines.append(f"  後継ノード: {data['replaced_by']}")
+        repl = ", ".join(data["replaced_by"]) if isinstance(data["replaced_by"], list) else str(data["replaced_by"])
+        lines.append(f"  後継ノード: {repl}")
     lines.append(f"  本文: {data['text']}")
     if data["parents"]:
         lines.append("  親:")

@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from ledger_flow.vocab import ORGANIZED, SUPPLEMENT
+from ledger_flow.vocab import OBSERVED, ORGANIZED, SUPPLEMENT
 
 # 宣言的仕様アイテムの記法:
 # 1. 見出しスタイル:
@@ -34,6 +34,9 @@ class SpecItem:
     origin: str | None
     parents: tuple[str, ...]
     line: int  # 1-indexed
+    end_line: int = 0  # 1-indexed inclusive
+    status: str = ""
+    heading_level: int = 0  # 0 for bullet, 1..6 for heading
 
 
 def parse_spec_items(text):
@@ -84,7 +87,7 @@ def parse_spec_items(text):
                         index += 1
                         continue
                     next_h = _HEADING.match(cur)
-                    if next_h and len(next_h.group(1)) <= level:
+                    if next_h and (len(next_h.group(1)) <= level or _extract_id(next_h.group(2).strip())):
                         break
                     next_b = _BULLET.match(cur)
                     if next_b and _extract_id(next_b.group(1).strip()):
@@ -106,6 +109,9 @@ def parse_spec_items(text):
                         origin=_normalize_origin(meta.get("origin")),
                         parents=tuple(meta.get("parents", ())),
                         line=start_line,
+                        end_line=index,
+                        status=meta.get("status", ""),
+                        heading_level=level,
                     )
                 )
                 continue
@@ -130,6 +136,9 @@ def parse_spec_items(text):
                         origin=_normalize_origin(meta.get("origin")),
                         parents=tuple(meta.get("parents", ())),
                         line=start_line,
+                        end_line=index,
+                        status=meta.get("status", ""),
+                        heading_level=0,
                     )
                 )
                 continue
@@ -144,6 +153,71 @@ def find_spec_item(text, item_id):
         if item.id == item_id:
             return item
     return None
+
+
+def append_replacement_to_markdown(text, old_id, new_entries):
+    """既存文書を壊さず、旧仕様セクションに破棄マーカーを付与し、直後に後継仕様ブロックを追記する。
+
+    new_entries: list of dicts {"id": str, "text": str, "origin": str, "parents": list[str]}
+    """
+    item = find_spec_item(text, old_id)
+    lines = text.splitlines()
+    replaced_ids = ",".join(e["id"] for e in new_entries)
+    blocks = []
+    heading_prefix = "#" * (item.heading_level if item and item.heading_level > 0 else 3)
+
+    for entry in new_entries:
+        body_lines = [ln for ln in str(entry["text"]).strip().splitlines()]
+        first_line = body_lines[0] if body_lines else entry["id"]
+        rest_lines = body_lines[1:]
+        meta_parts = []
+        if entry.get("origin"):
+            meta_parts.append(f"origin={entry['origin']}")
+        if entry.get("parents"):
+            meta_parts.append(f"parents={','.join(entry['parents'])}")
+        meta_comment = f"<!-- ledger: {' '.join(meta_parts)} -->" if meta_parts else ""
+        if item and item.heading_level == 0 and not rest_lines:
+            suffix = f" {meta_comment}" if meta_comment else ""
+            blocks.append(f"- [{entry['id']}] {first_line}{suffix}")
+        else:
+            sec = [f"{heading_prefix} [{entry['id']}] {first_line}"]
+            if meta_comment:
+                sec.append(meta_comment)
+            sec.extend(rest_lines)
+            blocks.append("\n".join(sec))
+
+    addition = "\n\n".join(blocks)
+
+    if item is None:
+        base = text.rstrip()
+        return (f"{base}\n\n{addition}\n" if base else f"{addition}\n")
+
+    # 旧セクションへ status=discarded マーカーを付与
+    start_idx = item.line - 1
+    end_idx = max(item.end_line, item.line)
+    marker = f"<!-- ledger: status=discarded replaced_by={replaced_ids} -->"
+    if item.heading_level > 0:
+        if start_idx + 1 < len(lines) and _LEDGER_COMMENT.fullmatch(lines[start_idx + 1].strip()):
+            existing = lines[start_idx + 1]
+            if "status=discarded" not in existing:
+                lines[start_idx + 1] = existing.replace("-->", f"status=discarded replaced_by={replaced_ids} -->")
+        else:
+            lines.insert(start_idx + 1, marker)
+            end_idx += 1
+    else:
+        if "status=discarded" not in lines[start_idx]:
+            if _LEDGER_COMMENT.search(lines[start_idx]):
+                lines[start_idx] = lines[start_idx].replace("-->", f"status=discarded replaced_by={replaced_ids} -->")
+            else:
+                lines[start_idx] = f"{lines[start_idx]} {marker}"
+
+    # 末尾の空行を詰めた直後に新仕様ブロックを挿入
+    insert_at = min(end_idx, len(lines))
+    while insert_at > start_idx + 1 and not lines[insert_at - 1].strip():
+        insert_at -= 1
+    inserted = [""] + addition.splitlines() + [""]
+    lines[insert_at:insert_at] = inserted
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def _extract_id(content):
@@ -179,6 +253,10 @@ def _parse_meta(raw):
             meta["origin"] = value
         elif key in ("parent", "parents"):
             meta["parents"] = [part.strip() for part in value.split(",") if part.strip()]
+        elif key == "status":
+            meta["status"] = value.lower()
+        elif key == "replaced_by":
+            meta["replaced_by"] = [part.strip() for part in value.split(",") if part.strip()]
     return meta
 
 
@@ -190,6 +268,8 @@ def _normalize_origin(value):
         "整理": ORGANIZED,
         "supplement": SUPPLEMENT,
         "補完": SUPPLEMENT,
+        "observed": OBSERVED,
+        "観測": OBSERVED,
     }
     return aliases.get(value.lower(), value)
 

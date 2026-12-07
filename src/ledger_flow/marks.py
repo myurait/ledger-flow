@@ -48,8 +48,22 @@ class CheckResult:
         return "\n".join(lines)
 
 
-def run_check(prov):
-    """失効ノードの動的算出と整合性検査を実行する。ファイルは一切変更しない。"""
+def _matches_scope(node, scopes):
+    if not scopes:
+        return True
+    for raw in scopes:
+        token = str(raw).strip()
+        if not token:
+            continue
+        if node.path == token or (node.path and node.path.startswith(token.rstrip("/") + "/")):
+            return True
+        if node.id == token or node.id.startswith(token):
+            return True
+    return False
+
+
+def run_check(prov, *, scopes=()):
+    """失効ノードの動的算出と整合性検査を実行する。scopes 指定時は対象文書・IDプレフィックス内のみでゲート判定する。"""
     nodes = prov.nodes()
     fingerprints = {}
 
@@ -83,16 +97,20 @@ def run_check(prov):
                 cause = CAUSE_REVISED
             else:
                 cause = CAUSE_REVALIDATED
-            reasons.append(
-                {
-                    "parent": parent_uid,
-                    "role": link.role,
-                    "cause": cause,
-                    "cause_label": CAUSE_LABELS.get(cause, cause),
-                    "recorded_text": recorded_text,
-                    "current_text": current_text,
+            reason_entry = {
+                "parent": parent_uid,
+                "role": link.role,
+                "cause": cause,
+                "cause_label": CAUSE_LABELS.get(cause, cause),
+                "recorded_text": recorded_text,
+                "current_text": current_text,
+            }
+            if cause == CAUSE_DISCARDED and parent.replaced_by:
+                reason_entry["replaced_by"] = list(parent.replaced_by)
+                reason_entry["replacement_texts"] = {
+                    rid: prov.body_of(nodes[rid]) for rid in parent.replaced_by if rid in nodes
                 }
-            )
+            reasons.append(reason_entry)
         if reasons:
             revised[uid] = sorted(reasons, key=lambda r: r["parent"])
 
@@ -115,9 +133,12 @@ def run_check(prov):
                 inherited[uid] |= gained
                 changed = True
 
+    scope_list = [s for s in (scopes or ()) if str(s).strip()]
     marks = []
     for uid in sorted(live):
         if uid not in revised and not inherited[uid]:
+            continue
+        if scope_list and not _matches_scope(nodes[uid], scope_list):
             continue
         marks.append(
             {
@@ -128,7 +149,14 @@ def run_check(prov):
                 "reasons": revised.get(uid, []),
             }
         )
-    return CheckResult(marks, reports.collect(prov))
+    all_reports = reports.collect(prov)
+    if scope_list:
+        all_reports = [
+            rep
+            for rep in all_reports
+            if not rep.get("uid") or (rep["uid"] in nodes and _matches_scope(nodes[rep["uid"]], scope_list))
+        ]
+    return CheckResult(marks, all_reports)
 
 
 def effective_status(node, invalidated_uids):

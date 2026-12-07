@@ -19,6 +19,7 @@ from ledger_flow.init_store import NODES_DIR, PROPOSALS_DIR
 from ledger_flow.spec_parser import find_spec_item
 from ledger_flow.vocab import (
     KIND_SPEC,
+    OBSERVED,
     STATUS_ACTIVE,
     STATUS_DISCARDED,
     STATUS_PROPOSED,
@@ -27,6 +28,19 @@ from ledger_flow.vocab import (
 
 _ALPHABET = string.ascii_lowercase + string.digits
 _VALID_ID = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,63}$")
+
+
+def normalize_replaced_by(value):
+    """単一文字列またはリストの replaced_by を重複なし list[str] に正規化する。"""
+    if not value:
+        return []
+    if isinstance(value, str):
+        items = [part.strip() for part in value.split(",") if part.strip()]
+    elif isinstance(value, (list, tuple)):
+        items = [str(item).strip() for item in value if str(item).strip()]
+    else:
+        items = [str(value).strip()]
+    return list(dict.fromkeys(items))
 
 
 def new_uid(prefix):
@@ -76,8 +90,11 @@ class Node:
     verbatim_ref: str = ""
     recorded_at: str = ""
     said_at: str = ""
-    replaced_by: str = ""
+    replaced_by: list[str] = field(default_factory=list)
     baseline: bool = False
+
+    def __post_init__(self):
+        self.replaced_by = normalize_replaced_by(self.replaced_by)
 
     @property
     def uid(self):
@@ -136,7 +153,7 @@ class Node:
             verbatim_ref=str(data.get("verbatim_ref") or ""),
             recorded_at=str(data.get("recorded_at") or ""),
             said_at=str(data.get("said_at") or ""),
-            replaced_by=str(data.get("replaced_by") or ""),
+            replaced_by=normalize_replaced_by(data.get("replaced_by")),
             baseline=bool(data.get("baseline", False)),
         )
 
@@ -282,7 +299,7 @@ class Provenance:
             for parent, role in parent_nodes
         ]
         if status is None:
-            if origin == SUPPLEMENT or (kind == KIND_SPEC and not links and not baseline):
+            if origin == SUPPLEMENT or (kind == KIND_SPEC and not links and not baseline and origin != OBSERVED):
                 status = STATUS_PROPOSED
             else:
                 status = STATUS_ACTIVE
@@ -390,12 +407,13 @@ class Provenance:
             actor=actor,
         )
 
-    def discard(self, node, *, reason="", ref=None, replaced_by="", actor="human"):
+    def discard(self, node, *, reason="", ref=None, replaced_by=(), actor="human"):
         """ノードを破棄（discarded）にする。ファイルと履歴は残す。"""
         before = self._snapshot(node)
         node.status = STATUS_DISCARDED
-        if replaced_by:
-            node.replaced_by = replaced_by
+        repl = normalize_replaced_by(replaced_by)
+        if repl:
+            node.replaced_by = repl
         self._write_node(node)
         journal.append(
             self.store,
@@ -409,7 +427,7 @@ class Provenance:
         )
 
     def load_proposals(self):
-        """AIが保存した復旧提案（provenance/proposals/*.json）を読み込む。"""
+        """AIが保存した復旧提案（provenance/proposals/*.json）を読み込む。ノード単位ファイルと従来の proposals.json の両方に対応。"""
         merged = {}
         if self.proposals_dir.is_dir():
             for file in sorted(self.proposals_dir.glob("*.json")):
@@ -417,27 +435,30 @@ class Provenance:
                     data = json.loads(file.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     continue
-                if isinstance(data, dict):
+                if not isinstance(data, dict):
+                    continue
+                # 単一ノード形式（{"uid": "...", "action": "...", "text": "..."}）とマップ形式の両方を受理
+                if "action" in data and "text" in data:
+                    uid = str(data.get("uid") or file.stem)
+                    merged[uid] = {k: v for k, v in data.items() if k != "uid"}
+                else:
                     merged.update(data)
         return merged
 
-    def save_proposal(self, uid, action, text, suggested_parents=()):
-        """UI表示用のAI復旧提案を provenance/proposals/proposals.json に保存する。"""
+    def save_proposal(self, uid, action, text, suggested_parents=(), suggested_text="", suggested_uid=""):
+        """UI表示用のAI復旧提案をノード単位の JSON（provenance/proposals/<UID>.json）に保存し、ブランチ競合を抑える。"""
         self.node(uid)
         self.proposals_dir.mkdir(parents=True, exist_ok=True)
-        path = self.proposals_dir / "proposals.json"
-        data = {}
-        if path.is_file():
-            try:
-                data = json.loads(path.read_text(encoding="utf-8")) or {}
-            except (OSError, ValueError):
-                data = {}
-        entry = {"action": action, "text": text}
+        entry = {"uid": uid, "action": action, "text": text}
         if suggested_parents:
             entry["suggested_parents"] = list(suggested_parents)
-        data[uid] = entry
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return entry
+        if suggested_text:
+            entry["suggested_text"] = suggested_text
+        if suggested_uid:
+            entry["suggested_uid"] = suggested_uid
+        path = self.proposals_dir / f"{uid}.json"
+        path.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return {k: v for k, v in entry.items() if k != "uid"}
 
     def _parent_entries(self, parent_nodes, links):
         hashes = {link.id: link.hash for link in links}

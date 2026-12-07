@@ -2,11 +2,14 @@ from ledger_flow import history, journal
 from ledger_flow.config import find_document_entry, normalize_document_path, save_config
 from ledger_flow.errors import LedgerError
 from ledger_flow.marks import run_check
+from ledger_flow.provenance import normalize_replaced_by
+from ledger_flow.spec_parser import append_replacement_to_markdown
 from ledger_flow.vocab import (
     APPROVAL,
     KIND_ANSWER,
     KIND_QUESTION,
     KIND_SPEC,
+    OBSERVED,
     ORGANIZED,
     PREFIX_QA,
     PREFIX_SPEC,
@@ -113,7 +116,7 @@ def answer(
         actor=actor,
     )
     if old:
-        prov.discard(old, reason=text, ref=verbatim_ref or None, replaced_by=node.id, actor=actor)
+        prov.discard(old, reason=text, ref=verbatim_ref or None, replaced_by=[node.id], actor=actor)
     # 対象が proposed の質問・仕様で、承認/一次回答が付いた場合は内容を active へ昇格
     for target_id in to:
         target = prov.nodes().get(target_id)
@@ -123,9 +126,9 @@ def answer(
 
 
 def register(prov, doc, origin, text, parents=(), uid=None, anchor="", baseline=False):
-    """仕様・決定ノード（kind=spec）を登録する。"""
-    if origin not in (ORGANIZED, SUPPLEMENT) and not (baseline and origin == ""):
-        raise LedgerError(f"仕様の出所は {ORGANIZED} か {SUPPLEMENT} を指定してください: {origin}")
+    """仕様・決定・観測ノード（kind=spec）を登録する。"""
+    if origin not in (ORGANIZED, SUPPLEMENT, OBSERVED) and not (baseline and origin == ""):
+        raise LedgerError(f"仕様の出所は {ORGANIZED} / {SUPPLEMENT} / {OBSERVED} のいずれかを指定してください: {origin}")
     if origin == ORGANIZED and not parents:
         raise LedgerError("整理ノードには親（--parent）を1つ以上指定してください")
     path = _registered_path(prov, doc) if doc else ""
@@ -230,8 +233,8 @@ def rebind(prov, uid, new_parents, *, role=ROLE_PREMISE, reason="", ref=None, ac
     return node.id
 
 
-def discard(prov, uids, *, reason="", ref=None, replaced_by="", actor="human"):
-    """ノードを破棄（discarded）にする。"""
+def discard(prov, uids, *, reason="", ref=None, replaced_by=(), actor="human"):
+    """ノードを破棄（discarded）にする。replaced_by は単一IDまたは複数ID（分割Split）を受け付ける。"""
     uids = _unique(uids)
     if not uids:
         raise LedgerError("破棄するノードIDを指定してください")
@@ -239,19 +242,119 @@ def discard(prov, uids, *, reason="", ref=None, replaced_by="", actor="human"):
     for node in nodes:
         if node.status == STATUS_DISCARDED:
             raise LedgerError(f"{node.id} はすでに破棄済みです")
-    if replaced_by:
+    repl_ids = normalize_replaced_by(replaced_by)
+    if repl_ids:
         if len(nodes) != 1:
             raise LedgerError("--replaced-by は破棄するノードが1つのときのみ指定できます")
-        target = prov.node(replaced_by)
-        if target.id == nodes[0].id:
-            raise LedgerError("置き換え先に破棄ノード自身は指定できません")
-        if target.status == STATUS_DISCARDED:
-            raise LedgerError(f"置き換え先 {replaced_by} は破棄済みのため指定できません")
-        if target.id in prov.descendants(nodes[0].id):
-            raise LedgerError(f"置き換え先 {replaced_by} は {nodes[0].id} の子孫のため指定できません")
+        desc = prov.descendants(nodes[0].id)
+        for rid in repl_ids:
+            target = prov.node(rid)
+            if target.id == nodes[0].id:
+                raise LedgerError("置き換え先に破棄ノード自身は指定できません")
+            if target.status == STATUS_DISCARDED:
+                raise LedgerError(f"置き換え先 {rid} は破棄済みのため指定できません")
+            if target.id in desc:
+                raise LedgerError(f"置き換え先 {rid} は {nodes[0].id} の子孫のため指定できません")
     for node in nodes:
-        prov.discard(node, reason=reason, ref=ref, replaced_by=replaced_by, actor=actor)
+        prov.discard(node, reason=reason, ref=ref, replaced_by=repl_ids, actor=actor)
     return [node.id for node in nodes]
+
+
+def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", write_markdown=True):
+    """既存ノードを破棄しつつ後継ノード（1件=修正差し替え / 複数件=分割）を作成し、子要素を強制的に親破棄失効へ移す。"""
+    old_node = prov.node(old_uid)
+    if old_node.status == STATUS_DISCARDED:
+        raise LedgerError(f"{old_node.id} はすでに破棄済みのため差し替えできません")
+    if not isinstance(new_items, list) or not new_items:
+        raise LedgerError("後継ノードの定義を1件以上指定してください")
+
+    marked = {m["uid"] for m in run_check(prov).marks}
+    desc = prov.descendants(old_node.id)
+    default_parents = [
+        link.id
+        for link in old_node.parents
+        if link.id in prov.nodes()
+        and prov.nodes()[link.id].status != STATUS_DISCARDED
+        and link.id not in marked
+    ]
+
+    prepared = []
+    for spec in new_items:
+        text = str(spec.get("text") or "").strip()
+        if not text:
+            raise LedgerError("後継ノードの本文が空です")
+        parent_ids = _unique(spec.get("parents") or default_parents)
+        for pid in parent_ids:
+            if pid == old_node.id or pid in desc:
+                raise LedgerError(f"旧ノードやその子孫 {pid} は後継ノードの親にできません")
+            parent = prov.node(pid)
+            if parent.status == STATUS_DISCARDED:
+                raise LedgerError(f"破棄済みノード {pid} は後継ノードの親にできません")
+            if pid in marked:
+                raise LedgerError(f"失効中のノード {pid} は後継ノードの親にできません（先に親を確定してください）")
+        origin = spec.get("origin") or (old_node.origin if old_node.origin in (ORGANIZED, OBSERVED) else ORGANIZED)
+        if origin == ORGANIZED and not parent_ids:
+            origin = SUPPLEMENT
+        prepared.append(
+            {
+                "uid": spec.get("uid") or None,
+                "text": text,
+                "parents": [(pid, ROLE_PREMISE) for pid in parent_ids],
+                "parent_ids": parent_ids,
+                "origin": origin,
+                "path": spec.get("path") or old_node.path,
+            }
+        )
+
+    created_nodes = []
+    new_status = STATUS_ACTIVE if actor == "human" else STATUS_PROPOSED
+    for item in prepared:
+        node = prov.create_node(
+            kind=KIND_SPEC,
+            origin=item["origin"],
+            text=item["text"],
+            parents=item["parents"],
+            op="replace",
+            prefix=PREFIX_SPEC,
+            uid=item["uid"],
+            status=new_status,
+            path=item["path"],
+            anchor=item["uid"] or "",
+            ref=ref,
+            actor=actor,
+        )
+        if not node.anchor:
+            node.anchor = node.id
+            prov._write_node(node)
+        created_nodes.append((node, item))
+
+    new_uids = [node.id for node, _ in created_nodes]
+    prov.discard(
+        old_node,
+        reason=reason or f"{', '.join(new_uids)} へ差し替え",
+        ref=ref,
+        replaced_by=new_uids,
+        actor=actor,
+    )
+
+    if write_markdown and old_node.path and prov.inside_repo(old_node.path):
+        md_file = prov.repo / old_node.path
+        if md_file.is_file():
+            raw_md = md_file.read_text(encoding="utf-8")
+            entries = [
+                {
+                    "id": node.id,
+                    "text": node.text,
+                    "origin": node.origin,
+                    "parents": item["parent_ids"],
+                }
+                for node, item in created_nodes
+            ]
+            updated_md = append_replacement_to_markdown(raw_md, old_node.anchor or old_node.id, entries)
+            md_file.write_text(updated_md, encoding="utf-8")
+            prov._documents[old_node.path] = updated_md
+
+    return {"discarded": old_node.id, "created": new_uids}
 
 
 def _replaced_answer(prov, uid, to, premises):

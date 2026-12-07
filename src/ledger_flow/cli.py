@@ -13,7 +13,7 @@ from ledger_flow.marks import run_check
 from ledger_flow.provenance import open_provenance
 from ledger_flow.store import find_store, target_store
 from ledger_flow.sync import sync_documents
-from ledger_flow.vocab import APPROVAL, ORGANIZED, PRIMARY, SUPPLEMENT
+from ledger_flow.vocab import APPROVAL, OBSERVED, ORGANIZED, PRIMARY, SUPPLEMENT
 
 STORE_HELP = "保存場所のパス（既定は上位ディレクトリから自動検出する provenance/）"
 REPO_HELP = "リポジトリルート（既定は保存場所の親ディレクトリ）"
@@ -74,9 +74,9 @@ def build_parser():
     answer.add_argument("--replaces", metavar="UID", help="置き換えて破棄する旧回答ノードID")
     _add_location(answer)
 
-    register = commands.add_parser("register", help="仕様・決定ノードを直接登録する")
+    register = commands.add_parser("register", help="仕様・決定・観測ノードを直接登録する")
     register.add_argument("--doc", help="所属する文書のパス")
-    register.add_argument("--origin", required=True, choices=[ORGANIZED, SUPPLEMENT], help="整理または補完")
+    register.add_argument("--origin", required=True, choices=[ORGANIZED, SUPPLEMENT, OBSERVED], help="整理・補完・観測のいずれか")
     register.add_argument("--text", required=True, help="仕様の本文")
     register.add_argument("--uid", help="明示的なノードID（例: FR1, SPEC-01）")
     _add_list(register, "--parent", "親ノードID")
@@ -101,22 +101,35 @@ def build_parser():
     rebind.add_argument("--ref", default="", help="参照先")
     _add_location(rebind)
 
+    replace_cmd = commands.add_parser("replace", help="旧ノードを破棄しつつ後継ノードを作成し、子要素を親破棄失効として付け替え対象にする")
+    replace_cmd.add_argument("uid", metavar="UID", help="差し替え元の旧ノードID")
+    replace_cmd.add_argument("--text", action="append", required=True, help="後継ノードの本文（複数指定で分割Split）")
+    replace_cmd.add_argument("--new-uid", dest="new_uids", action="append", default=[], help="後継ノードの明示ID（--text と同順）")
+    _add_list(replace_cmd, "--parent", "後継ノードの親ID（省略時は旧ノードの有効な親を継承）")
+    replace_cmd.add_argument("--reason", default="", help="差し替え理由")
+    replace_cmd.add_argument("--ref", default="", help="参照先")
+    replace_cmd.add_argument("--no-markdown", action="store_true", help="Markdown正本への追記を行わない")
+    _add_location(replace_cmd)
+
     discard = commands.add_parser("discard", help="ノードを破棄（discarded）にする（履歴は保持）")
     discard.add_argument("uids", nargs="+", metavar="UID", help="破棄するノードID")
     discard.add_argument("--reason", default="", help="破棄の理由")
     discard.add_argument("--ref", default="", help="参照先")
-    discard.add_argument("--replaced-by", metavar="UID", default="", help="後継ノードID（1件破棄時のみ）")
+    _add_list(discard, "--replaced-by", "後継ノードID（複数指定可・1件破棄時のみ）")
     _add_location(discard)
 
     propose = commands.add_parser("propose", help="失効ノードに対するAI復旧提案をUI表示用に保存する")
     propose.add_argument("uid", metavar="UID", help="対象のノードID")
-    propose.add_argument("--action", required=True, choices=["再有効化", "親付け替え", "破棄", "承認"], help="推奨アクション")
+    propose.add_argument("--action", required=True, choices=["再有効化", "親付け替え", "差し替え", "破棄", "承認"], help="推奨アクション")
     propose.add_argument("--text", required=True, help="提案理由の説明")
+    propose.add_argument("--suggested-text", default="", help="差し替え時の後継仕様ドラフト本文")
+    propose.add_argument("--suggested-uid", default="", help="差し替え時の推奨後継ID")
     _add_list(propose, "--suggest-parent", "親付け替え時の推奨親ノードID")
     _add_location(propose)
 
     check = commands.add_parser("check", help="失効ノードと整合性を検査する（ファイルは変更しない）")
     check.add_argument("--strict", action="store_true", help="未処理の失効または未承認提案があれば終了コード2でブロックする（ゲート用）")
+    _add_list(check, "--scope", "ゲート判定を絞り込む文書パスまたはノードIDプレフィックス")
     check.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(check)
 
@@ -150,6 +163,7 @@ def build_parser():
         sub.add_argument("--record", required=True, help="AI-DLC の intent 記録ディレクトリ")
         if sub_name == "check":
             sub.add_argument("--mode", choices=["write", "gate"], default="write", help="センサー実行モード")
+            _add_list(sub, "--scope", "ゲート判定を絞り込む文書パスまたはノードIDプレフィックス")
             sub.add_argument("--json", action="store_true", help="JSON形式で出力する")
         _add_location(sub)
 
@@ -234,6 +248,20 @@ def _run_with_provenance(args, prov):
         print("\n".join(records.revalidate(prov, args.uids, reason=args.reason, ref=args.ref or None)))
     elif args.command == "rebind":
         print(records.rebind(prov, args.uid, args.parent, reason=args.reason, ref=args.ref or None))
+    elif args.command == "replace":
+        new_items = []
+        for idx, text in enumerate(args.text):
+            uid = args.new_uids[idx] if idx < len(args.new_uids) else None
+            new_items.append({"uid": uid, "text": text, "parents": args.parent})
+        res = records.replace(
+            prov,
+            args.uid,
+            new_items,
+            reason=args.reason,
+            ref=args.ref or None,
+            write_markdown=not args.no_markdown,
+        )
+        print(json.dumps(res, ensure_ascii=False))
     elif args.command == "discard":
         print(
             "\n".join(
@@ -243,10 +271,17 @@ def _run_with_provenance(args, prov):
             )
         )
     elif args.command == "propose":
-        entry = prov.save_proposal(args.uid, args.action, args.text, args.suggest_parent)
+        entry = prov.save_proposal(
+            args.uid,
+            args.action,
+            args.text,
+            args.suggest_parent,
+            suggested_text=args.suggested_text,
+            suggested_uid=args.suggested_uid,
+        )
         print(json.dumps({args.uid: entry}, ensure_ascii=False))
     elif args.command == "check":
-        result = run_check(prov)
+        result = run_check(prov, scopes=args.scope)
         print(result.to_json() if args.json else result.format_text())
         if args.strict and result.gate_blocked:
             return 2
@@ -269,7 +304,7 @@ def _run_with_provenance(args, prov):
             all_lines = import_lines + sync_lines
             print("\n".join(all_lines) if all_lines else "変更はありませんでした。")
         else:
-            result = run_check(prov)
+            result = run_check(prov, scopes=args.scope)
             gate_reports = [line for line in import_lines if line.startswith("報告:")]
             payload = {
                 "mode": args.mode,
