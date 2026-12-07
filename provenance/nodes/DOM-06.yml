@@ -1,0 +1,52 @@
+id: DOM-06
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/01_domain_model.md
+  anchor: DOM-06
+parents:
+- id: REQ-05
+  role: 前提
+  hash: 7EVrKlsKPvDYF8-JzPbijpHFwfkYB5HSlswUgHUzDew=
+- id: ADR-0005
+  role: 前提
+  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+- id: DOM-04
+  role: 前提
+  hash: KGUGKVDh0OiuqBmiDK8gXhNHSzygj1c9Vfo5dVNbhrU=
+text: '失効後の復旧操作と `replace + rebind` 統一原則
+
+  失効したノードは、AIが影響と対応案を整理・提示したうえで、人間の承認（主としてローカルWeb UIでの確定、またはCLI）によって以下のいずれかで処理する。独立したインプレース修正（`revise`）は設けず、意味変更・分割・統合はすべて
+  `replace + rebind` に統一する。
+
+
+  | 操作 | 適用条件 | 処理内容 |
+
+  |---|---|---|
+
+  | **再有効化（`revalidate`）** | すべての親が `active`（未失効）であり、ノード本文をそのまま維持できること | 親リンクの `parent_hash`
+  を親の最新フィンガープリントに更新し、失効を解除する。 |
+
+  | **親の付け替え（`rebind`）** | 旧親が `discarded` または変更されており、内容自体は新しい有効な親（後継ノード等）の下で成立する場合
+  | 親リンクを新しい有効ノードへ差し替え、最新フィンガープリントを記録して再有効化する（循環禁止）。付け替え前後の親は追記ログに完全記録する。 |
+
+  | **差し替え（`replace`）** | 失効ノードや既存仕様の内容を変更・分割（Split）して後継仕様へ移行したい場合 | 1つ以上の後継ノードを作成・承認しつつ、旧ノードを
+  `discarded`（`replaced_by=[新ID群]`）にする。すべての子ノードは `parent_discarded` で強制失効し、旧親 vs 後継の差分を見たうえで
+  1 件ずつ `rebind` または `discard` する。 |
+
+  | **破棄（`discard`）** | 前提が崩壊し、仕様・決定を維持できない場合 | `status` を `discarded` に変更する。後継ノードがあれば
+  `replaced_by`（配列）に記録する。ノードと履歴は削除しない。 |
+
+  | **答え直し（`answer --replaces`）** | 過去のユーザー回答を新しい回答で置き換える場合 | 新しい回答ノードを作成し、旧回答を `discarded`（`replaced_by=[新ノード]`）にする。旧回答の子孫には
+  `parent_discarded` による失効が伝播する。 |
+
+
+  ### なぜ `revise` ではなく `replace + rebind` に統一するのか
+
+  安易な `revise` を許すと、① 新規提案（`proposed`）の承認フロー迂回、② 親修正による子要素の黙認生存、③ 同一 ID の意味ドリフトが発生する。`replace
+  + rebind` に統一することで、状態遷移の経路を増やさずに「修正・分割・統合」のすべてを扱いながら、すべての子要素に対する個別確認を構造的に強制できる。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

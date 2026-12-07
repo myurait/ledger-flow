@@ -6,3 +6,8 @@ documents:
 - path: spec/adr/0002-drop-doorstop-dependency.md
 - path: spec/adr/0003-spec-item-granularity.md
 - path: spec/adr/0004-invalidation-guard-and-local-ui.md
+- path: spec/adr/0005-replace-and-rebind-for-revision.md
+- path: spec/00_vision_and_requirements.md
+- path: spec/01_domain_model.md
+- path: spec/02_architecture_and_integration.md
+- path: spec/03_operations_and_governance.md

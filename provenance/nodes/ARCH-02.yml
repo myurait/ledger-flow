@@ -1,0 +1,36 @@
+id: ARCH-02
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/02_architecture_and_integration.md
+  anchor: ARCH-02
+parents:
+- id: REQ-06
+  role: 前提
+  hash: M655L5n2a0xsfX5SWWyVj8aRGxVAweHijsgrO6b0gRE=
+- id: DOM-01
+  role: 前提
+  hash: iDmjBuxnUyFY4LewOT_guGOwm5m3SBVQKJvWAVXmabY=
+- id: ADR-0003
+  role: 前提
+  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+text: "宣言的同期（`ledger sync`）と安全な書き戻し\nAIがドキュメントを執筆する際、1項目ごとに `ledger register` を叩く手続き的負担をなくし、**文書自体に宣言的に因果を記述して\
+  \ `ledger sync` で取り込む**方式を基本とする。\n\n### 3.1 AI-DLCプロジェクトでの取り込み（既存資産の直接活用）\n- **永続IDと\
+  \ `traceability.json`**: `FR` / `NFR` / `AC` / `BR` のIDと、`of`・`source`・`traceability.json`\
+  \ のマッピングをそのままノードおよび親リンクとして取り込む。二重ID（`[ST-xxx]`）を付与させない。\n- **質問ファイルと監査ログ**: `*-questions.md`\
+  \ の `## Q<n>.` と `[Answer]:`、および監査ログの `QUESTION_ANSWERED`（`Person Reply`）と `GATE_APPROVED`\
+  \ を取り込む。質問見出しまたはコメントで前提ノードIDを宣言すれば、回答ノードへも前提リンクを自動継承する。\n- **Intent Capture の出所タグ**:\
+  \ `[desc]`, `[Q<n>]`, `[memory:<id>]`, `[assumption]` をそのまま `origin` および親リンクへ変換する。\n\
+  \n### 3.2 汎用Markdown文書（PDA・独自設計書）での宣言的記法\n管理対象の仕様・決定・観測項目だけを明示的な記法でマークする（通常の説明段落には何も書かない）。\n\
+  \n```markdown\n### [SPEC-auth-01] 認証はステートレスJWT方式を採用する\n<!-- ledger: origin=整理 parents=REQ-01,QA-m4n8p2bc\
+  \ -->\nアクセストークンは有効期限15分のJWTとし、サーバー側にセッション状態を持たない。\n```\n\n- `ledger sync` が文書を走査し、以下を一括実行する：\n\
+  \  1. 新規宣言された仕様ブロックをノードとして登録（`origin=補完` または `parents` 空なら `status: proposed`、`origin=観測`\
+  \ または有効な `parents` ありの `origin=整理` なら `status: active`）。\n  2. 既存ノードの本文が変わっていればノード側のスナップショットを更新し、追記ログに記録（`status=discarded`\
+  \ マーカー付きセクションは再登録しない）。\n  3. 文書から削除されたノードがあれば「削除検知（要破棄確認）」として報告。\n- `ledger replace`（または\
+  \ UI の差し替え確定）時は、既存文書を壊さず旧セクションへ `<!-- ledger: status=discarded replaced_by=... -->`\
+  \ を付与し、直後に後継仕様ブロックを追記する。\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

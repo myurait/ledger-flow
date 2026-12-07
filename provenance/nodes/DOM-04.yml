@@ -1,0 +1,31 @@
+id: DOM-04
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/01_domain_model.md
+  anchor: DOM-04
+parents:
+- id: REQ-03
+  role: 前提
+  hash: tgPW6cXlKU81FiwQaSTJOVHjPccFclsyb2UGlddmfZw=
+- id: ADR-0001
+  role: 前提
+  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+text: "ノードの状態遷移（4状態モデル）\nノードは3つの**永続状態（`status`）**（`proposed` / `active` / `discarded`）と、1つの**動的算出状態**（`invalidated`）の計4状態で表現する。\n\
+  \n```mermaid\nstateDiagram-v2\n  state \"proposed（提案中）\" as P\n  state \"active（有効）\"\
+  \ as A\n  state \"invalidated（失効：動的算出）\" as I\n  state \"discarded（破棄）\" as D\n\n\
+  \  [*] --> P : AIが補完・仮説・親なし仕様を起票\n  [*] --> A : 一次回答・承認・観測、または有効な親を持つ整理ノードを起票\n\
+  \  P --> A : ユーザーが内容を承認（approve）\n  P --> D : ユーザーが却下（discard）\n  A --> I : 親または祖先が改定・破棄・再有効化された（自動算出）\n\
+  \  I --> A : ユーザーが確認し再有効化（revalidate / rebind）\n  I --> D : ユーザーが破棄または後継へ差し替え（discard\
+  \ / replace）\n  A --> D : ユーザーが破棄または後継へ差し替え（discard / replace）\n  D --> [*]\n```\n\
+  \n### 各状態の厳密な意味\n\n| 状態 | 正の仕様として使えるか | 失効計算の対象か | 説明 |\n|---|---|---|---|\n| `proposed`\
+  \ | **不可**（未承認） | 親があれば対象 | AIによる補完・仮説、または親を持たない新仕様。ユーザー承認前は正の仕様ではない。 |\n| `active`\
+  \ | **可** | 対象 | 確定済みかつ、すべての親・祖先との整合が取れている正の仕様・決定。 |\n| `invalidated` | **不可**（過去の決定扱い）\
+  \ | 下位へ伝播する | 永続状態は `active`（または `proposed`）だが、親・祖先の変更により現在失効している状態。 |\n| `discarded`\
+  \ | **不可**（過去の決定扱い） | 子へ `破棄` を伝播 | 正式に棄却されたノード。ファイルと履歴は残る。必要に応じ `replaced_by`（配列）で1つ以上の後継ノードを指す。\
+  \ |\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

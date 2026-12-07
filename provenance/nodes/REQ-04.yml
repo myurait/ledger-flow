@@ -1,0 +1,25 @@
+id: REQ-04
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/00_vision_and_requirements.md
+  anchor: REQ-04
+parents:
+- id: OWNER-01
+  role: 前提
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+- id: ADR-0004
+  role: 前提
+  hash: HisZQTuG1_b4ouzIVoNi6b4fhSiIoIbT1Ak7Xnp3CiY=
+text: '失効ノードの防護（誤用防止）
+
+  - R4.1 文書の執筆・編集中は作業を止めず、影響する失効ノードのみを簡潔に通知する。
+
+  - R4.2 ステージゲートや次工程着手前には、未処理の失効ノードが存在する場合に警告・ブロックし、放置されたまま後続工程へ進めないようにする。
+
+  - R4.3 AIエージェント向けに、現在有効な仕様・参照禁止（失効・破棄済み）仕様・AI推奨と異なるユーザー確定判断を明示したコンテキストを出力できる。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

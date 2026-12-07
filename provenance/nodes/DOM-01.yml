@@ -1,0 +1,43 @@
+id: DOM-01
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/01_domain_model.md
+  anchor: DOM-01
+parents:
+- id: REQ-01
+  role: 前提
+  hash: 3AQJ1gx4vfV2C0UqF9CtjPRSxcbnHSY7ae26GNZlJk4=
+- id: ADR-0003
+  role: 前提
+  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+text: 'ノードの種類と粒度
+
+  管理対象となるノードは、**下流の仕様・設計・実装の前提となり得る意思決定・情報単位**に限定する。単なる導入文、見出しのつなぎ説明、一般解説はノードにしない。
+
+
+  | 種別（`kind`） | 対象の例 | 主な出所（`origin`） |
+
+  |---|---|---|
+
+  | `question` | AIからの確認質問・選択肢・提案 | `補完` |
+
+  | `answer` | ユーザーからの自由記述回答、方針指示、選択肢の承認、ゲート承認 | `一次回答` / `承認` |
+
+  | `spec` | 要件（FR/NFR）、受け入れ基準（AC）、業務ルール（BR）、設計判断、仮説、作業計画の主要仕様、既存コード観測制約 | `整理` /
+  `補完` / `観測`（導入前既存のみ未分類可） |
+
+
+  ### IDの扱い
+
+  - **AI-DLCの永続IDがある場合**（`FR1`, `NFR2`, `AC1.1.1`, `BR1.1`, `Q1` 等）: そのIDをそのままノードの論理キー（またはUID）として扱い、別途ランダムIDを二重付与しない。
+
+  - **独自に新規採番する場合**: 並行ブランチでの衝突を避けるため、時刻・乱数ベースの短縮ID（例: `SPEC-k7f3q9xa`, `QA-m4n8p2bc`）または人間が読めるプロジェクト内一意IDを使用する。
+
+
+  ---'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

@@ -1,0 +1,29 @@
+id: DOM-05
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/01_domain_model.md
+  anchor: DOM-05
+parents:
+- id: REQ-03
+  role: 前提
+  hash: tgPW6cXlKU81FiwQaSTJOVHjPccFclsyb2UGlddmfZw=
+- id: DOM-04
+  role: 前提
+  hash: KGUGKVDh0OiuqBmiDK8gXhNHSzygj1c9Vfo5dVNbhrU=
+text: "フィンガープリントと失効伝播ルール\n### 5.1 フィンガープリントの計算\n\nノードのフィンガープリントは、次の要素を正規化してSHA-256で算出する：\n\
+  1. ノードID（`id`）\n2. 現在の本文（定義文書に紐づくノードは、文書内の最新テキストを使用）\n3. 永続状態（`status`: `proposed`\
+  \ / `active` / `discarded`）\n4. 親リンクの `(parent_id, parent_hash)` のソート済みリスト\n\n>\
+  \ 親リンクの `parent_hash` を含めることで、上位ノードが再有効化された（ハッシュが更新された）際にも、その子ノードの失効が勝手に消えず、下流まで順番に見直しを強制できる。\n\
+  \n### 5.2 失効判定ルール（動的算出）\n\n検査（`ledger check` / `ledger ui` / ゲート評価）のたびに、ファイルを一切書き換えずに次の2規則で失効ノード集合を計算する。\n\
+  \n- **規則1（直接失効）**: `status != discarded` のノードにおいて、保持している親リンクの `parent_hash` が、親ノードの現在のフィンガープリントと一致しない場合、そのノードは\
+  \ `invalidated` となる。\n  - 直接失効には、親ごとに以下の原因（`cause`）と差分（記録時点の親本文 vs 現在または後継の親本文）を付与する：\n\
+  \    - `parent_discarded`: 親が `discarded` になった（`replaced_by` がある場合は後継ノード本文との差分を提示）\n\
+  \    - `parent_revised`: 親の本文が改定された\n    - `parent_revalidated`: 親の本文・状態は同じだが、親が再有効化・親付け替えされた\n\
+  - **規則2（連鎖失効）**: 祖先のいずれかが規則1により直接失効している場合、その子孫（`status != discarded`）もすべて `invalidated`\
+  \ となる。\n  - 連鎖失効したノードには冗長な理由を付与しない（上位が失効していれば下位が失効するのは自明であるため）。\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false
