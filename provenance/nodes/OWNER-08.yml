@@ -1,0 +1,13 @@
+id: OWNER-08
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 複数の独立した意思決定項目を1つのまとめ承認ノードに潰してはならない。チェックリストの各項目ごとに1ノードずつ起票するルールを明文化する。
+recorded_at: '2026-12-07T07:08:40Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

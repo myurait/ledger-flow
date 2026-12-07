@@ -15,6 +15,9 @@ parents:
 - id: ARCH-03
   role: 前提
   hash: Db75gdhhyz761I1zgrkwTz6HQ13WpfgtsIo5s7qM14k=
+- id: OWNER-08
+  role: 前提
+  hash: 56EwaMd1iLoAyV4AF0Y230Vg_LKF8dLCNdtFuOLj4Lg=
 text: 'AIエージェントへの運用ルール（最小4箇条）
 
   AIエージェント（Claude Code等）に守らせるルールは、**LLMが長いセッションでも確実に遵守できる最小限の4箇条**に絞る。
