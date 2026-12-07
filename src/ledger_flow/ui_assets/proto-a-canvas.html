@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ledger-flow 承認UI — Canvas Inspector</title>
+<title>ledger-flow 承認UI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap">
 <style>
@@ -139,6 +139,7 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .act-btn[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
 .rebind-inline{display:flex;align-items:center;gap:8px;font-size:12px;background:var(--bg);padding:6px 9px;border-radius:7px;border:1px solid var(--line)}
 .rebind-inline select{flex:1;font:inherit;font-size:12.5px;padding:4px 7px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.override-note{font-size:12px;line-height:1.5;color:var(--proposed);background:var(--proposed-bg);border:1px solid color-mix(in srgb,var(--proposed) 35%,transparent);border-radius:7px;padding:6px 10px}
 .d-subtabs{display:flex;gap:2px;padding:0 16px;background:var(--bg);border-top:1px solid var(--line)}
 .d-subtabs button{font:inherit;font-size:12px;font-weight:500;padding:7px 11px 6px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sub);cursor:pointer}
 .d-subtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--blue);font-weight:700}
@@ -223,7 +224,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
 <div class="app">
   <header>
     <div class="h-left">
-      <h1>ledger-flow 承認UI <span class="ver">Canvas Inspector</span></h1>
+      <h1>ledger-flow 承認UI</h1>
       <span class="gate-badge blocked" id="gateBadge"><i></i><span id="gateLabel">読込中</span></span>
     </div>
     <div class="h-right">
@@ -236,16 +237,16 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
 
   <!-- Step 1 -> Step 2: AI Recommendation Preview Ribbon -->
   <section class="preview-ribbon" id="previewRibbon" hidden>
-    <div class="pr-title">AI推奨案プレビュー中（未確定）</div>
+    <div class="pr-title">AI推奨案プレビュー</div>
     <div class="pr-summary" id="previewSummary"></div>
     <div class="pr-seg" role="group" aria-label="表示状態の比較切替">
-      <button id="pvAfterBtn" aria-pressed="true">適用後（プレビュー）</button>
-      <button id="pvBeforeBtn" aria-pressed="false">適用前（現在）</button>
+      <button id="pvAfterBtn" aria-pressed="true">適用後</button>
+      <button id="pvBeforeBtn" aria-pressed="false">適用前</button>
     </div>
     <div class="pr-actions">
-      <button class="btn" id="pvTableToggle">変更一覧を見る</button>
+      <button class="btn" id="pvTableToggle">変更一覧</button>
       <button class="btn" id="pvCancelBtn">キャンセル</button>
-      <button class="btn green" id="pvApproveBtn">このプレビューを承認して確定</button>
+      <button class="btn green" id="pvApproveBtn">プレビューを承認して確定</button>
     </div>
     <div class="pr-table-wrap" id="pvTableWrap" hidden>
       <table class="pr-table">
@@ -258,7 +259,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
   <div class="toolbar">
     <div class="tabs" id="laneTabs" role="tablist"></div>
     <div class="tool-right">
-      <input class="search" id="searchInput" type="search" placeholder="ID・本文を検索 ( / )">
+      <input class="search" id="searchInput" type="search" placeholder="ID・本文を検索">
       <div class="zoom-grp">
         <button id="zoomOut" title="縮小">−</button>
         <button id="zoomFit" title="全体表示">全体</button>
@@ -273,7 +274,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
       <div class="legend-bar">
         <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--invalidated)" stroke-width="2.4"/></svg>直接の失効原因</span>
         <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--invalidated)" stroke-width="1.8" stroke-dasharray="5 4"/></svg>連鎖失効</span>
-        <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--blue)" stroke-width="2.4" stroke-dasharray="6 3"/></svg>親付け替え先（プレビュー）</span>
+        <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--blue)" stroke-width="2.4" stroke-dasharray="6 3"/></svg>親付け替え先</span>
       </div>
     </div>
     <div class="resizer hidden" id="resizer" title="ドラッグでパネル幅を調整"></div>
@@ -281,8 +282,8 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
   </div>
 
   <footer class="dock">
-    <div class="dock-sum" id="dockSum">ノードをクリックして詳細・GitHub風差分・文書フローを確認できます。</div>
-    <input class="dock-input" id="reasonInput" placeholder="確定メモ（任意・履歴ログに記録）">
+    <div class="dock-sum" id="dockSum">ノードを選択して詳細と差分を確認できます。</div>
+    <input class="dock-input" id="reasonInput" placeholder="確定メモ">
     <button class="dock-btn" id="clearSelBtn">選択解除</button>
     <button class="dock-btn commit" id="commitBtn" disabled>選択した判断を確定</button>
   </footer>
@@ -420,7 +421,7 @@ function renderGitHubDiff(reason) {
   const rows = alignLines(reason.recorded_text || "", reason.current_text || "");
   let tableHtml = "";
   if (diffMode === "split") {
-    tableHtml = `<div class="gh-subhead"><div>記録時点の親本文（旧）</div><div>現在の親本文（新）</div></div><table class="diff-table"><tbody>` +
+    tableHtml = `<div class="gh-subhead"><div>記録時点の親本文</div><div>現在の親本文</div></div><table class="diff-table"><tbody>` +
       rows.map(r => {
         if (r.type === "eq") {
           return `<tr><td class="ln">${r.lnA}</td><td class="sg"> </td><td class="mid-sep">${esc(r.a)}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.b)}</td></tr>`;
@@ -450,7 +451,7 @@ function renderGitHubDiff(reason) {
   }
   return `<div class="gh-diff">
     <div class="gh-diff-head">
-      <div class="gh-diff-title"><span>親 ${esc(reason.parent)}（${esc(reason.role)}）</span><span class="gh-cause">${esc(reason.cause_label)}</span></div>
+      <div class="gh-diff-title"><span>${esc(reason.parent)}</span><span style="color:var(--sub);font-weight:500">${esc(reason.role)}</span><span class="gh-cause">${esc(reason.cause_label)}</span></div>
       <div class="diff-mode">
         <button data-diffmode="split" aria-pressed="${diffMode === "split"}">Split</button>
         <button data-diffmode="unified" aria-pressed="${diffMode === "unified"}">Unified</button>
@@ -573,37 +574,56 @@ function buildContextMarkdown(useAfter) {
   const inv = state.nodes.filter(n => stOf(n) === "invalidated");
   const prop = state.nodes.filter(n => stOf(n) === "proposed");
   const disc = state.nodes.filter(n => stOf(n) === "discarded");
+  const overrides = [...(state.overrides || [])];
+  if (useAfter) {
+    for (const [uid, sel] of Object.entries(selections)) {
+      const node = U[uid];
+      if (!node?.proposal) continue;
+      const aiAct = AI_TO_ACT[node.proposal.action];
+      if (aiAct && aiAct !== sel.action && !overrides.some(o => o.id === uid)) {
+        overrides.push({ id: uid, ai_recommended: node.proposal.action, human_action: ACT_LABEL[sel.action] || sel.action, reason: $("#reasonInput")?.value.trim() || "" });
+      }
+    }
+  }
   const lines = [
-    `# AI向け仕様コンテキスト（${useAfter ? "プレビュー適用後の状態" : "現在の状態"}）`,
+    `# AI向け仕様コンテキスト · ${useAfter ? "適用後" : "現在"}`,
     "",
-    `- 有効（正の仕様）: ${active.length}件 / 失効（参照禁止）: ${inv.length}件 / 未承認提案: ${prop.length}件 / 破棄済み: ${disc.length}件`,
+    `- 有効: ${active.length}件 / 失効: ${inv.length}件 / 未承認提案: ${prop.length}件 / 破棄: ${disc.length}件`,
     ""
   ];
+  if (overrides.length) {
+    lines.push("## AI推奨と異なるユーザー確定判断", "");
+    overrides.forEach(o => {
+      const memo = o.reason ? ` / メモ: ${o.reason}` : "";
+      lines.push(`- **${o.id}**: AI推奨=${o.ai_recommended} → ユーザー確定=${o.human_action}${memo}`);
+    });
+    lines.push("");
+  }
   if (inv.length) {
-    lines.push("## 参照禁止：失効済みノード（正の仕様として使用不可）", "");
+    lines.push("## 参照禁止：失効済みノード", "");
     inv.forEach(n => lines.push(`- **${n.uid}** [${n.origin || "導入前"}]: ${clip(n.text, 66)}`));
     lines.push("");
   }
   if (prop.length) {
-    lines.push("## 未承認の提案（確定前）", "");
+    lines.push("## 未承認の提案", "");
     prop.forEach(n => lines.push(`- **${n.uid}** [${n.origin}]: ${clip(n.text, 66)}`));
     lines.push("");
   }
-  lines.push("## 有効な仕様・決定（正の仕様）", "");
+  lines.push("## 有効な仕様・決定", "");
   active.forEach(n => lines.push(`- **${n.uid}** [${n.origin || "導入前"}]: ${clip(n.text, 66)}`));
   if (disc.length) {
-    lines.push("", "## 参照禁止：破棄済みノード（過去の決定）", "");
+    lines.push("", "## 参照禁止：破棄済みノード", "");
     disc.forEach(n => lines.push(`- ~~**${n.uid}**~~: ${clip(n.text, 66)}`));
   }
   return lines.join("\n");
 }
 
 function renderDocFlowTab(n) {
-  const docPaths = [...new Set(state.nodes.map(x => x.path || "（未分類）"))];
+  const docPaths = [...new Set(state.nodes.map(x => x.path || "未分類"))];
   if (!activeDocPath || !docPaths.includes(activeDocPath)) activeDocPath = n.path || docPaths[0] || "";
   const docMeta = (state.documents || []).find(d => d.path === activeDocPath);
   const docNodes = state.nodes
-    .filter(x => (x.path || "（未分類）") === activeDocPath)
+    .filter(x => (x.path || "未分類") === activeDocPath)
     .sort((a, b) => (a.line || 9999) - (b.line || 9999) || a.uid.localeCompare(b.uid));
 
   const showAfter = previewMode && previewView === "after";
@@ -631,7 +651,7 @@ function renderDocFlowTab(n) {
   }).join("");
 
   if (docMeta?.content) {
-    html += `<details class="meta"><summary>Markdown原文（${esc(activeDocPath)}）</summary><pre class="ctx-pre" style="margin-top:8px;max-height:220px;overflow:auto">${esc(docMeta.content)}</pre></details>`;
+    html += `<details class="meta"><summary>Markdown原文 · ${esc(activeDocPath)}</summary><pre class="ctx-pre" style="margin-top:8px;max-height:220px;overflow:auto">${esc(docMeta.content)}</pre></details>`;
   }
   return html;
 }
@@ -687,6 +707,11 @@ function renderDrawer() {
     ? `<div class="rebind-inline"><strong>付け替え先の親:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
     : "";
 
+  const aiActKey = n.proposal ? AI_TO_ACT[n.proposal.action] : null;
+  const overrideHint = (sel && aiActKey && sel.action !== aiActKey)
+    ? `<div class="override-note">AI推奨「${esc(n.proposal.action)}」と異なる判断です。確定後はこの判断が正として記録され、後続AIへ引き継がれます。意図があれば下の確定メモに残せます。</div>`
+    : "";
+
   const stickyTop = `<div class="d-sticky-top">
     <div class="d-head" style="--c:var(${col});--cb:var(${col}-bg)">
       <span class="st-pill">${esc(statusText)}</span>
@@ -695,10 +720,10 @@ function renderDrawer() {
       <button class="btn" id="closeDrawer" style="padding:3px 9px">閉じる</button>
     </div>
     ${proposalHtml}
-    ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}</div>` : ""}
+    ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${overrideHint}</div>` : ""}
     <div class="d-subtabs" role="tablist">
       <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細・差分</button>
-      <button data-dtab="docflow" aria-selected="${drawerTab === "docflow"}">文書フロー（周辺仕様）</button>
+      <button data-dtab="docflow" aria-selected="${drawerTab === "docflow"}">文書フロー</button>
       <button data-dtab="context" aria-selected="${drawerTab === "context"}">AIコンテキスト</button>
     </div>
   </div>`;
@@ -708,17 +733,17 @@ function renderDrawer() {
   if (drawerTab === "docflow") {
     scrollContent = renderDocFlowTab(n);
   } else if (drawerTab === "context") {
-    scrollContent = `<div class="sec-row"><p class="sec-lbl">ledger context（AIへ渡される仕様コンテキスト）</p></div><pre class="ctx-pre">${esc(buildContextMarkdown(showAfter))}</pre>`;
+    scrollContent = `<div class="sec-row"><p class="sec-lbl">AIコンテキスト</p></div><pre class="ctx-pre">${esc(buildContextMarkdown(showAfter))}</pre>`;
   } else {
     const lineCount = String(n.text || "").split("\n").length;
     scrollContent += `<div class="sec-row">
-      <p class="sec-lbl">ノード本文（${esc(n.origin || "導入前")} · ${esc(n.kind)} · ${lineCount}行）</p>
+      <p class="sec-lbl">ノード本文</p>
       <button class="btn ghost" id="copyBodyBtn" style="padding:2px 7px;font-size:11.5px">本文をコピー</button>
     </div>
     <textarea class="body-textarea" id="bodyTextarea" readonly rows="${Math.min(9, Math.max(4, lineCount + 1))}">${esc(n.text)}</textarea>`;
 
     if (n.mark && n.mark.reasons.length) {
-      scrollContent += `<div class="sec-row"><p class="sec-lbl">失効原因の差分（GitHub風スプリット表示）</p></div>`;
+      scrollContent += `<div class="sec-row"><p class="sec-lbl">失効原因の差分</p></div>`;
       for (const r of n.mark.reasons) {
         scrollContent += renderGitHubDiff(r);
       }
@@ -727,18 +752,18 @@ function renderDrawer() {
     }
 
     if (rawSt === "discarded" && n.discard) {
-      scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "（記録なし）")}</div>`;
+      scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "記録なし")}</div>`;
       if (n.discard.replaced_by && U[n.discard.replaced_by]) {
         scrollContent += `<div class="sec-row"><p class="sec-lbl">後継ノード</p></div>${chipHtml(n.discard.replaced_by)}`;
       }
     }
 
-    scrollContent += `<div class="sec-row"><p class="sec-lbl">親ノード（前提・対象 ${n.parents.length}件）</p></div>` +
+    scrollContent += `<div class="sec-row"><p class="sec-lbl">親ノード · ${n.parents.length}件</p></div>` +
       (n.parents.length ? n.parents.map(p => chipHtml(p.uid, p.role)).join("") : `<div style="font-size:12.5px;color:var(--sub)">親なし</div>`);
     if (n.children.length) {
-      scrollContent += `<div class="sec-row"><p class="sec-lbl">子ノード（この仕様に依存 ${n.children.length}件）</p></div>` + n.children.map(c => chipHtml(c)).join("");
+      scrollContent += `<div class="sec-row"><p class="sec-lbl">子ノード · ${n.children.length}件</p></div>` + n.children.map(c => chipHtml(c)).join("");
     }
-    scrollContent += `<details class="meta"><summary>管理メタデータ・変更履歴（${(n.journal || []).length}件）</summary><dl><dt>UID</dt><dd>${esc(n.uid)}</dd><dt>文書</dt><dd>${esc(n.path || "—")}${n.line ? ":" + n.line : ""}</dd><dt>記録時刻</dt><dd>${esc(n.recorded_at || "—")}</dd></dl></details>`;
+    scrollContent += `<details class="meta"><summary>管理メタデータ・履歴 · ${(n.journal || []).length}件</summary><dl><dt>UID</dt><dd>${esc(n.uid)}</dd><dt>出所 / 種別</dt><dd>${esc(n.origin || "導入前")} / ${esc(n.kind)}</dd><dt>文書</dt><dd>${esc(n.path || "—")}${n.line ? ":" + n.line : ""}</dd><dt>記録時刻</dt><dd>${esc(n.recorded_at || "—")}</dd></dl></details>`;
   }
 
   drawer.innerHTML = stickyTop + `<div class="d-scroll">${scrollContent}</div>`;
@@ -747,7 +772,7 @@ function renderDrawer() {
 function chipHtml(uid, role = "") {
   const m = U[uid]; if (!m) return "";
   const col = ST_COL[m.effective_status] || "--active";
-  return `<button class="chip" data-jump="${esc(uid)}" style="--c:var(${col})"><span class="cst">${ST_LABEL[m.effective_status]}</span><span class="cid">${esc(uid)}${role ? " (" + esc(role) + ")" : ""}</span><span class="ctx">${esc(clip(m.text, 44))}</span></button>`;
+  return `<button class="chip" data-jump="${esc(uid)}" style="--c:var(${col})"><span class="cst">${ST_LABEL[m.effective_status]}</span><span class="cid">${esc(uid)}${role ? " · " + esc(role) : ""}</span><span class="ctx">${esc(clip(m.text, 44))}</span></button>`;
 }
 
 function btnAct(uid, act, label, colVar) {
@@ -766,12 +791,12 @@ function renderPreviewRibbon() {
   const counts = {}; changed.forEach(n => { const a = proj[n.uid].action; counts[a] = (counts[a] || 0) + 1; });
   const breakdown = Object.entries(counts).map(([k, v]) => `${ACT_LABEL[k]} ${v}`).join(" · ");
   const afterGate = afterInv === 0 && afterProp === 0
-    ? `<strong style="color:var(--green)">適用後: ゲート通過可能（失効0・提案0）</strong>`
-    : `<strong style="color:var(--invalidated)">適用後: 残り 失効${afterInv}・提案${afterProp}</strong>`;
-  $("#previewSummary").innerHTML = `<span>対象 ${changed.length}件（${esc(breakdown)}）</span><span>|</span>${afterGate}`;
+    ? `<strong style="color:var(--green)">適用後: ゲート通過可能</strong>`
+    : `<strong style="color:var(--invalidated)">適用後: 残り 失効${afterInv} · 提案${afterProp}</strong>`;
+  $("#previewSummary").innerHTML = `<span>対象 ${changed.length}件 · ${esc(breakdown)}</span><span>|</span>${afterGate}`;
   $("#pvAfterBtn").setAttribute("aria-pressed", previewView === "after");
   $("#pvBeforeBtn").setAttribute("aria-pressed", previewView === "before");
-  $("#pvTableToggle").textContent = previewTableOpen ? "変更一覧を閉じる" : `変更一覧を見る (${changed.length}件)`;
+  $("#pvTableToggle").textContent = previewTableOpen ? "変更一覧を閉じる" : `変更一覧 ${changed.length}件`;
   $("#pvTableWrap").hidden = !previewTableOpen;
   if (previewTableOpen) {
     $("#pvTableBody").innerHTML = changed.map(n => {
@@ -791,7 +816,7 @@ function renderChrome() {
   $("#laneTabs").innerHTML = LANES.map(L => `<button role="tab" data-lane="${L.key}" aria-selected="${lane === L.key}" style="--c:var(${L.c})"><span class="sw"></span>${L.label}<b>${c[L.key]}</b></button>`).join("");
   const blocked = c.invalidated > 0 || c.proposed > 0;
   $("#gateBadge").className = "gate-badge " + (blocked ? "blocked" : "clear");
-  $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断中（失効 ${c.invalidated} · 提案 ${c.proposed}）` : "ゲート通過可能");
+  $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 提案 ${c.proposed}` : "ゲート通過可能");
   $("#modeToggle").textContent = useSample ? (IS_SERVER ? "実データに戻る" : "見本をリセット") : "見本シナリオを見る";
   $("#syncBtn").hidden = useSample || !IS_SERVER;
   renderPreviewRibbon();
@@ -815,7 +840,7 @@ function renderDock() {
   const summary = Object.entries(counts).map(([k, v]) => `${ACT_LABEL[k]} ${v}件`).join(" / ");
   $("#dockSum").innerHTML = warnings.length
     ? `<span class="dock-warn">⚠ ${esc(warnings[0])}</span>`
-    : entries.length ? `選択中: <strong>${esc(summary)}</strong>` : "ノードをクリックして詳細・GitHub風差分・文書フローを確認できます。";
+    : entries.length ? `選択中: <strong>${esc(summary)}</strong>` : "ノードを選択して詳細と差分を確認できます。";
   $("#commitBtn").disabled = entries.length === 0 || warnings.length > 0;
   if ($("#pvApproveBtn")) $("#pvApproveBtn").disabled = entries.length === 0 || warnings.length > 0;
 }
@@ -843,13 +868,20 @@ function startAiPreview() {
   previewMode = true;
   previewView = "after";
   renderAll(false);
-  toast(`AI推奨案（${count}件）をプレビュー表示中。俯瞰確認のうえ「承認して確定」を押してください。`);
+  toast(`AI推奨案 ${count}件をプレビュー表示中。確認のうえ「プレビューを承認して確定」を押してください。`);
 }
 
 function simulateLocally(actions) {
   rebuildIndex();
+  state.overrides = state.overrides || [];
+  const discardedNow = [];
   for (const a of actions) {
     const n = U[a.uid]; if (!n) continue;
+    const aiAct = n.proposal ? AI_TO_ACT[n.proposal.action] : null;
+    if (aiAct && aiAct !== a.action) {
+      state.overrides = state.overrides.filter(o => o.id !== a.uid);
+      state.overrides.push({ id: a.uid, ai_recommended: n.proposal.action, human_action: ACT_LABEL[a.action] || a.action, reason: a.reason || "" });
+    }
     if (a.action === "approve" || a.action === "revalidate") { n.status = "active"; n.effective_status = "active"; n.mark = null; }
     else if (a.action === "rebind") {
       n.parents = (a.parents || []).map(pid => ({ uid: pid, role: "前提" }));
@@ -857,10 +889,25 @@ function simulateLocally(actions) {
     } else if (a.action === "discard") {
       n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
       n.discard = { reason: a.reason || "UIで破棄を確定", at: new Date().toISOString(), replaced_by: "" };
+      discardedNow.push(n.uid);
     }
   }
   state.nodes.forEach(n => n.children = []);
   state.nodes.forEach(n => n.parents.forEach(p => { if (U[p.uid]) U[p.uid].children.push(n.uid); }));
+  // Cascade invalidation to active descendants of newly discarded nodes
+  const q = [...discardedNow];
+  while (q.length) {
+    const pid = q.shift();
+    const pnode = U[pid];
+    for (const cid of (pnode?.children || [])) {
+      const ch = U[cid];
+      if (ch && ch.effective_status === "active") {
+        ch.effective_status = "invalidated";
+        ch.mark = { uid: cid, direct: discardedNow.includes(pid), reasons: discardedNow.includes(pid) ? [{ parent: pid, role: "前提", cause: "parent_discarded", cause_label: "親の破棄", recorded_text: pnode.text, current_text: `${pnode.text}\n[破棄済み]` }] : [] };
+        q.push(cid);
+      }
+    }
+  }
 }
 
 async function commitSelections() {
@@ -879,7 +926,7 @@ async function commitSelections() {
     simulateLocally(actions);
     selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
     renderAll(false);
-    toast(`${actions.length} 件の判断を確定しました（見本シミュレーション）`);
+    toast(`${actions.length} 件の判断を確定しました`);
   }
 }
 

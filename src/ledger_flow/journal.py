@@ -28,7 +28,7 @@ def clone_label(store):
     return f"{host}-{clone}"
 
 
-def append(store, op, uid, before, after, parents=None, ref=None, reason=None, actor="tool"):
+def append(store, op, uid, before, after, parents=None, ref=None, reason=None, actor="tool", ai_recommended=None):
     label = clone_label(store)
     row = {
         "ts": timestamp_ms(),
@@ -43,6 +43,9 @@ def append(store, op, uid, before, after, parents=None, ref=None, reason=None, a
     }
     if reason is not None:
         row["reason"] = reason
+    if ai_recommended:
+        row["ai_recommended"] = ai_recommended
+        row["override"] = True
     log_dir = Path(store) / LOG_DIR
     log_dir.mkdir(exist_ok=True)
     with (log_dir / f"{label}.jsonl").open("a", encoding="utf-8") as handle:

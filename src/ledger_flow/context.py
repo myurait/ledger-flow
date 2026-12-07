@@ -1,11 +1,12 @@
 import json
 
+from ledger_flow import journal
 from ledger_flow.marks import one_line, run_check
 from ledger_flow.vocab import STATUS_ACTIVE, STATUS_DISCARDED, STATUS_PROPOSED
 
 
 def build_context(prov, *, doc=None):
-    """AIエージェント向けに、有効仕様・参照禁止（失効/破棄）・未承認提案を分離したコンテキストを構築する。"""
+    """AIエージェント向けに、有効仕様・参照禁止（失効/破棄）・未承認提案・人間によるオーバーライド判断を分離したコンテキストを構築する。"""
     nodes = prov.nodes()
     result = run_check(prov)
     marks_by_uid = {m["uid"]: m for m in result.marks}
@@ -37,6 +38,20 @@ def build_context(prov, *, doc=None):
         elif node.status == STATUS_ACTIVE:
             active_items.append(base)
 
+    # AI推奨と異なるユーザー確定判断（直近のもの）をノード単位で抽出
+    latest_overrides = {}
+    for row in journal.read_all(prov.store):
+        if row.get("op") == "override" and row.get("uid") in nodes:
+            if doc and nodes[row["uid"]].path != doc:
+                continue
+            latest_overrides[row["uid"]] = {
+                "id": row["uid"],
+                "ts": row["ts"],
+                "ai_recommended": row.get("ai_recommended", ""),
+                "human_action": (row.get("after") or {}).get("human_action", ""),
+                "reason": row.get("reason") or "",
+            }
+
     return {
         "filter_doc": doc or None,
         "gate_blocked": bool(invalidated_items or proposed_items),
@@ -50,6 +65,7 @@ def build_context(prov, *, doc=None):
         "invalidated": invalidated_items,
         "proposed": proposed_items,
         "discarded": discarded_items,
+        "overrides": list(latest_overrides.values()),
     }
 
 
@@ -57,16 +73,26 @@ def format_context_markdown(data):
     """AIのコンテキストウィンドウへそのまま渡せる構造化Markdownを返す。"""
     c = data["counts"]
     lines = [
-        "# 仕様コンテキスト（ledger-flow）",
+        "# 仕様コンテキスト",
         "",
-        f"- 有効（正の仕様）: {c['active']}件 / 失効（参照禁止）: {c['invalidated']}件 / 未承認提案: {c['proposed']}件 / 破棄済み: {c['discarded']}件",
+        f"- 有効: {c['active']}件 / 失効: {c['invalidated']}件 / 未承認提案: {c['proposed']}件 / 破棄: {c['discarded']}件",
         "",
     ]
 
-    if data["invalidated"]:
-        lines.append("## 参照禁止：失効済みノード（正の仕様として使用不可）")
+    if data.get("overrides"):
+        lines.append("## AI推奨と異なるユーザー確定判断")
         lines.append("")
-        lines.append("以下のノードは上位前提が改定または破棄されたため失効しています。設計・実装の根拠にせず、`ledger ui` 等で再有効化・親付け替え・破棄を確定してください。")
+        lines.append("以下のノードはユーザーがAIの推奨案を意図的に覆して確定しました。人間の判断を正として尊重しつつ、上位仕様との意味的な解釈に曖昧さが残る場合は、実装前に1度だけ意図を確認してください。")
+        lines.append("")
+        for ov in data["overrides"]:
+            memo = f" / メモ: {ov['reason']}" if ov.get("reason") else ""
+            lines.append(f"- **{ov['id']}**: AI推奨={ov['ai_recommended']} → ユーザー確定={ov['human_action']}{memo}")
+        lines.append("")
+
+    if data["invalidated"]:
+        lines.append("## 参照禁止：失効済みノード")
+        lines.append("")
+        lines.append("以下のノードは上位前提の変更により失効しています。設計・実装の根拠にせず、`ledger ui` で再有効化・親付け替え・破棄を確定してください。")
         lines.append("")
         for item in data["invalidated"]:
             lines.append(f"- **{item['id']}** [{item['origin'] or '導入前'}]: {one_line(item['text'])}")
@@ -75,16 +101,16 @@ def format_context_markdown(data):
         lines.append("")
 
     if data["proposed"]:
-        lines.append("## 未承認の提案（確定前）")
+        lines.append("## 未承認の提案")
         lines.append("")
         for item in data["proposed"]:
             lines.append(f"- **{item['id']}** [{item['origin']}]: {one_line(item['text'])}")
         lines.append("")
 
-    lines.append("## 有効な仕様・決定（正の仕様）")
+    lines.append("## 有効な仕様・決定")
     lines.append("")
     if not data["active"]:
-        lines.append("（有効なノードはありません）")
+        lines.append("有効なノードはありません。")
     else:
         for item in data["active"]:
             parent_str = f" ← {', '.join(item['parents'])}" if item["parents"] else ""
@@ -92,7 +118,7 @@ def format_context_markdown(data):
     lines.append("")
 
     if data["discarded"]:
-        lines.append("## 参照禁止：破棄済みノード（過去の決定）")
+        lines.append("## 参照禁止：破棄済みノード")
         lines.append("")
         for item in data["discarded"]:
             repl = f" → 後継: `{item['replaced_by']}`" if item["replaced_by"] else ""

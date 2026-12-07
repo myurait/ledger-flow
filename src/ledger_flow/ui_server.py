@@ -128,8 +128,12 @@ def build_ui_state(prov):
         "nodes": ui_nodes,
         "reports": check.reports,
         "documents": documents,
+        "overrides": ctx_data["overrides"],
         "context_markdown": ctx_mod.format_context_markdown(ctx_data),
     }
+
+
+_AI_ACTION_MAP = {"承認": "approve", "再有効化": "revalidate", "親付け替え": "rebind", "破棄": "discard"}
 
 
 def apply_ui_actions(prov, actions):
@@ -137,6 +141,7 @@ def apply_ui_actions(prov, actions):
     if not isinstance(actions, list) or not actions:
         raise LedgerError("確定する操作が空です")
 
+    proposals = prov.load_proposals()
     # 上位から安全に処理するため、種別ごとに適切な順序で実行
     approves = [a for a in actions if a.get("action") == "approve"]
     revalidates = [a for a in actions if a.get("action") == "revalidate"]
@@ -192,6 +197,29 @@ def apply_ui_actions(prov, actions):
             actor="human",
         )
         applied.append({"uid": uid, "action": "discard"})
+
+    # AI推奨と異なるユーザー判断（オーバーライド）があれば、後続AIへの引き継ぎ用に記録する
+    action_by_uid = {a["uid"]: a for a in actions if a.get("uid")}
+    for item in applied:
+        uid = item["uid"]
+        prop = proposals.get(uid)
+        if not prop:
+            continue
+        expected = _AI_ACTION_MAP.get(prop.get("action", ""))
+        if expected and expected != item["action"]:
+            item["override"] = True
+            item["ai_recommended"] = prop.get("action")
+            journal.append(
+                prov.store,
+                "override",
+                uid,
+                {"ai_recommended": prop.get("action")},
+                {"human_action": item["action"]},
+                reason=action_by_uid.get(uid, {}).get("reason") or None,
+                ref="ledger-ui",
+                actor="human",
+                ai_recommended=prop.get("action"),
+            )
 
     return applied
 
