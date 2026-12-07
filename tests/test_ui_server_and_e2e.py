@@ -51,10 +51,13 @@ def test_ui_server_serves_three_prototypes_and_e2e_decisions(init_repo, run_ledg
     thread.start()
     base = f"http://127.0.0.1:{port}"
     try:
-        # Verify Gallery + Prototypes A, B, C all serve 200 HTML
+        # Verify default / serves finalized Canvas Inspector, plus /gallery, /b, /c
         for route, marker in (
-            ("/", "プロトタイプ比較"),
-            ("/a", "Canvas Inspector"),
+            ("/", "Canvas Inspector"),
+            ("/a", "d-sticky-top"),
+            ("/a", "previewRibbon"),
+            ("/a", "gh-diff"),
+            ("/gallery", "プロトタイプ比較"),
             ("/b", "Triage Workbench"),
             ("/c", "Document-Synced Split"),
         ):
@@ -63,10 +66,11 @@ def test_ui_server_serves_three_prototypes_and_e2e_decisions(init_repo, run_ledg
                 assert resp.status == 200
                 assert marker in html
 
-        # Fetch live state
+        # Fetch live state including document content for Document Flow tab
         status, state = _http_json(base + "/api/state")
         assert status == 200
         assert state["gate_blocked"] is True
+        assert state["documents"][0]["content"] and "FR1" in state["documents"][0]["content"]
         by_uid = {n["uid"]: n for n in state["nodes"]}
         assert by_uid["AC1"]["effective_status"] == "invalidated"
         assert by_uid["SPEC-url"]["effective_status"] == "invalidated"
