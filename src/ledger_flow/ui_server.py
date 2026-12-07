@@ -17,10 +17,10 @@ from ledger_flow.vocab import STATUS_DISCARDED
 
 UI_ASSETS_DIR = Path(__file__).resolve().parent / "ui_assets"
 PROTOTYPE_FILES = {
-    "gallery": "index.html",
     "a": "proto-a-canvas.html",
     "b": "proto-b-triage.html",
     "c": "proto-c-docsplit.html",
+    "gallery": "index.html",
 }
 
 
@@ -106,7 +106,7 @@ def build_ui_state(prov):
             }
         ui_nodes.append(entry)
 
-    # ドキュメント一覧（Proto C 用）
+    # ドキュメント一覧（文書フロー表示用）
     documents = []
     for doc_entry in prov.config()["documents"]:
         path = doc_entry["path"]
@@ -116,6 +116,7 @@ def build_ui_state(prov):
             {
                 "path": path,
                 "node_uids": [n["uid"] for n in doc_nodes],
+                "content": prov.document_text(path) or "",
             }
         )
 
@@ -195,7 +196,7 @@ def apply_ui_actions(prov, actions):
     return applied
 
 
-def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="gallery"):
+def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
     """127.0.0.1 専用のローカル Web UI サーバーを生成する。"""
     if host not in ("127.0.0.1", "localhost"):
         raise LedgerError("セキュリティのため、ledger ui は 127.0.0.1（localhost）のみで起動できます")
@@ -237,7 +238,7 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="galle
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
                 return
             if route == "/":
-                self._send_html(PROTOTYPE_FILES.get(default_variant, "index.html"))
+                self._send_html(PROTOTYPE_FILES.get(default_variant, "proto-a-canvas.html"))
                 return
             key = route.lstrip("/")
             if key in PROTOTYPE_FILES:
@@ -281,12 +282,12 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="galle
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def serve_ui(store, repo, *, host="127.0.0.1", port=8765, variant="gallery", open_browser=True):
+def serve_ui(store, repo, *, host="127.0.0.1", port=8765, variant="a", open_browser=True):
     server = make_server(store, repo, host=host, port=port, default_variant=variant)
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}/"
     print(f"ledger-flow ローカル承認UIを起動しました: {url}")
-    print("  比較ギャラリー: /   試作A（Canvas）: /a   試作B（Triage）: /b   試作C（DocSplit）: /c")
+    print("  標準UI（Canvas Inspector）: /   比較ギャラリー: /gallery")
     print("終了するには Ctrl+C を押してください。")
     if open_browser:
         try:

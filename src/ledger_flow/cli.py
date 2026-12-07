@@ -154,7 +154,7 @@ def build_parser():
         _add_location(sub)
 
     ui = commands.add_parser("ui", help="ローカル承認Web UI（127.0.0.1）を起動する")
-    ui.add_argument("--variant", choices=["gallery", "a", "b", "c"], default="gallery", help="表示するUIプロトタイプ")
+    ui.add_argument("--variant", choices=["a", "b", "c", "gallery"], default="a", help="表示するUI（既定: a = 標準Canvas Inspector）")
     ui.add_argument("--port", type=int, default=8765, help="待受ポート（既定: 8765）")
     ui.add_argument("--no-open", action="store_true", help="ブラウザを自動で開かない")
     _add_location(ui)
