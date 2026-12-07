@@ -8,10 +8,10 @@ location:
 parents:
 - id: REQ-01
   role: 前提
-  hash: 3AQJ1gx4vfV2C0UqF9CtjPRSxcbnHSY7ae26GNZlJk4=
+  hash: CF9rx0VMw2UJBTNS8BlU-hBQKkEucjBuQgD3IWTSe2g=
 - id: ADR-0001
   role: 前提
-  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+  hash: qpo9QibAkpeIY1D6DIPHqWJk2wbXQ0km_aXM9GQO_k8=
 text: "親子リンク（因果DAG）\n1つのノードは、直接参照・依拠する親ノードを**複数**持てる（有向非巡回グラフ：DAG）。\n\n各親リンクは次の3要素を持つ：\n\
   - `parent_id`: 親ノードのID\n- `role`: リンクの役割（`対象` または `前提`）\n  - `対象`: 回答・承認が直接答えた質問や提案・仕様\n\
   \  - `前提`: その記述・判断が成立するための前提条件となっている上位ノード\n- `parent_hash`: 紐付けまたは再有効化の時点で計算した親ノードのフィンガープリント\n\

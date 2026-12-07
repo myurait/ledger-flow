@@ -6,9 +6,9 @@ location:
   path: spec/adr/0002-drop-doorstop-dependency.md
   anchor: ADR-0002
 parents:
-- id: OWNER-05
+- id: DEC-D5
   role: 前提
-  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+  hash: L2x8Fw0upK3LUB5jY6GX-GjDgMuwu4q19AGs58oHu6g=
 text: 'Doorstop依存を廃止し、軽量な独自YAMLストアへ移行する
 
   - **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）
@@ -57,5 +57,5 @@ text: 'Doorstop依存を廃止し、軽量な独自YAMLストアへ移行する
   - `provenance/` のスキーマバージョンを更新する（既存試作データは移行スクリプトまたは再生成で対応）。'
 recorded_at: '2026-12-06T13:28:30Z'
 verbatim_ref: ''
-replaced_by: ''
+replaced_by: []
 baseline: false

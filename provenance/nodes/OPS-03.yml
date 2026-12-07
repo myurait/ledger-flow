@@ -8,13 +8,13 @@ location:
 parents:
 - id: DOM-02
   role: 前提
-  hash: CO5hpQbautcKkB-OC3aZJBiz0vxkup_I1e_06N9dbYM=
+  hash: 2eGXAxXUG7EX1cK_xHn7nXirEuh9id8I5l9J0mvsK-E=
 - id: DOM-06
   role: 前提
-  hash: vVNp1ATYxUKC7r8Vq-sXcA2fBVrF6YYFLcI_VQwEMB4=
+  hash: h1a98lY4Wf98W1Qq9hsdJTP1n8628jufg6sjAMerHHs=
 - id: ARCH-03
   role: 前提
-  hash: qr6gafc8IHkRRCitCxNIvV4wQvTquuCd0RxGztk_nFs=
+  hash: Db75gdhhyz761I1zgrkwTz6HQ13WpfgtsIo5s7qM14k=
 text: 'AIエージェントへの運用ルール（最小4箇条）
 
   AIエージェント（Claude Code等）に守らせるルールは、**LLMが長いセッションでも確実に遵守できる最小限の4箇条**に絞る。
@@ -29,7 +29,8 @@ text: 'AIエージェントへの運用ルール（最小4箇条）
   3. **意味変更を伴う改定・失効復旧は `replace + rebind` を原則とし、AIが主導して提案する**: 意味が変わる仕様変更を既存ノードへの無断上書きで済ませず、`ledger
   propose <UID> --action <再有効化|親付け替え|差し替え|破棄>` で復旧案を登録して人間（`ledger ui` 等）へ確定を依頼する。
 
-  4. **雑文・補足説明はノード化しない**: つなぎ文や一般解説にIDを振らない。意思決定・制約・要件・仮説・観測事実・Q&Aのみをノードにする。
+  4. **粒度規律を守る（雑文をノード化せず、複数判断を1ノードにまとめない）**: つなぎ文や一般解説にIDを振らない。同時に、複数の独立した意思決定項目を一括承認した場合でも
+  1 つのまとめノードに潰さず、必ず意思決定項目ごとに個別ノードとして記録する。
 
 
   ---'

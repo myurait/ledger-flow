@@ -6,9 +6,12 @@ location:
   path: spec/03_operations_and_governance.md
   anchor: OPS-05
 parents:
-- id: OWNER-05
+- id: DEC-D2
   role: 前提
-  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+  hash: EFD0wD06-2vneMZhDyXmLpSDmY-5geryGj_BzKYevr0=
+- id: DEC-D5
+  role: 前提
+  hash: L2x8Fw0upK3LUB5jY6GX-GjDgMuwu4q19AGs58oHu6g=
 text: '本リポジトリのドキュメント管理とガバナンス規約
 
   旧設計文書（`design/10`〜`20`）で起きた「333KBの肥大化・同一内容の3重4重重複・パッチ当てによる乖離・不自然な文体」を再発させないため、本リポジトリでは

@@ -8,10 +8,10 @@ location:
 parents:
 - id: ADR-0002
   role: 前提
-  hash: bwe85gV_M0wg4KArT6VfMtj3xzZU_oS9NebyDnoOZYQ=
+  hash: VXcTTMZxA5KvjQonTF6we5Qm7vq16Ja3swEqsFWhrRo=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 text: "ストレージ設計（`provenance/`）\nDoorstopの `QA/`・`ST/` という人工的な2階層や未使用フィールドを廃止し、シンプルで人間にも読みやすい純粋なYAML形式にする。\n\
   \n```text\n<repository>/\n└── provenance/\n    ├── config.yml                  #\
   \ スキーマバージョン、対象文書パス、ベースラインコミット\n    ├── nodes/                      # 1ノード1ファイル\n\

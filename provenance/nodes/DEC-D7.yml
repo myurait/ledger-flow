@@ -1,0 +1,16 @@
+id: DEC-D7
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-03
+  role: 対象
+  hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
+text: 'D7承認: replaced_byを複数ID配列へ拡張して分割（Split）に対応し、UI差し替え時は既存Markdownを壊さず追記＋破棄マーカー付与で反映する。'
+recorded_at: '2026-12-07T06:55:05Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

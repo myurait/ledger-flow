@@ -11,7 +11,7 @@ parents:
   hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
 - id: ADR-0004
   role: 前提
-  hash: HisZQTuG1_b4ouzIVoNi6b4fhSiIoIbT1Ak7Xnp3CiY=
+  hash: m7hOpeTdowUUsAbVLCnuZY8YUTy6JNPtlefFfupW3pQ=
 text: '失効ノードの防護（誤用防止）
 
   - R4.1 文書の執筆・編集中は作業を止めず、影響する失効ノードのみを簡潔に通知する。

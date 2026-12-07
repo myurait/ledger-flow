@@ -1,0 +1,16 @@
+id: DEC-D4
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-03
+  role: 対象
+  hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
+text: 'D4承認: 人間の承認UIはローカルWeb UI（ledger ui）を中心とし、プロトタイプ比較を経てCanvas Inspectorを採用、UserPromptSubmitフックを撤廃する。'
+recorded_at: '2026-12-07T06:55:04Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

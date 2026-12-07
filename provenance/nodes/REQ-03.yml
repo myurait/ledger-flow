@@ -11,7 +11,7 @@ parents:
   hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
 - id: ADR-0001
   role: 前提
-  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+  hash: qpo9QibAkpeIY1D6DIPHqWJk2wbXQ0km_aXM9GQO_k8=
 text: '機械的な失効判定と伝播
 
   - R3.1 親ノードの本文改定、破棄、または再有効化によるハッシュ変化を検知し、直接の子ノードを `invalidated`（失効）として算出する。

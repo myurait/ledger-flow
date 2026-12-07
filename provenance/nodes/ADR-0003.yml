@@ -9,9 +9,9 @@ parents:
 - id: OWNER-02
   role: 前提
   hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
-- id: OWNER-05
+- id: DEC-D2
   role: 前提
-  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+  hash: EFD0wD06-2vneMZhDyXmLpSDmY-5geryGj_BzKYevr0=
 text: 'ノード粒度を「全段落・全表行」から「仕様・意思決定アイテム」へ見直す
 
   - **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）
@@ -60,5 +60,5 @@ text: 'ノード粒度を「全段落・全表行」から「仕様・意思決�
   - 既存文書（PDA等）への段階導入が、重要仕様から無理なく進められるようになる。'
 recorded_at: '2026-12-06T13:28:30Z'
 verbatim_ref: ''
-replaced_by: ''
+replaced_by: []
 baseline: false

@@ -12,9 +12,12 @@ parents:
 - id: OWNER-03
   role: 前提
   hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
-- id: OWNER-05
+- id: DEC-D3
   role: 前提
-  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+  hash: vUU1L33rk04g6_c71Icx5fq7nNQuR0QSUs0cwKtJuII=
+- id: DEC-D4
+  role: 前提
+  hash: hCrabMsfUtBT2BpP41LAW7FVHSOCUo1XSq_UhhL_TLg=
 text: "失効ガードの強化とローカルWeb UI中心の承認モデルへの転換\n- **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）\n\
   - **日付**: 2026-12-05（2026-12-06 承認）\n\n## コンテキスト\n\n現行の試作には、運用上の2つの大きな矛盾がある。\n\n\
   1. **失効仕様の誤用を防げていない**:\n   オーナーは「失効したノードは過去の決定であり、正の仕様として使ってはならない」と明言しているが、現行設計は「一切作業を止めない（全センサー\
@@ -32,5 +35,5 @@ text: "失効ガードの強化とローカルWeb UI中心の承認モデルへ�
   - Claude Code 以外のAIツール（Codex, Cursor, Kiro等）でも同一の承認体験がそのまま利用でき、特定AIツール非依存の原則が真に達成される。"
 recorded_at: '2026-12-06T13:28:30Z'
 verbatim_ref: ''
-replaced_by: ''
+replaced_by: []
 baseline: false

@@ -11,7 +11,7 @@ parents:
   hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
 - id: ADR-0003
   role: 前提
-  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+  hash: 9uzw4z9HJRqTbKizod4_CL9YvCOyHQF4BeDaNR3HGH8=
 text: '仕様・決定ノードの因果管理
 
   - R1.1 定義文書（要件・仕様・設計書・作業計画書）内の仕様・決定項目、および質問・回答をノードとして記録できる。

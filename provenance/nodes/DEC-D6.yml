@@ -1,0 +1,19 @@
+id: DEC-D6
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-01
+  role: 対象
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+- id: OWNER-03
+  role: 対象
+  hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
+text: 'D6承認: 失効ノードの修正は独立reviseを増やさず、新ノード作成・旧破棄＋子の親付け替え（replace + rebind）に統一する。'
+recorded_at: '2026-12-07T06:55:05Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false
