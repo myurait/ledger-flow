@@ -118,3 +118,43 @@ def test_aidlc_plugin_structure_is_deduplicated_and_clean():
     assert "parents_approved" not in rules_text
     assert "親の指定の承認" not in rules_text
     assert not (plugin / "contributions/operation").exists()
+
+
+def test_aidlc_compatibility_fallback_and_writeback_boundary(init_repo, run_ledger):
+    # 1. Malformed / unknown traceability.json must NOT crash aidlc check; it emits a fallback report
+    record = init_repo / "aidlc/spaces/main/intents/compat-test"
+    req_dir = record / "inception/requirements"
+    req_dir.mkdir(parents=True)
+    req_md = req_dir / "requirements.md"
+    req_md.write_text("### FR1: 検索機能\n<!-- ledger: origin=観測 -->\n現行の検索要件。\n", encoding="utf-8")
+    (req_dir / "traceability.json").write_text("{broken json", encoding="utf-8")
+
+    stage_def = init_repo / ".claude/aidlc-common/stages/inception/requirements.md"
+    stage_def.parent.mkdir(parents=True, exist_ok=True)
+    stage_def.write_text("# requirements\n", encoding="utf-8")
+
+    check_res = run_ledger(init_repo, "aidlc", "check", "--record", str(record), "--mode", "write", "--json")
+    assert check_res.returncode == 0
+    payload = parse_json(check_res)
+    assert any("互換性フォールバック" in line for line in payload["import_reports"])
+
+    # 2. Replacing a node under aidlc/spaces/... must NOT directly mutate AI-DLC managed Markdown
+    before_md = req_md.read_text(encoding="utf-8")
+    repl_res = run_ledger(
+        init_repo,
+        "replace",
+        "FR1",
+        "--new-uid",
+        "FR1-v2",
+        "--text",
+        "新しい検索要件。",
+        "--reason",
+        "AI-DLC境界テスト",
+    )
+    assert repl_res.returncode == 0
+    repl_json = parse_json(repl_res)
+    assert repl_json["created"] == ["FR1-v2"]
+    assert repl_json["markdown_written"] is False
+    assert repl_json["markdown_skipped_reason"] == "aidlc_managed"
+    assert req_md.read_text(encoding="utf-8") == before_md
+

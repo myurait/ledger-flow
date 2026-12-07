@@ -388,6 +388,16 @@ def _import_intent_capture(rec, q_answer_map):
     return lines
 
 
+def is_aidlc_managed_path(path):
+    """AI-DLC の管理下成果物（aidlc/spaces/... 等）かどうかを判定する。"""
+    normalized = str(path or "").replace("\\", "/").lstrip("./")
+    return (
+        normalized.startswith("aidlc/spaces/")
+        or "/aidlc/spaces/" in normalized
+        or normalized.startswith(".aidlc-engine/")
+    )
+
+
 def _import_traceability(rec):
     """AI-DLC の traceability.json から FR/NFR/AC/BR の永続IDと親子関係を直接取り込む。"""
     prov = rec.prov
@@ -404,13 +414,20 @@ def _import_traceability(rec):
     trace_files = sorted(rec.dir.rglob("traceability.json"))
     # Pass 1: ids（FR1, FR1.1 of FR1, NFR1 など）を登録
     for trace_file in trace_files:
+        rel_trace = normalize_document_path(str(trace_file.resolve()), prov.repo)
         try:
             data = json.loads(trace_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            lines.append(f"報告: traceability.json を読み込めませんでした（互換性フォールバック）: {rel_trace}")
             continue
-        if not isinstance(data, dict):
+        if not isinstance(data, dict) or (
+            data.get("ids") is not None and not isinstance(data.get("ids"), list)
+        ):
+            lines.append(f"報告: traceability.json の書式が想定と異なります（互換性フォールバック）: {rel_trace}")
             continue
         for entry in data.get("ids") or []:
+            if not isinstance(entry, dict):
+                continue
             req_id = entry.get("id")
             if not req_id:
                 continue

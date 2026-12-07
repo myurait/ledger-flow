@@ -1,0 +1,14 @@
+id: OWNER-10
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: AI-DLC互換性契約の3点（バージョン互換と安全フォールバック・AI-DLC管理下成果物への書き戻し境界ガード・ゲート遮断後の復帰とAdversarial
+  Reviewer連携プロトコル）を仕様および実装へ反映し、実リポジトリでの運用試行項目書を整備する。
+recorded_at: '2026-12-07T07:22:49Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

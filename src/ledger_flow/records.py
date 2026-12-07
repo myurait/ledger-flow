@@ -337,24 +337,35 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
         actor=actor,
     )
 
+    markdown_written = False
+    markdown_skipped_reason = ""
     if write_markdown and old_node.path and prov.inside_repo(old_node.path):
-        md_file = prov.repo / old_node.path
-        if md_file.is_file():
-            raw_md = md_file.read_text(encoding="utf-8")
-            entries = [
-                {
-                    "id": node.id,
-                    "text": node.text,
-                    "origin": node.origin,
-                    "parents": item["parent_ids"],
-                }
-                for node, item in created_nodes
-            ]
-            updated_md = append_replacement_to_markdown(raw_md, old_node.anchor or old_node.id, entries)
-            md_file.write_text(updated_md, encoding="utf-8")
-            prov._documents[old_node.path] = updated_md
+        from ledger_flow.aidlc import is_aidlc_managed_path
 
-    return {"discarded": old_node.id, "created": new_uids}
+        if is_aidlc_managed_path(old_node.path):
+            markdown_skipped_reason = "aidlc_managed"
+        else:
+            md_file = prov.repo / old_node.path
+            if md_file.is_file():
+                raw_md = md_file.read_text(encoding="utf-8")
+                entries = [
+                    {
+                        "id": node.id,
+                        "text": node.text,
+                        "origin": node.origin,
+                        "parents": item["parent_ids"],
+                    }
+                    for node, item in created_nodes
+                ]
+                updated_md = append_replacement_to_markdown(raw_md, old_node.anchor or old_node.id, entries)
+                md_file.write_text(updated_md, encoding="utf-8")
+                prov._documents[old_node.path] = updated_md
+                markdown_written = True
+
+    result = {"discarded": old_node.id, "created": new_uids, "markdown_written": markdown_written}
+    if markdown_skipped_reason:
+        result["markdown_skipped_reason"] = markdown_skipped_reason
+    return result
 
 
 def _replaced_answer(prov, uid, to, premises):

@@ -177,6 +177,27 @@ AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で�
 
 ---
 
+## [ARCH-06] AI-DLCワークフローとの互換性契約
+<!-- ledger: origin=整理 parents=ARCH-05,OWNER-10 -->
+
+`ledger-flow` は AI-DLC ワークフローを補完するツールであるため、AI-DLC の既存運用・成果物フォーマット・ステージ進行を破壊しないための互換性契約を次の 3 点で規定する。
+
+1. **バージョン互換ポリシーと安全フォールバック契約**:
+   - 互換対象インターフェースは、AI-DLC プラグイン標準（`sensors/`, `tools/`, `overlays`, `memory/`）、センサー入出力契約（`--output-path`, `{pass, findings, findings_count}`, 未導入時 `exit 127`）、および AI-DLC 成果物書式（`traceability.json`、`*-questions.md`、`audit/*.md`、`source-of-truth` YAML ブロック、`FR`/`NFR`/`AC`/`BR` 永続 ID）とする。
+   - AI-DLC 本体のアップデート等により `traceability.json` や質問・監査ファイルの書式が想定外になった場合でも、`ledger aidlc sync/check` はクラッシュせず構造化された互換性警告（`報告: ...（互換性フォールバック）`）を出して安全に継続する。
+   - これら書式・フォールバック・センサー契約は自動契約テスト（`tests/test_aidlc_integration.py`）で継続検証する。
+2. **`ledger replace` の Markdown 書き戻しと AI-DLC 成果物の境界ガード**:
+   - 汎用 Markdown 文書（`docs/` 等）に対しては `ledger replace` が該当セクション直下へ後継仕様を追記し、旧セクションへ `status=discarded` マーカーを付与する。
+   - 一方、**AI-DLC 管理下の成果物パス（`aidlc/spaces/...` および `.aidlc-engine/...`）に対しては、`ledger-flow` から直接 Markdown へ追記書き戻しを行わない**（自動抑止し `markdown_skipped_reason: "aidlc_managed"` を返す）。AI-DLC 成果物への反映は、AI-DLC の正規フォーマットと `traceability.json` の整合を保てるよう AI-DLC ワークフロー側の編集＋`ledger aidlc sync` で行う。
+3. **ゲート遮断後の AI-DLC 側への復帰プロトコル**:
+   - `ledger-gate` センサーが未処理の失効・未承認提案により `pass: false`（`blocking`）でステージ進行を止めた場合、次の 4 手順で復帰する：
+     1. オーナーが `ledger ui` を開き、失効差分と AI 提案を確認して確定する（AI との会話で特定ノードを指す場合は `#<UID>` ハッシュリンクを用いる）。
+     2. 確定後、AI は `ledger context` を再読み込みし、最新の有効仕様・参照禁止リスト・オーバーライド記録（`overrides`）をコンテキストへ反映する。
+     3. オーナーが AI 推奨を覆したノード（`overrides`）がある場合、AI は実装前に 1 往復だけ意味的解釈をすり合わせ、該当の `override` 記録と合意内容を AI-DLC ステージの **Adversarial Reviewer** へ引き継ぐ。
+     4. AI-DLC のゲート再評価を実行し、`ledger-gate` が `pass: true` になったことを確認して次ステージへ進む。
+
+---
+
 ## 7. 将来の拡張性（構成案B：Node-First型への道筋）
 
 コアエンジン（`nodes/` ストア・失効計算・履歴ログ・`ledger ui`・`ledger context`）を、文書パーサー層（Markdown / AI-DLCアダプタ）から疎結合に分離しておく。
