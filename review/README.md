@@ -14,6 +14,7 @@
 |---|---|
 | [`01_owner_alignment_audit.md`](01_owner_alignment_audit.md) | **成果物1**: オーナーの発言・本質要求に対する照合レビュー。適切に作られている箇所と、Claudeの曲解・過剰設計・実装乖離の8項目を根拠付きで洗い出した。 |
 | [`02_target_architecture_advice.md`](02_target_architecture_advice.md) | **成果物2**: 俯瞰的視点からの最終構成案とアドバイス。5つの設計転換、最終構成の2案（宣言的Sidecar型 vs Node-First型）の比較、AI-DLCとの棲み分け、移行ロードマップ、既存ドキュメント整理方針。 |
+| [`03_brownfield_and_revision_strategy.md`](03_brownfield_and_revision_strategy.md) | **追加分析**: 失効ノードの修正動線（`revise` の迂回リスクと `replace + rebind` 統一案の検証）および過剰に複雑化した既存システムの AI-DLC 改修における機能性分析・拡張ロードマップ（D6〜D9）。 |
 
 ### 2. 再定義した仕様ドキュメント正本（`spec/`）
 
