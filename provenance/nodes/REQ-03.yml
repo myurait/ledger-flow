@@ -1,0 +1,27 @@
+id: REQ-03
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/00_vision_and_requirements.md
+  anchor: REQ-03
+parents:
+- id: OWNER-01
+  role: 前提
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+- id: ADR-0001
+  role: 前提
+  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+text: '機械的な失効判定と伝播
+
+  - R3.1 親ノードの本文改定、破棄、または再有効化によるハッシュ変化を検知し、直接の子ノードを `invalidated`（失効）として算出する。
+
+  - R3.2 直接の子ノードには、どの親がどのように変わったか（改定／破棄／親更新）と、記録時点の親本文・現在（または後継）の親本文の差分情報を提示する。
+
+  - R3.3 失効したノードの子孫ノードもすべて `invalidated` とする。孫以降には冗長な理由を重複記録しない（上位の失効から自明であるため）。
+
+  - R3.4 失効状態はノードファイルへ永続化せず、検査時に動的に算出する（ブランチマージ後の変更も自動的に検知する）。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

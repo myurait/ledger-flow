@@ -1,0 +1,24 @@
+id: DOM-03
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/01_domain_model.md
+  anchor: DOM-03
+parents:
+- id: REQ-01
+  role: 前提
+  hash: 3AQJ1gx4vfV2C0UqF9CtjPRSxcbnHSY7ae26GNZlJk4=
+- id: ADR-0001
+  role: 前提
+  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+text: "親子リンク（因果DAG）\n1つのノードは、直接参照・依拠する親ノードを**複数**持てる（有向非巡回グラフ：DAG）。\n\n各親リンクは次の3要素を持つ：\n\
+  - `parent_id`: 親ノードのID\n- `role`: リンクの役割（`対象` または `前提`）\n  - `対象`: 回答・承認が直接答えた質問や提案・仕様\n\
+  \  - `前提`: その記述・判断が成立するための前提条件となっている上位ノード\n- `parent_hash`: 紐付けまたは再有効化の時点で計算した親ノードのフィンガープリント\n\
+  \n### リンクの原則\n1. **明示指定のみ**: ツールは文書階層や時系列から親を自動推測しない。必ずエージェントまたは人間が直接の因果関係として指定したノードだけを親にする。\n\
+  2. **循環禁止**: 自身または自身の子孫を親に指定することはできない。\n3. **親の指定に個別承認は不要**: エージェントが仕様を起票・提案する時点で親は確定している。「親の指定がこれでよいか」だけを問う別個の承認フロー（旧設計の\
+  \ `parents_approved`）は持たない。\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

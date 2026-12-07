@@ -1,0 +1,34 @@
+id: ARCH-03
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/02_architecture_and_integration.md
+  anchor: ARCH-03
+parents:
+- id: REQ-04
+  role: 前提
+  hash: t4xV99WRa0rYIUjTbA94FNVp6VVh4mpS7fvnhr1Lcpo=
+- id: DOM-05
+  role: 前提
+  hash: rnFJCsvLMhs_V6DHdQLNalfsfO4qrsEM_0Ur6gzKuvk=
+- id: ADR-0004
+  role: 前提
+  hash: HisZQTuG1_b4ouzIVoNi6b4fhSiIoIbT1Ak7Xnp3CiY=
+- id: ADR-0005
+  role: 前提
+  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+text: "AI向け失効ガード（`ledger context`）とスコープ付きゲート\n「失効した仕様が正として使われてしまう」事故を防ぐため、3つの接点で防御を行う。\n\
+  \n### 4.1 執筆時（Writeフック / `ledger-write` センサー）：軽量通知のみ\n- 保存されたファイルに直接関係する失効ノードと新規提案のみを簡潔に返す（最大でも影響サマリー数行）。\n\
+  - 作業は止めない。関係のない未タグ警告を数百行返さない。\n\n### 4.2 ゲート時（`ledger-gate` センサー / `ledger check\
+  \ --strict`）：スコープ付き失効ガード\n- ステージ承認ゲートまたはマージ前チェックで、**未処理の `invalidated` ノードまたは `proposed`（未承認仮説）が残っている場合、デフォルトで不合格（blocking）**\
+  \ とする。\n- 並行改修時に他 Intent の未処理失効で巻き込みブロックされないよう、`--scope <doc|id-prefix>` で対象スコープを絞り込んでゲート判定できる。\n\
+  - 通過するには、人間が `ledger ui`（またはCLI）で再有効化・親付け替え・差し替え・破棄を確定する必要がある。\n\n### 4.3 読み込み時（`ledger\
+  \ context`）：AIへの安全な仕様コンテキスト供給\n- 後続ステージや新規セッション開始時に、`ledger context` を実行すると、次を構造化して出力する：\n\
+  \  1. **AI推奨と異なるユーザー確定判断（`overrides`）**: ユーザーが AI 推奨を意図的に覆した判断と確定メモ\n  2. **参照禁止リスト（`invalidated`\
+  \ / `discarded`）**: 文書に残っていても**正の仕様として扱ってはならない**ノード一覧と失効理由\n  3. **未承認仮説一覧（`proposed`）**:\
+  \ まだ確定していないAIの提案一覧\n  4. **有効仕様一覧（`active`）**: 参照してよい正の仕様とID\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

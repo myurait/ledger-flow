@@ -1,0 +1,25 @@
+id: OPS-02
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-02
+parents:
+- id: REQ-05
+  role: 前提
+  hash: 7EVrKlsKPvDYF8-JzPbijpHFwfkYB5HSlswUgHUzDew=
+- id: ARCH-03
+  role: 前提
+  hash: qr6gafc8IHkRRCitCxNIvV4wQvTquuCd0RxGztk_nFs=
+text: "AI推奨と異なる判断をユーザーが確定した場合の扱い\n仕様の最終決定権は常に人間にあり、AI推奨に反する選択も UI・CLI から確定できる。ただし、矛盾の性質によって後続の扱いを2層に分ける。\n\
+  \n1. **グラフ構造上の矛盾（機械的に遮断）**\n   - 破棄済み・失効中の親を残したまま子だけを再有効化したり、循環参照を作る付け替えは、UIの確定ボタンおよびAPI/CLIのバリデーションで遮断する。\n\
+  2. **意味的な矛盾（人間の判断を正として引き継ぎ、1往復だけ意図をすり合わせる）**\n   - **AI推奨=再有効化 → ユーザーが破棄**: 破棄したノードの子孫は即座に\
+  \ `parent_discarded` で連鎖失効し、下流の整理が終わるまでゲートは遮断されたままになる。破棄ノードは `ledger context` の参照禁止リストに入るため、AIが勝手に復活させることもない。\n\
+  \   - **AI推奨=破棄 → ユーザーが再有効化**: 人間の判断を正として `active` へ遷移させつつ、`provenance/log/` に `op:\
+  \ \"override\"`（AI推奨・ユーザー確定・メモ）を記録し、`ledger context` の「AI推奨と異なるユーザー確定判断」欄へ自動で掲出する。後続AIはこの判断を勝手に覆さず正として尊重したうえで、上位仕様との解釈に曖昧さが残る場合のみ、実装前に1度だけ意図を確認する（AI-DLC運用時はステージの\
+  \ Adversarial Reviewer が意味的整合性の第2の防波堤となる）。\n\n---"
+recorded_at: '2026-12-07T04:55:32Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

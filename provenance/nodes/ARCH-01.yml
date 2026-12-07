@@ -1,0 +1,37 @@
+id: ARCH-01
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/02_architecture_and_integration.md
+  anchor: ARCH-01
+parents:
+- id: ADR-0002
+  role: 前提
+  hash: bwe85gV_M0wg4KArT6VfMtj3xzZU_oS9NebyDnoOZYQ=
+- id: ADR-0005
+  role: 前提
+  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+text: "ストレージ設計（`provenance/`）\nDoorstopの `QA/`・`ST/` という人工的な2階層や未使用フィールドを廃止し、シンプルで人間にも読みやすい純粋なYAML形式にする。\n\
+  \n```text\n<repository>/\n└── provenance/\n    ├── config.yml                  #\
+  \ スキーマバージョン、対象文書パス、ベースラインコミット\n    ├── nodes/                      # 1ノード1ファイル\n\
+  \    │   ├── FR1.yml                 # AI-DLCの永続IDをそのまま使用した例\n    │   ├── SPEC-k7f3q9xa.yml\
+  \       # 汎用Markdownの仕様ノード例\n    │   └── QA-m4n8p2bc.yml         # 質問・回答ノード例\n \
+  \   ├── proposals/                  # AIが起票した失効復旧提案（ノード単位 <UID>.json でブランチ競合を抑止）\n\
+  \    ├── log/\n    │   └── <host>-<clone>.jsonl    # 追記専用ログ（クローンごとに分離しマージ衝突を防止）\n\
+  \    └── .clone-id                   # ローカル識別子（.gitignore対象）\n```\n\n### ノードYAMLの最小スキーマ例\n\
+  \n```yaml\nid: BR1.1\nkind: spec                      # question | answer | spec\n\
+  origin: 整理                    # 一次回答 | 承認 | 整理 | 補完 | 観測 | \"\"（導入前ベースライン）\nstatus:\
+  \ active                  # proposed | active | discarded\nlocation:\n  path: aidlc/spaces/main/intents/auth/construction/u1/functional-design/rules.md\n\
+  \  anchor: BR1.1                 # 見出し・ID・タグ等の位置識別子\nparents:\n  - id: QA-m4n8p2bc\n\
+  \    role: 前提                  # 対象 | 前提\n    hash: \"9TcFUzsQ...\"         # 紐付け・再有効化時点の親フィンガープリント\n\
+  text: |\n  検索の単位は投稿グループとし、グループIDごとに一意のキーを持つ。\nrecorded_at: \"2026-12-05T10:34:09Z\"\
+  \nverbatim_ref: \"\"                # answerの場合、監査ログ行や決定記録などの参照\nreplaced_by: []\
+  \                 # discardedの場合、後継ノードIDの配列（Split対応）\n```\n\n### Git運用との親和性\n- 1ノード1ファイル＋ノード単位\
+  \ `proposals/<UID>.json`＋クローン別JSONLログにより、複数ブランチ・worktreeでの並行編集でもマージコンフリクトが起きにくい。\n\
+  - `.gitattributes` に `provenance/** linguist-generated=true` を設定し、PR差分での可読性を保つ。\n\
+  - 検査・表示・コンテキスト生成コマンドはファイルを一切変更しない（リードオンリー）。\n\n---"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

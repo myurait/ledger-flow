@@ -1,0 +1,43 @@
+id: OPS-04
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-04
+parents:
+- id: REQ-06
+  role: 前提
+  hash: M655L5n2a0xsfX5SWWyVj8aRGxVAweHijsgrO6b0gRE=
+- id: DOM-02
+  role: 前提
+  hash: CO5hpQbautcKkB-OC3aZJBiz0vxkup_I1e_06N9dbYM=
+- id: ARCH-03
+  role: 前提
+  hash: qr6gafc8IHkRRCitCxNIvV4wQvTquuCd0RxGztk_nFs=
+text: '既存・複雑システムへの段階導入とスコープ境界
+
+  過剰に複雑化した既存システム（PDAやレガシー改修等）へは、全過去文書を丸ごと仕様化しようとせず、**今回の改修 Intent の変更境界＋Reverse Engineering
+  で特定した関連制約だけ**を対象に次の3段階で導入する。
+
+
+  | 段階 | やること | リポジトリへの影響 |
+
+  |---|---|---|
+
+  | **Stage 0: 観測（Dry-run）** | 既存のAI-DLC記録や主要な判断記録からローカルにグラフを生成し、`ledger ui` で可視化してみる
+  | 差分なし |
+
+  | **Stage 1: 改修境界からの運用開始** | `ledger init` と `ledger baseline set` を実行し、Reverse
+  Engineering で特定した既存制約を `origin=観測` として登録し、**今回の改修 Intent で書く・変える仕様項目から**親子リンク管理を開始する。ゲートは
+  `--scope` で当該 Intent のみを対象にする | `provenance/` と設定ファイルのみ |
+
+  | **Stage 2: 肥大仕様の段階的分割** | 影響範囲（Blast Radius）が大きい中核仕様から `replace` で責務分割（Split）し、子仕様を
+  `rebind` で再配線する | 対象仕様へのID・メタデータ追加 |
+
+
+  ---'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

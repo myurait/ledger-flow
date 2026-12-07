@@ -1,0 +1,25 @@
+id: REQ-01
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/00_vision_and_requirements.md
+  anchor: REQ-01
+parents:
+- id: OWNER-02
+  role: 前提
+  hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
+- id: ADR-0003
+  role: 前提
+  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+text: '仕様・決定ノードの因果管理
+
+  - R1.1 定義文書（要件・仕様・設計書・作業計画書）内の仕様・決定項目、および質問・回答をノードとして記録できる。
+
+  - R1.2 各ノードは、直接参照・依拠する1つ以上の親ノード（役割: `対象` または `前提`）を持てる（DAG構造、循環禁止）。
+
+  - R1.3 親を持たない新仕様およびAIの補完は、`proposed` 状態として検出し、ユーザーへの提案・承認を促す。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

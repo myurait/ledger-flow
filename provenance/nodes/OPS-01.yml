@@ -1,0 +1,32 @@
+id: OPS-01
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-01
+parents:
+- id: DOM-06
+  role: 前提
+  hash: vVNp1ATYxUKC7r8Vq-sXcA2fBVrF6YYFLcI_VQwEMB4=
+- id: ARCH-04
+  role: 前提
+  hash: SfeEnBdZ5KugcDNsgF9SXXMq6k3nodnzJLFO6uodcBc=
+text: "日常の開発ワークフローと巻き戻り復旧手順\n### 1.1 新規仕様・設計の策定\n1. **ユーザー要件・回答・観測事実の記録**: ユーザーの初期指示や質問回答を\
+  \ `answer` ノード（`一次回答` / `承認`）として、既存コード調査で得た制約を `origin=観測` ノードとして取り込む。\n2. **AIによる仕様記述**:\
+  \ AIは前提となるノードIDを参照しながら、仕様項目を宣言的記法（またはAI-DLCの既存ID構造）で記述する。\n   - 明確な前提ノードに基づく整理記述は\
+  \ `origin=整理`（起票時点で `active`）。\n   - 前提に無い仮説やAIの補完は `origin=補完`（`proposed`）。親を記述できない新仕様（`観測`\
+  \ を除く）も必ず `proposed` とする。\n3. **同期と確認**: `ledger sync` を実行し、`proposed`（未承認仮説・親なし仕様）がある場合は\
+  \ `ledger ui` でユーザーに提案し、承認を得て `active` に昇格させる。\n\n### 1.2 上位仕様の改定・巻き戻り発生時\n1. **上位ノードの改定・差し替え**:\
+  \ 要件や上位設計・観測事実を改定する（意味変更・分割を伴う場合は `replace` で後継仕様を作成し旧ノードを破棄する）。\n2. **機械的な失効検知**:\
+  \ `ledger sync` / `ledger check` が走り、直接の子（理由＋差分付き）と下位の全子孫が `invalidated` として検出される。\n\
+  3. **AI主導の影響分析と復旧提案**: AIは失効ノード一覧を確認し、ノード単位の提案ファイル（`provenance/proposals/<UID>.json`）へ以下を登録する：\n\
+  \   - **再有効化**: 改定後の上位前提のもとでも無修正で成立するノード\n   - **差し替え（`replace`）**: 内容を変更・分割して後継ノードへ移行すべきノード（`--suggested-text`\
+  \ 付き）\n   - **親付け替え（`rebind`）**: 旧親は破棄されたが、後継ノードの下で成立するノード\n   - **破棄（`discard`）**:\
+  \ 前提が崩壊し、仕様として維持できないノード\n4. **人間による確定**: オーナーが `ledger ui` を開き、グラフ・差分（旧親 vs 後継を含む）・AI提案を確認して確定する。差し替えを実行した場合は、後継ノードとの差分を確認しながら子ノードを\
+  \ 1 件ずつ付け替えまたは破棄する。\n5. **下流工程の再開**: 対象スコープの失効ノードが解消されゲートを通過した状態で、`ledger context`\
+  \ を用いて最新の正の仕様のみをAIに渡し、後続設計・実装を進める。"
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

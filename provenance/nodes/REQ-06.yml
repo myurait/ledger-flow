@@ -1,0 +1,25 @@
+id: REQ-06
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/00_vision_and_requirements.md
+  anchor: REQ-06
+parents:
+- id: ADR-0003
+  role: 前提
+  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+- id: ADR-0005
+  role: 前提
+  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+text: '既存環境・複雑システム改修との統合
+
+  - R6.1 AI-DLCを利用するプロジェクトでは、既存ID（`FR` / `NFR` / `AC` / `BR`）、`traceability.json`、質問ファイル、監査ログを取り込み、二重ID管理を行わずに統合できる。
+
+  - R6.2 AI-DLCを使わないプロジェクト（PDA等）でも、汎用MarkdownとCLI／ローカルUIで同じコア機能を利用できる。
+
+  - R6.3 既存・複雑システムの段階導入（ベースライン化、Reverse Engineering 由来の `観測` ノード、Intent 単位のスコープ付きゲート）をサポートする。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

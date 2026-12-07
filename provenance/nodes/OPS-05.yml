@@ -1,0 +1,51 @@
+id: OPS-05
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-05
+parents:
+- id: OWNER-05
+  role: 前提
+  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+text: '本リポジトリのドキュメント管理とガバナンス規約
+
+  旧設計文書（`design/10`〜`20`）で起きた「333KBの肥大化・同一内容の3重4重重複・パッチ当てによる乖離・不自然な文体」を再発させないため、本リポジトリでは
+  Single Source of Truth（単一正本）と責務分離を徹底する。
+
+
+  | ディレクトリ / ファイル | 責務（ここに書くこと） | 書いてはいけないこと |
+
+  |---|---|---|
+
+  | `spec/00_vision_and_requirements.md` | 課題、ミッション、原則、用語、機能要件、非目標 | 実装詳細、CLI引数、テスト進捗
+  |
+
+  | `spec/01_domain_model.md` | ノード構造、出所、リンク、状態遷移、失効計算ルール | ファイルフォーマット詳細、外部ツール接続手順
+  |
+
+  | `spec/02_architecture_and_integration.md` | ストレージ、同期方式、UI、ガード、AI-DLC統合設計 | 要件の繰り返し、過去の試作履歴
+  |
+
+  | `spec/03_operations_and_governance.md` | 運用フロー、AIルール、導入手順、文書管理規約 | コード内部のアルゴリズム詳細
+  |
+
+  | `spec/adr/NNNN-*.md` | 重要な設計変更・トレードオフの判断理由（追記専用） | 現行仕様の全文コピー |
+
+  | `archive/` | 過去の調査資料・試作検証ログ・旧バージョンの記録 | 現行仕様の正本記述 |
+
+
+  ### 執筆と更新のルール
+
+  1. **自然な日本語と標準技術用語を使う**: 無理な和語言い換えを避け、エンジニアが自然に読める標準用語を用いる。
+
+  2. **設計変更はADR＋正本更新を1セットにする**: 古い記述にパッチ文を継ぎ足さず正本を書き換え、大きな方針転換は `spec/adr/` に残す。
+
+  3. **仕様と実装の乖離を放置しない**: 不要な外部依存や未実装機能を「採用済み」として設計書に残さない。
+
+  4. **検証記録はテストコードで担保し、手動確認のみ簡潔に残す**: 自動テストで担保できる仕様を長大なMarkdown表へ二重転記しない。'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

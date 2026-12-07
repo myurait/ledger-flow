@@ -1,0 +1,36 @@
+id: ARCH-05
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/02_architecture_and_integration.md
+  anchor: ARCH-05
+parents:
+- id: REQ-06
+  role: 前提
+  hash: M655L5n2a0xsfX5SWWyVj8aRGxVAweHijsgrO6b0gRE=
+- id: ARCH-02
+  role: 前提
+  hash: zOejaZ8n-5APNN_pBZ7YDOnE4NP7Ztn8bYFo2EaOotg=
+- id: ARCH-03
+  role: 前提
+  hash: qr6gafc8IHkRRCitCxNIvV4wQvTquuCd0RxGztk_nFs=
+text: 'AI-DLCプラグインのスリム化統合
+
+  AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で簡素化する。
+
+
+  1. **ワーカーの重複排除**: `write` と `gate` でワーカー実装を重複させず、単一センサー `aidlc-sensor-ledger.ts`
+  でモード引数（`--mode write|gate`）により責務を分ける。
+
+  2. **ステージ適用範囲の適正化**: 仕様・設計・計画を扱うステージ（ideation / inception / constructionの設計系）を主対象とし、単なるデプロイ実行やビルド実行ステージに無意味な定型プロンプトを一律注入しない。
+
+  3. **`ledger aidlc check` 1回の呼び出しに統合**: センサー起動ごとに複数プロセスを立ち上げるのではなく、`ledger aidlc
+  check --record <dir> --mode <write|gate>` の1コマンド内で同期・検査・JSON出力を完結させる。
+
+
+  ---'
+recorded_at: '2026-12-07T04:55:19Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false
