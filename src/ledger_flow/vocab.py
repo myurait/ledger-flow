@@ -1,9 +1,13 @@
-# 出所（origin）の4区分
+# 出所（origin）の5区分（一次回答 / 整理 / 補完 / 承認 / 観測）
 PRIMARY = "一次回答"
 ORGANIZED = "整理"
 SUPPLEMENT = "補完"
 APPROVAL = "承認"
-ORIGINS = (PRIMARY, ORGANIZED, SUPPLEMENT, APPROVAL)
+OBSERVED = "観測"
+ORIGINS = (PRIMARY, ORGANIZED, SUPPLEMENT, APPROVAL, OBSERVED)
+
+# AI復旧提案アクション
+ACTION_REPLACE = "差し替え"
 
 # ノード種別（kind）
 KIND_QUESTION = "question"

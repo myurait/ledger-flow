@@ -74,7 +74,7 @@ def build_ui_state(prov):
                     "origin": p.origin if p else "",
                     "status": effective_status(p, invalidated) if p else "missing",
                     "text": prov.body_of(p) if p else "",
-                    "replaced_by": p.replaced_by if p else "",
+                    "replaced_by": list(p.replaced_by) if p else [],
                 }
             )
         entry = {
@@ -97,12 +97,17 @@ def build_ui_state(prov):
         }
         if node.status == STATUS_DISCARDED:
             drow = discards.get(node.id, {})
-            repl = node.replaced_by
+            repls = list(node.replaced_by)
             entry["discard"] = {
                 "reason": drow.get("reason", ""),
                 "at": drow.get("ts", ""),
-                "replaced_by": repl,
-                "replaced_text": prov.body_of(nodes[repl]) if repl in nodes else "",
+                "replaced_by": repls,
+                "replacements": [
+                    {"uid": rid, "text": prov.body_of(nodes[rid])}
+                    for rid in repls
+                    if rid in nodes
+                ],
+                "replaced_text": prov.body_of(nodes[repls[0]]) if repls and repls[0] in nodes else "",
             }
         ui_nodes.append(entry)
 
@@ -133,11 +138,17 @@ def build_ui_state(prov):
     }
 
 
-_AI_ACTION_MAP = {"承認": "approve", "再有効化": "revalidate", "親付け替え": "rebind", "破棄": "discard"}
+_AI_ACTION_MAP = {
+    "承認": "approve",
+    "再有効化": "revalidate",
+    "親付け替え": "rebind",
+    "差し替え": "replace",
+    "破棄": "discard",
+}
 
 
 def apply_ui_actions(prov, actions):
-    """Web UI から送信された一連の確定操作（approve / revalidate / rebind / discard）を順次適用する。"""
+    """Web UI から送信された一連の確定操作（approve / revalidate / rebind / replace / discard）を順次適用する。"""
     if not isinstance(actions, list) or not actions:
         raise LedgerError("確定する操作が空です")
 
@@ -145,6 +156,7 @@ def apply_ui_actions(prov, actions):
     # 上位から安全に処理するため、種別ごとに適切な順序で実行
     approves = [a for a in actions if a.get("action") == "approve"]
     revalidates = [a for a in actions if a.get("action") == "revalidate"]
+    replaces = [a for a in actions if a.get("action") == "replace"]
     rebinds = [a for a in actions if a.get("action") == "rebind"]
     discards = [a for a in actions if a.get("action") == "discard"]
 
@@ -161,6 +173,28 @@ def apply_ui_actions(prov, actions):
             actor="human",
         )
         applied.extend({"uid": uid, "action": "revalidate"} for uid in ordered)
+
+    for item in replaces:
+        uid = item["uid"]
+        new_items = item.get("new_items")
+        if not new_items:
+            new_items = [
+                {
+                    "uid": item.get("new_uid") or None,
+                    "text": item.get("text") or "",
+                    "parents": item.get("parents") or [],
+                }
+            ]
+        res = records.replace(
+            prov,
+            uid,
+            new_items,
+            reason=item.get("reason") or "Web UI で後継案へ差し替え",
+            ref="ledger-ui",
+            actor="human",
+            write_markdown=item.get("write_markdown", True),
+        )
+        applied.append({"uid": uid, "action": "replace", "created": res["created"]})
 
     for item in rebinds:
         uid = item["uid"]
@@ -193,7 +227,7 @@ def apply_ui_actions(prov, actions):
             [uid],
             reason=item.get("reason") or "Web UI で破棄",
             ref="ledger-ui",
-            replaced_by=item.get("replaced_by", ""),
+            replaced_by=item.get("replaced_by") or (),
             actor="human",
         )
         applied.append({"uid": uid, "action": "discard"})

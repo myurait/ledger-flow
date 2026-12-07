@@ -121,7 +121,9 @@ def format_context_markdown(data):
         lines.append("## 参照禁止：破棄済みノード")
         lines.append("")
         for item in data["discarded"]:
-            repl = f" → 後継: `{item['replaced_by']}`" if item["replaced_by"] else ""
+            raw_repl = item.get("replaced_by") or []
+            repl_str = ", ".join(raw_repl) if isinstance(raw_repl, list) else str(raw_repl)
+            repl = f" → 後継: `{repl_str}`" if repl_str else ""
             lines.append(f"- ~~**{item['id']}**~~{repl}: {one_line(item['text'])}")
         lines.append("")
 

@@ -32,6 +32,8 @@ def sync_documents(prov, paths=()):
     pending_items = []
     for path, text in texts.items():
         for item in parse_spec_items(text):
+            if item.status == STATUS_DISCARDED:
+                continue
             pending_items.append((path, item))
 
     # 既存ノードの本文更新、および新規ノードの登録（トポロジカル順に解決）

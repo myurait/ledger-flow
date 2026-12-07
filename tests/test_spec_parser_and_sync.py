@@ -61,3 +61,15 @@ def test_sync_detects_updates_and_removed_anchors_without_prose_noise(init_repo,
     doc.write_text("# 設計書\n\n説明だけになった。\n", encoding="utf-8")
     chk2 = parse_json(run_ledger(init_repo, "check", "--json"))
     assert any(r["kind"] == "文書から削除された仕様" and r["uid"] == "SPEC-1" for r in chk2["reports"])
+
+
+def test_parser_extracts_nested_heading_spec_items():
+    md = (
+        "## [OPS-01] 親セクション\n<!-- ledger: origin=整理 parents=REQ-1 -->\n親の本文。\n\n"
+        "### [OPS-02] 子セクション\n<!-- ledger: origin=整理 parents=OPS-01 -->\n子の本文。\n"
+    )
+    items = parse_spec_items(md)
+    assert [i.id for i in items] == ["OPS-01", "OPS-02"]
+    assert "子の本文" not in items[0].body
+    assert "子の本文" in items[1].body
+

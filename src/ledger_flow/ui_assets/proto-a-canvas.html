@@ -139,6 +139,11 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .act-btn[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
 .rebind-inline{display:flex;align-items:center;gap:8px;font-size:12px;background:var(--bg);padding:6px 9px;border-radius:7px;border:1px solid var(--line)}
 .rebind-inline select{flex:1;font:inherit;font-size:12.5px;padding:4px 7px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.replace-draft{display:flex;flex-direction:column;gap:6px;background:var(--bg);padding:8px 10px;border-radius:7px;border:1px solid color-mix(in srgb,var(--blue) 45%,var(--line));font-size:12px}
+.replace-draft-row{display:flex;align-items:center;gap:8px}
+.replace-draft input{flex:1;font:12px/1.4 "IBM Plex Mono",monospace;padding:4px 7px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.replace-draft textarea{width:100%;min-height:76px;resize:vertical;font:12.5px/1.55 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;padding:6px 8px;border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--on);border-color:var(--ink)}
 .override-note{font-size:12px;line-height:1.5;color:var(--proposed);background:var(--proposed-bg);border:1px solid color-mix(in srgb,var(--proposed) 35%,transparent);border-radius:7px;padding:6px 10px}
 .d-subtabs{display:flex;gap:2px;padding:0 16px;background:var(--bg);border-top:1px solid var(--line)}
 .d-subtabs button{font:inherit;font-size:12px;font-weight:500;padding:7px 11px 6px;border:0;border-bottom:2px solid transparent;background:none;color:var(--sub);cursor:pointer}
@@ -259,6 +264,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
   <div class="toolbar">
     <div class="tabs" id="laneTabs" role="tablist"></div>
     <div class="tool-right">
+      <button class="btn" id="clusterBtn" aria-pressed="false">失効クラスタのみ</button>
       <input class="search" id="searchInput" type="search" placeholder="ID・本文を検索">
       <div class="zoom-grp">
         <button id="zoomOut" title="縮小">−</button>
@@ -303,9 +309,9 @@ const SAMPLE_STATE = {
     { uid:"BR1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索結果のページネーションは投稿ID（post_id）の昇順カーソルで行う。\n1ページあたりの既定件数は20件、最大100件とする。", path:"docs/rules.md", line:10, recorded_at:"2026-12-02T11:00:00Z", parents:[{uid:"A5",role:"前提"}], children:["PLAN-01"], mark:{uid:"BR1.1",direct:false,reasons:[]}, proposal:{action:"破棄",text:"上位のA5が破棄対象のため、post_id基準のページネーションルールは破棄し、group_id基準で再設計すべきです。"}, journal:[{ts:"2026-12-02T11:00:00Z",op:"sync",actor:"tool",reason:""}] },
     { uid:"PLAN-01", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"postsテーブルにカーソル用複合インデックス (created_at, post_id) を追加するマイグレーションを作成する。", path:"docs/plan.md", line:8, recorded_at:"2026-12-03T09:00:00Z", parents:[{uid:"BR1.1",role:"前提"}], children:[], mark:{uid:"PLAN-01",direct:false,reasons:[]}, proposal:{action:"破棄",text:"BR1.1の破棄に伴い不要になります。グループテーブル向けのインデックス設計へ差し替えます。"}, journal:[{ts:"2026-12-03T09:00:00Z",op:"sync",actor:"tool",reason:""}] },
     { uid:"PLAN-02", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索APIのP95レイテンシ500msを検証する負荷テストシナリオをCIパイプラインに組み込む。", path:"docs/plan.md", line:15, recorded_at:"2026-12-03T09:10:00Z", parents:[{uid:"AC1.1",role:"前提"}], children:[], mark:{uid:"PLAN-02",direct:false,reasons:[]}, proposal:{action:"再有効化",text:"親のAC1.1が再有効化されれば、負荷テスト計画もそのまま維持できます。"}, journal:[{ts:"2026-12-03T09:10:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-key-seq", kind:"spec", origin:"整理", status:"discarded", effective_status:"discarded", text:"投稿キーはDBの自動採番連番（BIGINT）とする。", path:"docs/rules.md", line:24, recorded_at:"2026-12-02T11:30:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:["SPEC-idx-key"], mark:null, proposal:null, discard:{reason:"分散書き込み時の衝突回避およびURL推測防止のためUUIDv7へ変更",at:"2026-12-04T16:00:00Z",replaced_by:"SPEC-key-uuid",replaced_text:"投稿およびグループの主キーは時系列ソート可能なUUIDv7とする。"}, journal:[{ts:"2026-12-04T16:00:00Z",op:"discard",actor:"human",reason:"UUIDv7へ変更"}] },
+    { uid:"SPEC-key-seq", kind:"spec", origin:"整理", status:"discarded", effective_status:"discarded", text:"投稿キーはDBの自動採番連番（BIGINT）とする。", path:"docs/rules.md", line:24, recorded_at:"2026-12-02T11:30:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:["SPEC-idx-key"], mark:null, proposal:null, discard:{reason:"分散書き込み時の衝突回避およびURL推測防止のためUUIDv7へ変更",at:"2026-12-04T16:00:00Z",replaced_by:["SPEC-key-uuid"],replaced_text:"投稿およびグループの主キーは時系列ソート可能なUUIDv7とする。"}, journal:[{ts:"2026-12-04T16:00:00Z",op:"discard",actor:"human",reason:"UUIDv7へ変更"}] },
     { uid:"SPEC-key-uuid", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"投稿およびグループの主キーは時系列ソート可能なUUIDv7とする。\nDB格納時は16バイトのBINARY(16)またはネイティブUUID型を使用する。", path:"docs/rules.md", line:28, recorded_at:"2026-12-04T16:00:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:[], mark:null, proposal:null, journal:[{ts:"2026-12-04T16:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-idx-key", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"外部公開APIのURLパス（/api/v1/threads/{id}）には主キーをそのまま使用する。\n別途の公開用短縮IDマッピングテーブルは持たない。", path:"docs/rules.md", line:34, recorded_at:"2026-12-02T12:00:00Z", parents:[{uid:"SPEC-key-seq",role:"前提"}], children:[], mark:{uid:"SPEC-idx-key",direct:true,reasons:[{parent:"SPEC-key-seq",role:"前提",cause:"parent_discarded",cause_label:"親の破棄",recorded_text:"投稿キーはDBの自動採番連番（BIGINT）とする。",current_text:"投稿キーはDBの自動採番連番（BIGINT）とする。（破棄済み → 後継: SPEC-key-uuid）"}]}, proposal:{action:"親付け替え",suggested_parents:["SPEC-key-uuid"],text:"旧親 SPEC-key-seq は破棄され SPEC-key-uuid に置き換わりました。UUIDv7なら主キーをURLに使っても推測されにくいため、親を SPEC-key-uuid へ付け替えて維持できます。"}, journal:[{ts:"2026-12-02T12:00:00Z",op:"sync",actor:"tool",reason:""}] },
+    { uid:"SPEC-idx-key", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"外部公開APIのURLパス（/api/v1/threads/{id}）には主キーをそのまま使用する。\n別途の公開用短縮IDマッピングテーブルは持たない。", path:"docs/rules.md", line:34, recorded_at:"2026-12-02T12:00:00Z", parents:[{uid:"SPEC-key-seq",role:"前提"}], children:[], mark:{uid:"SPEC-idx-key",direct:true,reasons:[{parent:"SPEC-key-seq",role:"前提",cause:"parent_discarded",cause_label:"親の破棄",recorded_text:"投稿キーはDBの自動採番連番（BIGINT）とする。",current_text:"投稿キーはDBの自動採番連番（BIGINT）とする。",replaced_by:["SPEC-key-uuid"],replacement_texts:{"SPEC-key-uuid":"投稿およびグループの主キーは時系列ソート可能なUUIDv7とする。\nDB格納時は16バイトのBINARY(16)またはネイティブUUID型を使用する。"}}]}, proposal:{action:"親付け替え",suggested_parents:["SPEC-key-uuid"],text:"旧親 SPEC-key-seq は破棄され SPEC-key-uuid に置き換わりました。UUIDv7なら主キーをURLに使っても推測されにくいため、親を SPEC-key-uuid へ付け替えて維持できます。"}, journal:[{ts:"2026-12-02T12:00:00Z",op:"sync",actor:"tool",reason:""}] },
     { uid:"SPEC-batch-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索インデックスの再構築バッチは毎日午前3時（JST）に自動実行する。\n実行中は旧インデックスで検索を継続し、完了後にエイリアスを切り替える。", path:"docs/plan.md", line:22, recorded_at:"2026-12-05T11:00:00Z", parents:[], children:[], mark:null, proposal:{action:"承認",text:"ユーザー発言に無い運用要件をAIが仮置きしました。午前3時（JST）の無停止切替で問題ないか確認・承認してください。"}, journal:[{ts:"2026-12-05T11:00:00Z",op:"sync",actor:"tool",reason:""}] },
     { uid:"SPEC-rate-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索APIのレート制限は1ユーザーあたり60リクエスト/分（バースト最大10件）とする。", path:"docs/requirements.md", line:30, recorded_at:"2026-12-05T11:05:00Z", parents:[{uid:"FR1",role:"前提"}], children:[], mark:null, proposal:{action:"承認",text:"負荷保護のためAIが暫定のレート制限値を補完しました。仕様として採用するか承認してください。"}, journal:[{ts:"2026-12-05T11:05:00Z",op:"sync",actor:"tool",reason:""}] }
   ],
@@ -328,17 +334,17 @@ const LANES = [
 ];
 const ST_LABEL = { active:"有効", proposed:"提案中", invalidated:"失効", discarded:"破棄" };
 const ST_COL = { active:"--active", proposed:"--proposed", invalidated:"--invalidated", discarded:"--discarded" };
-const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", discard:"破棄" };
-const AI_TO_ACT = { "承認":"approve", "再有効化":"revalidate", "親付け替え":"rebind", "破棄":"discard" };
+const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", replace:"差し替え", discard:"破棄" };
+const AI_TO_ACT = { "承認":"approve", "再有効化":"revalidate", "親付け替え":"rebind", "差し替え":"replace", "破棄":"discard" };
 
 let useSample = !IS_SERVER;
 let state = structuredClone(SAMPLE_STATE);
 let U = {};
-let lane = "all", query = "", focus = null;
+let lane = "all", query = "", focus = null, clusterOnly = false;
 let drawerTab = "detail"; // "detail" | "docflow" | "context"
 let diffMode = "split";   // "split" | "unified"
 let activeDocPath = "";
-let selections = {};      // { uid: { action, parents?: [] } }
+let selections = {};      // { uid: { action, parents?: [], new_uid?: "", text?: "" } }
 let previewMode = false;  // 2-step AI preview mode
 let previewView = "after";// "after" | "before"
 let previewTableOpen = false;
@@ -349,6 +355,7 @@ let drawerWidth = 550;
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clip = (t, n = 50) => { const s = String(t ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n) + "…" : s; };
+const replList = v => Array.isArray(v) ? v.filter(Boolean) : (v ? [v] : []);
 
 function toast(msg) {
   const el = $("#toast"); el.textContent = msg; el.classList.add("show");
@@ -360,7 +367,15 @@ function rebuildIndex() { U = Object.fromEntries(state.nodes.map(n => [n.uid, n]
 function defaultRebindTarget(n) {
   const dp = (n.parents || []).filter(p => U[p.uid]?.effective_status === "discarded");
   const active = state.nodes.filter(x => x.uid !== n.uid && x.effective_status === "active");
-  return n.proposal?.suggested_parents?.[0] || dp.map(p => U[p.uid]?.discard?.replaced_by).find(Boolean) || active[0]?.uid || "";
+  const fromDiscard = dp.flatMap(p => replList(U[p.uid]?.discard?.replaced_by)).find(rid => U[rid]?.effective_status === "active");
+  return n.proposal?.suggested_parents?.[0] || fromDiscard || active[0]?.uid || "";
+}
+
+function defaultReplaceUid(n) {
+  if (n.proposal?.suggested_uid && !U[n.proposal.suggested_uid]) return n.proposal.suggested_uid;
+  let k = 2;
+  while (U[`${n.uid}-v${k}`]) k++;
+  return `${n.uid}-v${k}`;
 }
 
 // Compute projected node states & edges for 2-step Preview Mode
@@ -375,7 +390,7 @@ function computePreviewProjection() {
       changed = true;
       if (sel.action === "approve" || sel.action === "revalidate") nextStatus = "active";
       else if (sel.action === "rebind") { nextStatus = "active"; nextParents = sel.parents?.length ? sel.parents : [defaultRebindTarget(n)].filter(Boolean); }
-      else if (sel.action === "discard") nextStatus = "discarded";
+      else if (sel.action === "discard" || sel.action === "replace") nextStatus = "discarded";
     }
     proj[n.uid] = { before: n.effective_status, after: nextStatus, action: sel?.action || null, nextParents, oldParents: n.parents.map(p => p.uid), changed };
   }
@@ -418,10 +433,18 @@ function alignLines(oldStr, newStr) {
 }
 
 function renderGitHubDiff(reason) {
-  const rows = alignLines(reason.recorded_text || "", reason.current_text || "");
+  const replIds = replList(reason.replaced_by);
+  const firstRepl = replIds[0];
+  const replText = firstRepl && (reason.replacement_texts?.[firstRepl] || U[firstRepl]?.text);
+  const isReplDiff = reason.cause === "parent_discarded" && Boolean(replText);
+  const leftText = reason.recorded_text || "";
+  const rightText = isReplDiff ? replText : (reason.current_text || "");
+  const leftHead = isReplDiff ? `旧親 ${reason.parent}` : "記録時点の親本文";
+  const rightHead = isReplDiff ? `後継 ${firstRepl}` : "現在の親本文";
+  const rows = alignLines(leftText, rightText);
   let tableHtml = "";
   if (diffMode === "split") {
-    tableHtml = `<div class="gh-subhead"><div>記録時点の親本文</div><div>現在の親本文</div></div><table class="diff-table"><tbody>` +
+    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div><table class="diff-table"><tbody>` +
       rows.map(r => {
         if (r.type === "eq") {
           return `<tr><td class="ln">${r.lnA}</td><td class="sg"> </td><td class="mid-sep">${esc(r.a)}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.b)}</td></tr>`;
@@ -449,9 +472,12 @@ function renderGitHubDiff(reason) {
       return [`<tr><td class="ln add-ln"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`];
     }).join("") + `</tbody></table>`;
   }
+  const titleSpan = isReplDiff
+    ? `<span>${esc(reason.parent)} → ${esc(replIds.join(", "))}</span>`
+    : `<span>${esc(reason.parent)}</span>`;
   return `<div class="gh-diff">
     <div class="gh-diff-head">
-      <div class="gh-diff-title"><span>${esc(reason.parent)}</span><span style="color:var(--sub);font-weight:500">${esc(reason.role)}</span><span class="gh-cause">${esc(reason.cause_label)}</span></div>
+      <div class="gh-diff-title">${titleSpan}<span style="color:var(--sub);font-weight:500">${esc(reason.role)}</span><span class="gh-cause">${esc(reason.cause_label)}</span></div>
       <div class="diff-mode">
         <button data-diffmode="split" aria-pressed="${diffMode === "split"}">Split</button>
         <button data-diffmode="unified" aria-pressed="${diffMode === "unified"}">Unified</button>
@@ -467,29 +493,47 @@ function causalChain(id) {
   const up = [id], down = [id];
   while (up.length) { const cur = up.pop(); (U[cur]?.parents || []).forEach(p => { if (U[p.uid] && !set.has(p.uid)) { set.add(p.uid); up.push(p.uid); } }); }
   while (down.length) { const cur = down.pop(); (U[cur]?.children || []).forEach(c => { if (U[c] && !set.has(c)) { set.add(c); down.push(c); } }); }
-  // Also include rebind preview parent if selected
   if (selections[id]?.action === "rebind") (selections[id].parents || []).forEach(pid => { if (U[pid]) set.add(pid); });
   return set;
 }
 
-function layout() {
+function visibleNodes() {
+  if (!clusterOnly) return state.nodes;
+  const seeds = state.nodes.filter(n => n.effective_status === "invalidated" || n.effective_status === "proposed");
+  if (!seeds.length) return state.nodes;
+  const set = new Set();
+  for (const s of seeds) {
+    set.add(s.uid);
+    (s.parents || []).forEach(p => {
+      if (U[p.uid]) {
+        set.add(p.uid);
+        replList(U[p.uid].discard?.replaced_by).forEach(rid => { if (U[rid]) set.add(rid); });
+      }
+    });
+    (s.children || []).forEach(cid => { if (U[cid]) set.add(cid); });
+  }
+  return state.nodes.filter(n => set.has(n.uid));
+}
+
+function layout(nodes) {
   const NW = 242, NH = 94, GX = 72, GY = 18, PAD = 28;
+  const inSet = new Set(nodes.map(n => n.uid));
   const depth = {}, seen = new Set();
   const getD = id => {
     if (id in depth) return depth[id];
     if (seen.has(id)) return 0;
     seen.add(id);
-    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => U[x]);
+    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => inSet.has(x));
     depth[id] = ps.length ? 1 + Math.max(...ps.map(getD)) : 0;
     return depth[id];
   };
-  state.nodes.forEach(n => getD(n.uid));
+  nodes.forEach(n => getD(n.uid));
   const cols = [];
-  state.nodes.forEach(n => { (cols[depth[n.uid]] = cols[depth[n.uid]] || []).push(n); });
+  nodes.forEach(n => { (cols[depth[n.uid]] = cols[depth[n.uid]] || []).push(n); });
   cols.forEach(c => c.sort((a, b) => (a.path || "~").localeCompare(b.path || "~") || a.uid.localeCompare(b.uid)));
   const idx = {}; const put = () => cols.forEach(c => c.forEach((n, i) => idx[n.uid] = i)); put();
   for (let p = 0; p < 4; p++) for (let k = 1; k < cols.length; k++) {
-    const bc = n => { const ps = n.parents.filter(x => U[x.uid] && depth[x.uid] < k); return ps.length ? ps.reduce((s, x) => s + idx[x.uid], 0) / ps.length : idx[n.uid]; };
+    const bc = n => { const ps = n.parents.filter(x => inSet.has(x.uid) && depth[x.uid] < k); return ps.length ? ps.reduce((s, x) => s + idx[x.uid], 0) / ps.length : idx[n.uid]; };
     cols[k].sort((a, b) => bc(a) - bc(b)); put();
   }
   const tall = Math.max(1, ...cols.map(c => c.length));
@@ -504,7 +548,7 @@ function applyTransform() {
 
 function fitView() {
   const wrap = $("#canvasWrap");
-  const s = Math.min(1, Math.max(0.42, Math.min((wrap.clientWidth - 40) / graphSize.w, (wrap.clientHeight - 60) / graphSize.h)));
+  const s = Math.min(1, Math.max(0.38, Math.min((wrap.clientWidth - 40) / graphSize.w, (wrap.clientHeight - 60) / graphSize.h)));
   view.scale = s;
   view.x = Math.max(18, (wrap.clientWidth - graphSize.w * s) / 2);
   view.y = Math.max(18, (wrap.clientHeight - graphSize.h * s) / 2);
@@ -521,7 +565,8 @@ function centerOn(uid) {
 }
 
 function renderGraph() {
-  layout();
+  const nodes = visibleNodes();
+  layout(nodes);
   const { w, h, NW, NH } = graphSize;
   const chain = causalChain(focus);
   const q = query.trim().toLowerCase();
@@ -531,7 +576,7 @@ function renderGraph() {
   const matches = n => (lane === "all" || effOf(n) === lane) && (!q || n.uid.toLowerCase().includes(q) || n.text.toLowerCase().includes(q));
 
   let edges = "", boxes = "";
-  for (const n of state.nodes) {
+  for (const n of nodes) {
     const isRebinding = showAfter && proj[n.uid].action === "rebind";
     for (const p of n.parents) {
       const a = pos[p.uid], b = pos[n.uid]; if (!a || !b) continue;
@@ -543,7 +588,6 @@ function renderGraph() {
       const cls = isRebinding ? "rebind-old" : (isCause ? "cause" : isCarry ? "carry" : (hot ? "hot" : ""));
       edges += `<path class="edge ${cls}${dim ? " dim" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
     }
-    // Draw new Rebind causal edge in preview mode (or when individually selected!)
     if (selections[n.uid]?.action === "rebind" && (!previewMode || previewView === "after")) {
       for (const pid of (selections[n.uid].parents || [])) {
         const a = pos[pid], b = pos[n.uid]; if (!a || !b) continue;
@@ -553,7 +597,7 @@ function renderGraph() {
     }
   }
 
-  for (const n of state.nodes) {
+  for (const n of nodes) {
     const p = pos[n.uid], st = effOf(n), col = ST_COL[st] || "--active";
     const dim = chain ? !chain.has(n.uid) : !matches(n);
     const sel = selections[n.uid];
@@ -698,13 +742,21 @@ function renderDrawer() {
     actBtns = btnAct(n.uid, "approve", "承認して有効化", "--green") + btnAct(n.uid, "discard", "却下・破棄", "--invalidated");
   } else if (rawSt === "invalidated") {
     if (!discardedP.length) actBtns += btnAct(n.uid, "revalidate", "再有効化", "--green");
-    actBtns += btnAct(n.uid, "rebind", "親付け替え", "--blue") + btnAct(n.uid, "discard", "破棄", "--invalidated");
+    actBtns += btnAct(n.uid, "rebind", "親付け替え", "--blue") + btnAct(n.uid, "replace", "差し替え案を作成", "--blue") + btnAct(n.uid, "discard", "破棄", "--invalidated");
   } else if (rawSt === "active") {
-    actBtns = btnAct(n.uid, "discard", "この仕様を破棄", "--invalidated");
+    actBtns = btnAct(n.uid, "replace", "差し替え案を作成", "--blue") + btnAct(n.uid, "discard", "この仕様を破棄", "--invalidated");
   }
 
   const rebindPicker = (rawSt === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind"))
     ? `<div class="rebind-inline"><strong>付け替え先の親:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
+    : "";
+
+  const replaceDraft = sel?.action === "replace"
+    ? `<div class="replace-draft">
+        <div class="replace-draft-row"><strong>後継ID:</strong><input id="replaceUidInput" value="${esc(sel.new_uid || defaultReplaceUid(n))}" placeholder="例: BR1.2"></div>
+        <textarea id="replaceTextInput" placeholder="後継仕様の本文を入力">${esc(sel.text ?? n.proposal?.suggested_text ?? n.text)}</textarea>
+        <div style="color:var(--sub);font-size:11.5px">確定すると旧ノード ${esc(n.uid)} は破棄され、子ノードは新親との差分確認後に1件ずつ付け替えまたは破棄できます。</div>
+      </div>`
     : "";
 
   const aiActKey = n.proposal ? AI_TO_ACT[n.proposal.action] : null;
@@ -720,7 +772,7 @@ function renderDrawer() {
       <button class="btn" id="closeDrawer" style="padding:3px 9px">閉じる</button>
     </div>
     ${proposalHtml}
-    ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${overrideHint}</div>` : ""}
+    ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${replaceDraft}${overrideHint}</div>` : ""}
     <div class="d-subtabs" role="tablist">
       <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細・差分</button>
       <button data-dtab="docflow" aria-selected="${drawerTab === "docflow"}">文書フロー</button>
@@ -753,8 +805,9 @@ function renderDrawer() {
 
     if (rawSt === "discarded" && n.discard) {
       scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "記録なし")}</div>`;
-      if (n.discard.replaced_by && U[n.discard.replaced_by]) {
-        scrollContent += `<div class="sec-row"><p class="sec-lbl">後継ノード</p></div>${chipHtml(n.discard.replaced_by)}`;
+      const repls = replList(n.discard.replaced_by).filter(rid => U[rid]);
+      if (repls.length) {
+        scrollContent += `<div class="sec-row"><p class="sec-lbl">後継ノード · ${repls.length}件</p></div>${repls.map(rid => chipHtml(rid)).join("")}`;
       }
     }
 
@@ -801,7 +854,7 @@ function renderPreviewRibbon() {
   if (previewTableOpen) {
     $("#pvTableBody").innerHTML = changed.map(n => {
       const pr = proj[n.uid];
-      const extra = pr.action === "rebind" ? ` → ${esc((pr.nextParents || []).join(", "))}` : "";
+      const extra = pr.action === "rebind" ? ` → ${esc((pr.nextParents || []).join(", "))}` : (pr.action === "replace" ? ` → ${esc(selections[n.uid]?.new_uid || "")}` : "");
       return `<tr data-jump="${esc(n.uid)}"><td><code>${esc(n.uid)}</code></td><td>${ST_LABEL[pr.before]}</td><td><strong>${ACT_LABEL[pr.action]}${extra}</strong></td><td style="color:var(${ST_COL[pr.after]});font-weight:700">${ST_LABEL[pr.after]}</td><td>${esc(clip(n.text, 44))}</td></tr>`;
     }).join("");
   }
@@ -817,6 +870,7 @@ function renderChrome() {
   const blocked = c.invalidated > 0 || c.proposed > 0;
   $("#gateBadge").className = "gate-badge " + (blocked ? "blocked" : "clear");
   $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 提案 ${c.proposed}` : "ゲート通過可能");
+  $("#clusterBtn").setAttribute("aria-pressed", clusterOnly);
   $("#modeToggle").textContent = useSample ? (IS_SERVER ? "実データに戻る" : "見本をリセット") : "見本シナリオを見る";
   $("#syncBtn").hidden = useSample || !IS_SERVER;
   renderPreviewRibbon();
@@ -834,6 +888,9 @@ function renderDock() {
           warnings.push(`${uid} を再有効化するには親 ${p.uid} も再有効化が必要です`);
         }
       }
+    }
+    if (sel.action === "replace" && !(sel.text || "").trim()) {
+      warnings.push(`${uid} の後継仕様本文を入力してください`);
     }
   }
   const counts = {}; entries.forEach(([, s]) => counts[s.action] = (counts[s.action] || 0) + 1);
@@ -858,9 +915,13 @@ function startAiPreview() {
     if ((n.effective_status === "invalidated" || n.effective_status === "proposed") && n.proposal) {
       const act = AI_TO_ACT[n.proposal.action];
       if (!act) continue;
-      selections[n.uid] = act === "rebind"
-        ? { action: "rebind", parents: [defaultRebindTarget(n)].filter(Boolean) }
-        : { action: act };
+      if (act === "rebind") {
+        selections[n.uid] = { action: "rebind", parents: [defaultRebindTarget(n)].filter(Boolean) };
+      } else if (act === "replace") {
+        selections[n.uid] = { action: "replace", new_uid: defaultReplaceUid(n), text: n.proposal.suggested_text || n.text };
+      } else {
+        selections[n.uid] = { action: act };
+      }
       count++;
     }
   }
@@ -886,24 +947,44 @@ function simulateLocally(actions) {
     else if (a.action === "rebind") {
       n.parents = (a.parents || []).map(pid => ({ uid: pid, role: "前提" }));
       n.status = "active"; n.effective_status = "active"; n.mark = null;
+    } else if (a.action === "replace") {
+      const newUid = (a.new_uid || defaultReplaceUid(n)).trim();
+      const newText = (a.text || n.text).trim();
+      const inheritedParents = (n.parents || []).filter(p => U[p.uid]?.effective_status === "active").map(p => ({ uid: p.uid, role: p.role || "前提" }));
+      const newNode = {
+        uid: newUid, kind: "spec", origin: n.origin || "整理", status: "active", effective_status: "active",
+        text: newText, path: n.path, line: (n.line || 0) + 1, recorded_at: new Date().toISOString(),
+        parents: inheritedParents, children: [], mark: null, proposal: null,
+        journal: [{ ts: new Date().toISOString(), op: "replace", actor: "human", reason: a.reason || `${n.uid} から差し替え` }]
+      };
+      state.nodes.push(newNode);
+      U[newUid] = newNode;
+      n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
+      n.discard = { reason: a.reason || `${newUid} へ差し替え`, at: new Date().toISOString(), replaced_by: [newUid], replaced_text: newText };
+      discardedNow.push(n.uid);
     } else if (a.action === "discard") {
       n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
-      n.discard = { reason: a.reason || "UIで破棄を確定", at: new Date().toISOString(), replaced_by: "" };
+      n.discard = { reason: a.reason || "UIで破棄を確定", at: new Date().toISOString(), replaced_by: [] };
       discardedNow.push(n.uid);
     }
   }
   state.nodes.forEach(n => n.children = []);
   state.nodes.forEach(n => n.parents.forEach(p => { if (U[p.uid]) U[p.uid].children.push(n.uid); }));
-  // Cascade invalidation to active descendants of newly discarded nodes
   const q = [...discardedNow];
   while (q.length) {
     const pid = q.shift();
     const pnode = U[pid];
+    const repls = replList(pnode?.discard?.replaced_by);
+    const replTexts = Object.fromEntries(repls.filter(r => U[r]).map(r => [r, U[r].text]));
     for (const cid of (pnode?.children || [])) {
       const ch = U[cid];
-      if (ch && ch.effective_status === "active") {
+      if (ch && ch.effective_status !== "discarded") {
         ch.effective_status = "invalidated";
-        ch.mark = { uid: cid, direct: discardedNow.includes(pid), reasons: discardedNow.includes(pid) ? [{ parent: pid, role: "前提", cause: "parent_discarded", cause_label: "親の破棄", recorded_text: pnode.text, current_text: `${pnode.text}\n[破棄済み]` }] : [] };
+        ch.mark = {
+          uid: cid,
+          direct: discardedNow.includes(pid),
+          reasons: discardedNow.includes(pid) ? [{ parent: pid, role: "前提", cause: "parent_discarded", cause_label: "親の破棄", recorded_text: pnode.text, current_text: pnode.text, replaced_by: repls, replacement_texts: replTexts }] : []
+        };
         q.push(cid);
       }
     }
@@ -912,7 +993,9 @@ function simulateLocally(actions) {
 
 async function commitSelections() {
   const reason = $("#reasonInput").value.trim();
-  const actions = Object.entries(selections).map(([uid, s]) => ({ uid, action: s.action, parents: s.parents || [], reason }));
+  const actions = Object.entries(selections).map(([uid, s]) => ({
+    uid, action: s.action, parents: s.parents || [], new_uid: s.new_uid || "", text: s.text || "", reason
+  }));
   if (!actions.length) return;
   if (!useSample && IS_SERVER) {
     const res = await fetch("/api/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
@@ -934,11 +1017,11 @@ async function loadState() {
   if (!useSample && IS_SERVER) {
     try {
       const res = await fetch("/api/state");
-      if (res.ok) { state = await res.json(); selections = {}; previewMode = false; focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || null; renderAll(true); return; }
+      if (res.ok) { state = await res.json(); selections = {}; previewMode = false; focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null; renderAll(true); return; }
     } catch {}
   }
   state = structuredClone(SAMPLE_STATE);
-  selections = {}; previewMode = false; focus = "AC1.1"; renderAll(true);
+  selections = {}; previewMode = false; focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null; renderAll(true);
 }
 
 // Pan & Zoom
@@ -984,6 +1067,7 @@ document.addEventListener("click", async e => {
   const dmode = e.target.closest("[data-diffmode]");
   if (dmode) { diffMode = dmode.dataset.diffmode; renderDrawer(); return; }
   if (e.target.id === "closeDrawer") { focus = null; renderGraph(); renderDrawer(); return; }
+  if (e.target.id === "clusterBtn") { clusterOnly = !clusterOnly; renderAll(true); return; }
   if (e.target.id === "copyBodyBtn" && focus && U[focus]) {
     navigator.clipboard?.writeText(U[focus].text).then(() => toast("本文をコピーしました")).catch(() => { $("#bodyTextarea")?.select(); toast("本文を選択しました"); });
     return;
@@ -991,7 +1075,9 @@ document.addEventListener("click", async e => {
   const adopt = e.target.closest("[data-adopt]");
   if (adopt && focus) {
     const act = adopt.dataset.adopt;
-    selections[focus] = act === "rebind" ? { action: "rebind", parents: [adopt.dataset.rebind].filter(Boolean) } : { action: act };
+    if (act === "rebind") selections[focus] = { action: "rebind", parents: [adopt.dataset.rebind].filter(Boolean) };
+    else if (act === "replace") selections[focus] = { action: "replace", new_uid: defaultReplaceUid(U[focus]), text: U[focus].proposal?.suggested_text || U[focus].text };
+    else selections[focus] = { action: act };
     renderAll(false); return;
   }
   const actBtn = e.target.closest("[data-act]");
@@ -1002,6 +1088,9 @@ document.addEventListener("click", async e => {
       const selEl = $("#rebindSelect");
       const target = selEl ? selEl.value : defaultRebindTarget(U[uid]);
       selections[uid] = { action: "rebind", parents: target ? [target] : [] };
+    } else if (act === "replace") {
+      const n = U[uid];
+      selections[uid] = { action: "replace", new_uid: defaultReplaceUid(n), text: n.proposal?.suggested_text || n.text };
     } else selections[uid] = { action: act };
     renderAll(false); return;
   }
@@ -1023,6 +1112,13 @@ document.addEventListener("click", async e => {
   }
 });
 
+document.addEventListener("input", e => {
+  if (e.target.id === "replaceUidInput" && focus && selections[focus]?.action === "replace") {
+    selections[focus].new_uid = e.target.value;
+  } else if (e.target.id === "replaceTextInput" && focus && selections[focus]?.action === "replace") {
+    selections[focus].text = e.target.value; renderDock();
+  }
+});
 document.addEventListener("change", e => {
   if (e.target.id === "rebindSelect" && focus && selections[focus]?.action === "rebind") {
     selections[focus].parents = [e.target.value]; renderAll(false);
