@@ -93,18 +93,20 @@ h1{margin:0;font-size:16.5px;letter-spacing:-.01em;display:flex;align-items:cent
 .workspace{flex:1;display:flex;position:relative;overflow:hidden}
 .canvas-wrap{flex:1;position:relative;overflow:hidden;background:var(--panel);cursor:grab;user-select:none}
 .canvas-wrap.panning{cursor:grabbing}
-.canvas-stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.canvas-stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;--s:1}
+.edge-svg{display:block;pointer-events:none;overflow:visible}
+.node-layer{position:absolute;left:0;top:0;pointer-events:none}
 .legend-bar{position:absolute;left:14px;bottom:14px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:11.5px;color:var(--sub);display:flex;gap:14px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:2}
 .legend-bar span{display:inline-flex;align-items:center;gap:5px}
-g.node{cursor:pointer}
-g.node.dim{opacity:.2}
-.nb{height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:9px;padding:7px 10px 7px 12px;box-shadow:inset 4px 0 0 var(--c),0 1px 3px rgba(0,0,0,.06);font-size:12px;line-height:1.45;color:var(--ink);overflow:hidden;transition:box-shadow .15s,border-color .15s}
+.node-card{position:absolute;pointer-events:auto;cursor:pointer;transition:opacity .12s}
+.node-card.dim{opacity:.2}
+.nb{width:100%;height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:calc(9px * var(--s));padding:calc(7px * var(--s)) calc(10px * var(--s)) calc(7px * var(--s)) calc(12px * var(--s));box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 1px 3px rgba(0,0,0,.06);font-size:calc(12px * var(--s));line-height:1.45;color:var(--ink);overflow:hidden;transition:box-shadow .15s,border-color .15s}
 .nb.discarded{border-style:dashed;opacity:.82}
-.nb.focus{border-width:2.5px;box-shadow:inset 4px 0 0 var(--c),0 0 0 3px color-mix(in srgb,var(--c) 24%,transparent)}
-.nb.preview-chg{box-shadow:inset 4px 0 0 var(--c),0 0 0 2px color-mix(in srgb,var(--blue) 45%,transparent)}
-.nb-top{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:3px}
-.nb-id{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:500;color:var(--sub)}
-.nb-st{font-size:10.5px;font-weight:700;color:var(--c);white-space:nowrap}
+.nb.focus{border-width:2.5px;box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 0 0 3px color-mix(in srgb,var(--c) 24%,transparent)}
+.nb.preview-chg{box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 0 0 2px color-mix(in srgb,var(--blue) 45%,transparent)}
+.nb-top{display:flex;align-items:center;justify-content:space-between;gap:calc(5px * var(--s));margin-bottom:calc(3px * var(--s))}
+.nb-id{font-family:"IBM Plex Mono",monospace;font-size:calc(11px * var(--s));font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-st{font-size:calc(10.5px * var(--s));font-weight:700;color:var(--c);white-space:nowrap}
 .nb-txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 path.edge{fill:none;stroke:var(--line);stroke-width:1.6;transition:opacity .15s}
 path.edge.dim{opacity:.14}
@@ -266,6 +268,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
       <input class="search" id="searchInput" type="search" placeholder="ID・本文を検索">
       <div class="zoom-grp">
         <button id="zoomOut" title="縮小">−</button>
+        <button id="zoom100" title="等倍表示">100%</button>
         <button id="zoomFit" title="全体表示">全体</button>
         <button id="zoomIn" title="拡大">＋</button>
       </div>
@@ -540,8 +543,29 @@ function layout(nodes) {
   graphSize = { w: PAD * 2 + Math.max(1, cols.length) * (NW + GX) - GX, h: PAD * 2 + tall * (NH + GY) - GY, NW, NH };
 }
 
-function applyTransform() {
-  $("#canvasStage").style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+function applyTransform(rescale = false) {
+  const stage = $("#canvasStage");
+  stage.style.transform = `translate3d(${Math.round(view.x)}px, ${Math.round(view.y)}px, 0)`;
+  if (rescale) {
+    const s = view.scale;
+    stage.style.setProperty("--s", String(s));
+    const svg = stage.querySelector("svg.edge-svg");
+    if (svg) {
+      svg.setAttribute("width", String(Math.round(graphSize.w * s)));
+      svg.setAttribute("height", String(Math.round(graphSize.h * s)));
+    }
+    const nw = graphSize.NW * s, nh = graphSize.NH * s;
+    for (const el of stage.querySelectorAll(".node-card")) {
+      const p = pos[el.dataset.uid];
+      if (!p) continue;
+      el.style.left = `${Math.round(p.x * s)}px`;
+      el.style.top = `${Math.round(p.y * s)}px`;
+      el.style.width = `${Math.round(nw)}px`;
+      el.style.height = `${Math.round(nh)}px`;
+    }
+  }
+  const zBtn = $("#zoom100");
+  if (zBtn) zBtn.textContent = `${Math.round(view.scale * 100)}%`;
 }
 
 function fitView() {
@@ -550,22 +574,44 @@ function fitView() {
   view.scale = s;
   view.x = Math.max(18, (wrap.clientWidth - graphSize.w * s) / 2);
   view.y = Math.max(18, (wrap.clientHeight - graphSize.h * s) / 2);
-  applyTransform();
+  applyTransform(true);
+}
+
+function initialView() {
+  const wrap = $("#canvasWrap");
+  const fitScale = Math.min(1, Math.max(0.38, Math.min((wrap.clientWidth - 40) / graphSize.w, (wrap.clientHeight - 60) / graphSize.h)));
+  if (fitScale >= 0.85) {
+    fitView();
+    return;
+  }
+  // Keep cards crisp and readable (~235px wide) on initial open rather than shrinking far away
+  view.scale = 0.96;
+  const target = (focus && pos[focus]) ? focus : Object.keys(pos)[0];
+  if (target && pos[target]) {
+    const p = pos[target];
+    view.x = Math.min(28, Math.round(wrap.clientWidth * 0.42 - (p.x + graphSize.NW / 2) * view.scale));
+    view.y = Math.min(28, Math.round(wrap.clientHeight * 0.42 - (p.y + graphSize.NH / 2) * view.scale));
+  } else {
+    view.x = 24;
+    view.y = 24;
+  }
+  applyTransform(true);
 }
 
 function centerOn(uid) {
   const p = pos[uid]; if (!p) return;
   const wrap = $("#canvasWrap");
-  view.scale = Math.max(view.scale, 0.88);
+  view.scale = Math.max(view.scale, 0.95);
   view.x = wrap.clientWidth / 2 - (p.x + graphSize.NW / 2) * view.scale;
   view.y = wrap.clientHeight / 2 - (p.y + graphSize.NH / 2) * view.scale;
-  applyTransform();
+  applyTransform(true);
 }
 
 function renderGraph() {
   const nodes = visibleNodes();
   layout(nodes);
   const { w, h, NW, NH } = graphSize;
+  const s = view.scale;
   const chain = causalChain(focus);
   const q = query.trim().toLowerCase();
   const showAfter = previewMode && previewView === "after";
@@ -573,7 +619,7 @@ function renderGraph() {
   const effOf = n => showAfter ? proj[n.uid].after : n.effective_status;
   const matches = n => (lane === "all" || effOf(n) === lane) && (!q || n.uid.toLowerCase().includes(q) || n.text.toLowerCase().includes(q));
 
-  let edges = "", boxes = "";
+  let edges = "", cards = "";
   for (const n of nodes) {
     const isRebinding = showAfter && proj[n.uid].action === "rebind";
     for (const p of n.parents) {
@@ -603,10 +649,12 @@ function renderGraph() {
     const badge = showAfter && pr.changed
       ? `${ST_LABEL[pr.before]} → ${ST_LABEL[pr.after]}`
       : `${ST_LABEL[st]}${sel ? " ・ " + ACT_LABEL[sel.action] : ""}`;
-    boxes += `<g class="node${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" transform="translate(${p.x} ${p.y})"><foreignObject width="${NW}" height="${NH}"><div xmlns="http://www.w3.org/1999/xhtml" class="nb ${st}${focus === n.uid ? " focus" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span><span class="nb-st">${esc(badge)}</span></div><div class="nb-txt">${esc(clip(n.text, 56))}</div></div></foreignObject></g>`;
+    cards += `<div class="node-card${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" style="left:${Math.round(p.x * s)}px;top:${Math.round(p.y * s)}px;width:${Math.round(NW * s)}px;height:${Math.round(NH * s)}px"><div class="nb ${st}${focus === n.uid ? " focus" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span><span class="nb-st">${esc(badge)}</span></div><div class="nb-txt">${esc(clip(n.text, 56))}</div></div></div>`;
   }
-  $("#canvasStage").innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${edges}${boxes}</svg>`;
-  applyTransform();
+  const stage = $("#canvasStage");
+  stage.style.setProperty("--s", String(s));
+  stage.innerHTML = `<svg class="edge-svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${edges}</svg><div class="node-layer">${cards}</div>`;
+  applyTransform(false);
 }
 
 function buildContextMarkdown(useAfter) {
@@ -903,8 +951,18 @@ function renderDock() {
 function renderAll(refit = false) {
   renderChrome();
   renderGraph();
-  if (refit) fitView();
+  if (refit) initialView();
   renderDrawer();
+}
+
+function zoomAroundCenter(nextScale) {
+  const wrap = $("#canvasWrap");
+  const next = Math.min(2.0, Math.max(0.35, nextScale));
+  const cx = wrap.clientWidth / 2, cy = wrap.clientHeight / 2;
+  view.x = cx - (cx - view.x) * (next / view.scale);
+  view.y = cy - (cy - view.y) * (next / view.scale);
+  view.scale = next;
+  applyTransform(true);
 }
 
 function startAiPreview() {
@@ -1026,12 +1084,12 @@ async function loadState() {
 const wrap = $("#canvasWrap");
 let drag = null;
 wrap.addEventListener("pointerdown", e => {
-  if (e.target.closest("g.node")) return;
+  if (e.target.closest(".node-card")) return;
   drag = { x: e.clientX - view.x, y: e.clientY - view.y };
   wrap.classList.add("panning");
 });
 window.addEventListener("pointermove", e => {
-  if (drag) { view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; applyTransform(); }
+  if (drag) { view.x = e.clientX - drag.x; view.y = e.clientY - drag.y; applyTransform(false); }
   if (resizing) {
     drawerWidth = Math.min(Math.floor(window.innerWidth * 0.74), Math.max(380, window.innerWidth - e.clientX));
     $("#drawer").style.width = drawerWidth + "px";
@@ -1041,12 +1099,12 @@ window.addEventListener("pointerup", () => { drag = null; resizing = false; wrap
 wrap.addEventListener("wheel", e => {
   e.preventDefault();
   const factor = e.deltaY < 0 ? 1.1 : 0.91;
-  const next = Math.min(1.6, Math.max(0.35, view.scale * factor));
+  const next = Math.min(2.0, Math.max(0.35, view.scale * factor));
   const rect = wrap.getBoundingClientRect();
   const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
   view.x = cx - (cx - view.x) * (next / view.scale);
   view.y = cy - (cy - view.y) * (next / view.scale);
-  view.scale = next; applyTransform();
+  view.scale = next; applyTransform(true);
 }, { passive: false });
 
 // Resizable drawer handle
@@ -1054,8 +1112,8 @@ let resizing = false;
 $("#resizer").addEventListener("pointerdown", e => { e.preventDefault(); resizing = true; $("#resizer").classList.add("dragging"); });
 
 document.addEventListener("click", async e => {
-  const g = e.target.closest("g.node");
-  if (g) { focus = g.dataset.uid; activeDocPath = U[focus]?.path || activeDocPath; renderGraph(); renderDrawer(); return; }
+  const card = e.target.closest(".node-card");
+  if (card) { focus = card.dataset.uid; activeDocPath = U[focus]?.path || activeDocPath; renderGraph(); renderDrawer(); return; }
   const laneBtn = e.target.closest("#laneTabs button");
   if (laneBtn) { lane = laneBtn.dataset.lane; renderAll(false); return; }
   const jump = e.target.closest("[data-jump]");
@@ -1098,8 +1156,9 @@ document.addEventListener("click", async e => {
   else if (e.target.id === "pvTableToggle") { previewTableOpen = !previewTableOpen; renderPreviewRibbon(); }
   else if (e.target.id === "pvCancelBtn") { previewMode = false; previewTableOpen = false; selections = {}; renderAll(false); toast("プレビューをキャンセルしました"); }
   else if (e.target.id === "pvApproveBtn" || e.target.id === "commitBtn") await commitSelections();
-  else if (e.target.id === "zoomIn") { view.scale = Math.min(1.6, view.scale * 1.15); applyTransform(); }
-  else if (e.target.id === "zoomOut") { view.scale = Math.max(0.35, view.scale * 0.87); applyTransform(); }
+  else if (e.target.id === "zoomIn") zoomAroundCenter(view.scale * 1.18);
+  else if (e.target.id === "zoomOut") zoomAroundCenter(view.scale * 0.85);
+  else if (e.target.id === "zoom100") zoomAroundCenter(1.0);
   else if (e.target.id === "zoomFit") fitView();
   else if (e.target.id === "clearSelBtn") { selections = {}; previewMode = false; previewTableOpen = false; renderAll(false); }
   else if (e.target.id === "themeBtn") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
