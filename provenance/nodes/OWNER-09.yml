@@ -1,0 +1,13 @@
+id: OWNER-09
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: AIとやり取りする際に特定ノードを直接示せるよう、各ノードがURLハッシュ（#<UID>）を持ち、ハッシュ指定で該当セルへフォーカスし詳細ペインを展開できるようにする。
+recorded_at: '2026-12-07T07:08:41Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

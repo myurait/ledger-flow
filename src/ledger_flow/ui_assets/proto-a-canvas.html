@@ -815,6 +815,7 @@ function renderDrawer() {
       <span class="st-pill">${esc(statusText)}</span>
       <span class="d-uid">${esc(n.uid)}</span>
       <span class="d-loc">${esc(n.path || "—")}${n.line ? ":" + n.line : ""}</span>
+      <button class="btn ghost" id="copyLinkBtn" style="padding:3px 8px;font-size:11.5px" title="このノードへのリンクをコピー">#リンク</button>
       <button class="btn" id="closeDrawer" style="padding:3px 9px">閉じる</button>
     </div>
     ${proposalHtml}
@@ -1069,16 +1070,62 @@ async function commitSelections() {
   }
 }
 
+function parseHashTarget() {
+  const raw = String(location.hash || "").replace(/^#/, "").trim();
+  if (!raw) return { uid: "", tab: "" };
+  if (raw.includes("=")) {
+    const p = new URLSearchParams(raw);
+    return { uid: decodeURIComponent(p.get("node") || p.get("uid") || ""), tab: p.get("tab") || "" };
+  }
+  return { uid: decodeURIComponent(raw), tab: "" };
+}
+
+function syncHash(uid) {
+  try {
+    const next = uid ? `#${encodeURIComponent(uid)}` : location.pathname + location.search;
+    history.replaceState(null, "", next);
+  } catch {}
+}
+
+function applyHashFocus(recenter = true) {
+  const { uid, tab } = parseHashTarget();
+  if (!uid || !U[uid]) return false;
+  focus = uid;
+  activeDocPath = U[focus]?.path || activeDocPath;
+  if (["detail", "docflow", "context"].includes(tab)) drawerTab = tab;
+  if (recenter) {
+    renderAll(false);
+    centerOn(focus);
+  }
+  return true;
+}
+
 async function loadState() {
   if (!useSample && IS_SERVER) {
     try {
       const res = await fetch("/api/state");
-      if (res.ok) { state = await res.json(); selections = {}; previewMode = false; focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null; renderAll(true); return; }
+      if (res.ok) {
+        state = await res.json();
+        selections = {}; previewMode = false;
+        rebuildIndex();
+        if (!applyHashFocus(false)) {
+          focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null;
+        }
+        renderAll(true);
+        return;
+      }
     } catch {}
   }
   state = structuredClone(SAMPLE_STATE);
-  selections = {}; previewMode = false; focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null; renderAll(true);
+  selections = {}; previewMode = false;
+  rebuildIndex();
+  if (!applyHashFocus(false)) {
+    focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null;
+  }
+  renderAll(true);
 }
+
+window.addEventListener("hashchange", () => { applyHashFocus(true); });
 
 // Pan & Zoom
 const wrap = $("#canvasWrap");
@@ -1113,17 +1160,22 @@ $("#resizer").addEventListener("pointerdown", e => { e.preventDefault(); resizin
 
 document.addEventListener("click", async e => {
   const card = e.target.closest(".node-card");
-  if (card) { focus = card.dataset.uid; activeDocPath = U[focus]?.path || activeDocPath; renderGraph(); renderDrawer(); return; }
+  if (card) { focus = card.dataset.uid; activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); return; }
   const laneBtn = e.target.closest("#laneTabs button");
   if (laneBtn) { lane = laneBtn.dataset.lane; renderAll(false); return; }
   const jump = e.target.closest("[data-jump]");
-  if (jump) { focus = jump.dataset.jump; activeDocPath = U[focus]?.path || activeDocPath; renderGraph(); renderDrawer(); centerOn(focus); return; }
+  if (jump) { focus = jump.dataset.jump; activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); centerOn(focus); return; }
   const dtab = e.target.closest("[data-dtab]");
   if (dtab) { drawerTab = dtab.dataset.dtab; renderDrawer(); return; }
   const dmode = e.target.closest("[data-diffmode]");
   if (dmode) { diffMode = dmode.dataset.diffmode; renderDrawer(); return; }
-  if (e.target.id === "closeDrawer") { focus = null; renderGraph(); renderDrawer(); return; }
+  if (e.target.id === "closeDrawer") { focus = null; syncHash(""); renderGraph(); renderDrawer(); return; }
   if (e.target.id === "clusterBtn") { clusterOnly = !clusterOnly; renderAll(true); return; }
+  if (e.target.id === "copyLinkBtn" && focus) {
+    const hashRef = location.href && !location.href.startsWith("about:") ? `${location.href.split("#")[0]}#${encodeURIComponent(focus)}` : `#${focus}`;
+    navigator.clipboard?.writeText(hashRef).then(() => toast(`#${focus} へのリンクをコピーしました`)).catch(() => toast(`#${focus}`));
+    return;
+  }
   if (e.target.id === "copyBodyBtn" && focus && U[focus]) {
     navigator.clipboard?.writeText(U[focus].text).then(() => toast("本文をコピーしました")).catch(() => { $("#bodyTextarea")?.select(); toast("本文を選択しました"); });
     return;
@@ -1186,7 +1238,7 @@ document.addEventListener("change", e => {
 $("#searchInput").addEventListener("input", e => { query = e.target.value; renderGraph(); });
 document.addEventListener("keydown", e => {
   if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); $("#searchInput").focus(); }
-  else if (e.key === "Escape" && focus) { focus = null; renderGraph(); renderDrawer(); }
+  else if (e.key === "Escape" && focus) { focus = null; syncHash(""); renderGraph(); renderDrawer(); }
 });
 loadState();
 </script>

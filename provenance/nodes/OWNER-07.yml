@@ -1,0 +1,13 @@
+id: OWNER-07
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: キャンバスの初期表示を縮小しすぎず読みやすい倍率にし、ノード数が増えて拡大しても文字がボケない描画方式にする。
+recorded_at: '2026-12-07T07:08:40Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

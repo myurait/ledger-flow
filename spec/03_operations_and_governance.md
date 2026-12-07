@@ -38,7 +38,7 @@
 ---
 
 ## [OPS-03] AIエージェントへの運用ルール（最小4箇条）
-<!-- ledger: origin=整理 parents=DOM-02,DOM-06,ARCH-03 -->
+<!-- ledger: origin=整理 parents=DOM-02,DOM-06,ARCH-03,OWNER-08 -->
 
 AIエージェント（Claude Code等）に守らせるルールは、**LLMが長いセッションでも確実に遵守できる最小限の4箇条**に絞る。
 
