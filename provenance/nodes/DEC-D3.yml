@@ -1,0 +1,16 @@
+id: DEC-D3
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-01
+  role: 対象
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+text: 'D3承認: 失効ガードは執筆時=軽量通知、ゲート時=blocking（--strict）、読み込み時=ledger contextの3段構えとする。'
+recorded_at: '2026-12-07T06:55:04Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

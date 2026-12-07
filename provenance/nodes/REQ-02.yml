@@ -11,7 +11,7 @@ parents:
   hash: zBppgcW5AnD_5OsaB3jCFf5QZn8WGdUhHq9HYkJBUQQ=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 text: '出所の区別と経緯の保全
 
   - R2.1 すべてのノードに出所（`一次回答` / `整理` / `補完` / `承認` / `観測`）を記録できる（既存文書からの取り込み初期ノードのみ未分類を許容）。

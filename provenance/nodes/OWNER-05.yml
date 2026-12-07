@@ -1,7 +1,7 @@
 id: OWNER-05
 kind: answer
 origin: 承認
-status: active
+status: discarded
 location:
   path: ''
   anchor: ''
@@ -21,5 +21,10 @@ parents:
 text: '意思決定チェックリスト（D1〜D5: parents_approved撤廃・Doorstop脱却・仕様アイテム粒度・3段失効ガード・ローカル承認UI3案）を推奨案で全件承認する。'
 recorded_at: '2026-12-06T13:28:30Z'
 verbatim_ref: review/README.md
-replaced_by: ''
+replaced_by:
+- DEC-D1
+- DEC-D2
+- DEC-D3
+- DEC-D4
+- DEC-D5
 baseline: false

@@ -8,10 +8,10 @@ location:
 parents:
 - id: REQ-02
   role: 前提
-  hash: w6eTq3VvUV5NlQx3Lnrt2LYqxbODCvb3O6qIqkFGPx8=
+  hash: hVt3UbR65IxUlJ9g5Fj10o6zSqCdrn8HBdgN5THb0LA=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 text: '出所（`origin`）の5区分
 
   | 出所 | 意味 | 親の条件 | 本文の正本 |

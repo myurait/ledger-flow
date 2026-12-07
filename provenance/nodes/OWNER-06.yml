@@ -1,7 +1,7 @@
 id: OWNER-06
 kind: answer
 origin: 承認
-status: active
+status: discarded
 location:
   path: ''
   anchor: ''
@@ -18,5 +18,9 @@ parents:
 text: '意思決定チェックリスト（D6〜D9: 修正動線のreplace+rebind統一・replaced_by配列化とMarkdown追記・同一ID改定時の失効維持・複雑システム改修向け拡張P1〜P4）を承認。'
 recorded_at: '2026-12-07T04:55:17Z'
 verbatim_ref: ''
-replaced_by: []
+replaced_by:
+- DEC-D6
+- DEC-D7
+- DEC-D8
+- DEC-D9
 baseline: false

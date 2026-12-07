@@ -1,0 +1,16 @@
+id: DEC-D1
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-04
+  role: 対象
+  hash: AsZ2cXlqShLOLo8D5JNYR2GpENmjN2f3GC863s5Nlsk=
+text: 'D1承認: 親の指定の個別承認（parents_approved）を廃止し、4状態モデルと親付け替え（rebind）へ統一する。'
+recorded_at: '2026-12-07T06:55:03Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

@@ -8,13 +8,13 @@ location:
 parents:
 - id: REQ-05
   role: 前提
-  hash: 7EVrKlsKPvDYF8-JzPbijpHFwfkYB5HSlswUgHUzDew=
+  hash: isd49SUQvz4B-9xXdFEyRtpG_jBsTYZGluZ1RJBjTDA=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 - id: DOM-04
   role: 前提
-  hash: KGUGKVDh0OiuqBmiDK8gXhNHSzygj1c9Vfo5dVNbhrU=
+  hash: 3c7fT9NzCJttAxiVJJWTt2ncog8X01pHVD1R18mjQVM=
 text: '失効後の復旧操作と `replace + rebind` 統一原則
 
   失効したノードは、AIが影響と対応案を整理・提示したうえで、人間の承認（主としてローカルWeb UIでの確定、またはCLI）によって以下のいずれかで処理する。独立したインプレース修正（`revise`）は設けず、意味変更・分割・統合はすべて

@@ -1,0 +1,16 @@
+id: DEC-D8
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-01
+  role: 対象
+  hash: bEAmUfMoMAydpY31JKFE5rkdp-N7WZdC08AXaX1OBWg=
+text: 'D8承認: Markdown直接編集→syncは維持しつつ、子の失効は一切スキップ不可とし、AIによる意味変更の無断上書きをルールで禁止する。'
+recorded_at: '2026-12-07T06:55:05Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

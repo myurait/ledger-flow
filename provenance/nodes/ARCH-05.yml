@@ -8,13 +8,13 @@ location:
 parents:
 - id: REQ-06
   role: 前提
-  hash: M655L5n2a0xsfX5SWWyVj8aRGxVAweHijsgrO6b0gRE=
+  hash: 0RPO3CIEaWPTNgTkHFe2i8734SjYe-QECiOv6IrY12M=
 - id: ARCH-02
   role: 前提
-  hash: zOejaZ8n-5APNN_pBZ7YDOnE4NP7Ztn8bYFo2EaOotg=
+  hash: nQ36u5oeKxeyr__klI4392Ae6UIvNSwqGSJJxSgLENo=
 - id: ARCH-03
   role: 前提
-  hash: qr6gafc8IHkRRCitCxNIvV4wQvTquuCd0RxGztk_nFs=
+  hash: Db75gdhhyz761I1zgrkwTz6HQ13WpfgtsIo5s7qM14k=
 text: 'AI-DLCプラグインのスリム化統合
 
   AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で簡素化する。

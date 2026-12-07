@@ -8,16 +8,16 @@ location:
 parents:
 - id: REQ-04
   role: 前提
-  hash: t4xV99WRa0rYIUjTbA94FNVp6VVh4mpS7fvnhr1Lcpo=
+  hash: 0fmoeGtkz0PubchbJNCS2u7u1_l5d9N6bQbbCbCer9s=
 - id: DOM-05
   role: 前提
-  hash: rnFJCsvLMhs_V6DHdQLNalfsfO4qrsEM_0Ur6gzKuvk=
+  hash: ROdq09IzjRV_qL98twZmvtHWRhyH58TKO31557-z37c=
 - id: ADR-0004
   role: 前提
-  hash: HisZQTuG1_b4ouzIVoNi6b4fhSiIoIbT1Ak7Xnp3CiY=
+  hash: m7hOpeTdowUUsAbVLCnuZY8YUTy6JNPtlefFfupW3pQ=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 text: "AI向け失効ガード（`ledger context`）とスコープ付きゲート\n「失効した仕様が正として使われてしまう」事故を防ぐため、3つの接点で防御を行う。\n\
   \n### 4.1 執筆時（Writeフック / `ledger-write` センサー）：軽量通知のみ\n- 保存されたファイルに直接関係する失効ノードと新規提案のみを簡潔に返す（最大でも影響サマリー数行）。\n\
   - 作業は止めない。関係のない未タグ警告を数百行返さない。\n\n### 4.2 ゲート時（`ledger-gate` センサー / `ledger check\

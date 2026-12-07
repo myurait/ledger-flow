@@ -8,10 +8,10 @@ location:
 parents:
 - id: REQ-03
   role: 前提
-  hash: tgPW6cXlKU81FiwQaSTJOVHjPccFclsyb2UGlddmfZw=
+  hash: Qa207eEGyymgWyJa9Gtr_Ilo1IH5cMo0sqLFJbTsowI=
 - id: ADR-0001
   role: 前提
-  hash: qGi8HPIs0MG2m8Rcf52zddWWCB6g7MK_WzdqIo7XmaE=
+  hash: qpo9QibAkpeIY1D6DIPHqWJk2wbXQ0km_aXM9GQO_k8=
 text: "ノードの状態遷移（4状態モデル）\nノードは3つの**永続状態（`status`）**（`proposed` / `active` / `discarded`）と、1つの**動的算出状態**（`invalidated`）の計4状態で表現する。\n\
   \n```mermaid\nstateDiagram-v2\n  state \"proposed（提案中）\" as P\n  state \"active（有効）\"\
   \ as A\n  state \"invalidated（失効：動的算出）\" as I\n  state \"discarded（破棄）\" as D\n\n\

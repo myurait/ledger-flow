@@ -1,0 +1,16 @@
+id: DEC-D2
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-02
+  role: 対象
+  hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
+text: 'D2承認: ノード粒度を仕様・意思決定アイテム単位へ再定義し、AI-DLC既存ID・traceability.json・宣言的同期（ledger sync）へ統合する。'
+recorded_at: '2026-12-07T06:55:04Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

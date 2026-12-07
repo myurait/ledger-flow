@@ -8,13 +8,13 @@ location:
 parents:
 - id: REQ-06
   role: 前提
-  hash: M655L5n2a0xsfX5SWWyVj8aRGxVAweHijsgrO6b0gRE=
+  hash: 0RPO3CIEaWPTNgTkHFe2i8734SjYe-QECiOv6IrY12M=
 - id: DOM-01
   role: 前提
-  hash: iDmjBuxnUyFY4LewOT_guGOwm5m3SBVQKJvWAVXmabY=
+  hash: esf2H_Yce6QHBMZ5VCnjUIzHWDWDW6hAmhUW3occUCw=
 - id: ADR-0003
   role: 前提
-  hash: aVt5JCvHekOKMBXWe346bjVM6vkhTBLCa_Ak9J4iipc=
+  hash: 9uzw4z9HJRqTbKizod4_CL9YvCOyHQF4BeDaNR3HGH8=
 text: "宣言的同期（`ledger sync`）と安全な書き戻し\nAIがドキュメントを執筆する際、1項目ごとに `ledger register` を叩く手続き的負担をなくし、**文書自体に宣言的に因果を記述して\
   \ `ledger sync` で取り込む**方式を基本とする。\n\n### 3.1 AI-DLCプロジェクトでの取り込み（既存資産の直接活用）\n- **永続IDと\
   \ `traceability.json`**: `FR` / `NFR` / `AC` / `BR` のIDと、`of`・`source`・`traceability.json`\

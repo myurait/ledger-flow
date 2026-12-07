@@ -9,9 +9,9 @@ parents:
 - id: OWNER-04
   role: 前提
   hash: AsZ2cXlqShLOLo8D5JNYR2GpENmjN2f3GC863s5Nlsk=
-- id: OWNER-05
+- id: DEC-D1
   role: 前提
-  hash: t2KtnwApHuPuxH0UuhRsm-P7pNTXfkY314xS8K4HhME=
+  hash: yBXKdv9A91GjThfzGiq8UgSZz3NOyBhZLhNNgEmakxI=
 text: '「親の指定の承認（`parents_approved`）」ゲートを廃止する
 
   - **ステータス**: 承認済み（2026-12-06 オーナー承認・v0.3 実装反映済み）
@@ -60,5 +60,5 @@ text: '「親の指定の承認（`parents_approved`）」ゲートを廃止す�
   `contributions/` 全29ファイル）から `parents_approved` 関連の記述・処理を除去できる。'
 recorded_at: '2026-12-06T13:28:30Z'
 verbatim_ref: ''
-replaced_by: ''
+replaced_by: []
 baseline: false

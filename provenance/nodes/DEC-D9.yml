@@ -1,0 +1,16 @@
+id: DEC-D9
+kind: answer
+origin: 承認
+status: active
+location:
+  path: ''
+  anchor: ''
+parents:
+- id: OWNER-02
+  role: 対象
+  hash: 5R8WocDHaCKYfsPPYT_jnlygxjV4NyS4WGMUpOAcYmM=
+text: 'D9承認: 複雑システム改修向けにorigin=観測、Intentスコープ付きゲート、ノード単位proposals、UI失効クラスタ表示を段階導入する。'
+recorded_at: '2026-12-07T06:55:06Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

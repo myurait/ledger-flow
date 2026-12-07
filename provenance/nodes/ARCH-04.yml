@@ -8,16 +8,16 @@ location:
 parents:
 - id: REQ-05
   role: 前提
-  hash: 7EVrKlsKPvDYF8-JzPbijpHFwfkYB5HSlswUgHUzDew=
+  hash: isd49SUQvz4B-9xXdFEyRtpG_jBsTYZGluZ1RJBjTDA=
 - id: DOM-06
   role: 前提
-  hash: vVNp1ATYxUKC7r8Vq-sXcA2fBVrF6YYFLcI_VQwEMB4=
+  hash: h1a98lY4Wf98W1Qq9hsdJTP1n8628jufg6sjAMerHHs=
 - id: ADR-0004
   role: 前提
-  hash: HisZQTuG1_b4ouzIVoNi6b4fhSiIoIbT1Ak7Xnp3CiY=
+  hash: m7hOpeTdowUUsAbVLCnuZY8YUTy6JNPtlefFfupW3pQ=
 - id: ADR-0005
   role: 前提
-  hash: AS_4mRfpAgxc_Xdw1mdf4aiVVxoILEkOjDeaguajv4Q=
+  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 text: "ローカル承認UI（`ledger ui`：Canvas Inspector）\nグラフ中心の **Canvas Inspector** を標準のローカル承認UI（`127.0.0.1`\
   \ バインド、外部通信なし）として採用する。\n\n### UIの構成とワークフロー\n1. **全体俯瞰キャンバスと失効クラスタ絞り込み**: 左（上位）→\
   \ 右（下位）の有向グラフで、`active` / `proposed` / `invalidated` / `discarded` を色分け表示する。ドラッグパン・ホイールズーム・検索・因果パス強調に加え、大規模プロジェクト向けに「失効クラスタのみ」絞り込み表示を備える。\n\
