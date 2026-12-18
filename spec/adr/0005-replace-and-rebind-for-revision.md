@@ -16,7 +16,8 @@
 ## 決定
 
 1. **修正動線の統一（D6）**: 独立した `revise` アクションは追加しない。意味が変わる修正・分割（Split）・統合（Merge）はすべて **`replace`（新ノード作成・承認＋旧ノード `discard(replaced_by=[...])`）＋ 子ノードの 1 件ずつの `rebind` または `discard`** に統一する。
-2. **`replaced_by` の配列化と安全な Markdown 反映（D7）**: `replaced_by` を複数 ID 対応（`list[str]`）とし、1対多の分割をネイティブに表現する。UI/CLI からの差し替え時は、既存 Markdown を破壊せず該当セクション直下へ後継仕様を追記し、旧セクションへ `status=discarded` マーカーを付与する。
+2. **`replaced_by` の配列化（D7）**: `replaced_by` を複数 ID 対応（`list[str]`）とし、1対多の分割をネイティブに表現する。
+   > ※ 追補（`OWNER-16` による改訂）: 当初の D7 で検討していた「汎用 Markdown への直接追記書き戻し・`status=discarded` コメント付与」は、`OWNER-16`（完全非侵襲 Sidecar 原則）により撤廃され、AI-DLC・独自設計書を問わず元文書への直接書き戻しは一切行わず `provenance/` 側のみで世代交代（例: `FR-1.2@2`）を管理する形へ統一された。
 3. **Markdown 直接編集の不変条件（D8）**: 誤字修正や起点要件の改定のため Markdown 直接編集 → `ledger sync` は維持しつつ、子の失効は一切スキップ不可とし、AI ルール上で意味変更を伴う改定は既存ノード上書きではなく `replace` 提案を原則とする。
 4. **複雑システム改修向け拡張（D9）**:
    - 出所に **`観測`（`OBSERVED`）** を追加し、Reverse Engineering 由来の既存コード制約を親なし `active` ノードとして登録・更新検知できるようにする。

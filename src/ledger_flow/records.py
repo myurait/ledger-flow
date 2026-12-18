@@ -99,17 +99,34 @@ def answer(
         path = normalize_document_path(thread, prov.repo)
     if old:
         _check_not_below(prov, old, parents)
-    # 対象が proposed の質問・仕様で、承認/一次回答が付いた場合は回答作成前に active へ昇格し、
-    # 回答ノードが昇格後の親フィンガープリントを保持するようにする（自己失効防止）
-    for target_id in to:
-        target = prov.nodes().get(target_id)
-        if target and target.status == STATUS_PROPOSED:
-            prov.approve_proposal(
-                target,
-                reason=f"回答（{origin}）により承認",
-                ref=ref or verbatim_ref or None,
-                actor=actor,
-            )
+    # 事前検証: 親の存在確認と、昇格対象（proposed）が破棄親・失効親を持たないことを先に検査する
+    all_nodes = prov.nodes()
+    for pid, _ in parents:
+        prov.node(pid)
+    proposed_targets = []
+    chosen_targets = set(to)
+    marked = {m["uid"] for m in run_check(prov).marks}
+    for target_id in _unique(to):
+        target = prov.node(target_id)
+        if target.status == STATUS_PROPOSED:
+            for link in target.parents:
+                p = all_nodes.get(link.id)
+                if p is None:
+                    raise LedgerError(f"{target.id} の親 {link.id} が見つかりません")
+                if p.status == STATUS_DISCARDED:
+                    raise LedgerError(f"{target.id} の親 {link.id} は破棄済みのため承認できません（rebind または discard を使用してください）")
+                if link.id in marked and link.id not in chosen_targets:
+                    raise LedgerError(f"{target.id} の親 {link.id} が失効しています（先に親を再有効化してください）")
+            proposed_targets.append(target)
+
+    # 親→子順で昇格してから回答ノードを作成し、複数 --to 指定時の自己失効を防止する
+    for target in _parents_first(proposed_targets):
+        prov.approve_proposal(
+            target,
+            reason=f"回答（{origin}）により承認",
+            ref=ref or verbatim_ref or None,
+            actor=actor,
+        )
     node = prov.create_node(
         kind=KIND_ANSWER,
         origin=origin,

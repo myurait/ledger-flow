@@ -146,12 +146,16 @@ export function main(argv: string[]): void {
     return;
   }
 
-  // gate モードは未処理の失効・未承認提案があればブロック対象として全件報告する
-  const findings = [...importReports, ...marks, ...reports];
+  // gate モードは Python 側の gate_blocked（未処理の失効・未承認提案）のみで合否を判定し、
+  // 書式警告（ID未付与）などの advisory 報告単体ではゲートをブロックしない
+  const blockingReports = (parsed.reports ?? [])
+    .filter((r) => r.kind !== "書式警告（ID未付与）")
+    .map(reportLine);
+  const findings = [...importReports, ...marks, ...blockingReports];
   if (parsed.gate_blocked) {
     findings.push("ゲート遮断: 未処理の失効ノードまたは未承認提案が残っています。`ledger ui` で確定してから再実行してください。");
   }
-  const pass = !parsed.gate_blocked && findings.length === 0;
+  const pass = !parsed.gate_blocked;
   print({ pass, findings, findings_count: findings.length });
 }
 

@@ -161,7 +161,7 @@ def _document_sync_reports(prov, nodes):
                     f"{node.path} から仕様アンカー {node.anchor} が削除されています（不要なら破棄してください）",
                 )
             )
-        elif item.body != node.text:
+        elif item.body != node.text and not prov._is_stale_predecessor_text(node, item.body):
             found.append(
                 _report(
                     REPORT_NOT_SYNCED,

@@ -8,10 +8,10 @@ location:
 parents:
 - id: REQ-05
   role: 前提
-  hash: isd49SUQvz4B-9xXdFEyRtpG_jBsTYZGluZ1RJBjTDA=
+  hash: sp5WxOyiS-dLrUsgtUUQEqxSKxJV95YcR0T0xkbvWI8=
 - id: ADR-0005
   role: 前提
-  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
+  hash: IBQU7HSGcmjdJQJ2rNX-N0Ealt63768TnUpvQZxgZRE=
 - id: DOM-04
   role: 前提
   hash: aIs-sJGMLWFN4So-eGjpxq4Wg1eL2TlGMz79A7pOjng=

@@ -317,7 +317,24 @@ def _import_questions(rec, file, answered_rows):
         if existing_ans is not None:
             q_answer_map[(where[1] if where else "", tag)] = existing_ans.id
             continue
-        ans_lines, ans_uid = _import_unified_qa_answer(rec, question, path, tag, where, answered_rows)
+        # 未回答のまま取り込まれていた旧 question ノードがあれば、回答統合時に前提を引き継いで破棄する
+        old_q = _question_node(prov, question, path, tag)
+        extra_premises = (
+            [link.id for link in old_q.parents if link.role == ROLE_PREMISE]
+            if old_q is not None and old_q.status != STATUS_DISCARDED
+            else []
+        )
+        ans_lines, ans_uid = _import_unified_qa_answer(
+            rec, question, path, tag, where, answered_rows, extra_premises=extra_premises
+        )
+        if old_q is not None and old_q.status != STATUS_DISCARDED:
+            prov.discard(
+                old_q,
+                reason=f"回答確定（{ans_uid}）に伴い1ノードへ統合",
+                replaced_by=[ans_uid],
+                actor="tool",
+            )
+            ans_lines.append(f"未回答質問 {old_q.id} を {ans_uid} へ統合しました")
         lines += ans_lines
         q_answer_map[(where[1] if where else "", tag)] = ans_uid
     return lines, q_answer_map
@@ -336,7 +353,7 @@ def _find_unified_answer_node(prov, path, tag):
     return None
 
 
-def _import_unified_qa_answer(rec, question, path, tag, where, answered_rows):
+def _import_unified_qa_answer(rec, question, path, tag, where, answered_rows, *, extra_premises=()):
     prov = rec.prov
     stage, unit = where[1:] if where else (None, None)
     row, alone = answered_rows.get((stage, unit, question["number"]), (None, False))
@@ -356,7 +373,8 @@ def _import_unified_qa_answer(rec, question, path, tag, where, answered_rows):
     q_parts.append(answer_body)
     unified_text = "\n".join(q_parts).strip()
 
-    valid_premises = [(pid, ROLE_PREMISE) for pid in question["premises"] if pid in prov.nodes()]
+    all_premises = list(dict.fromkeys([*question["premises"], *extra_premises]))
+    valid_premises = [(pid, ROLE_PREMISE) for pid in all_premises if pid in prov.nodes()]
     node = prov.create_node(
         kind=KIND_ANSWER,
         origin=origin,
@@ -488,14 +506,33 @@ def _import_traceability(rec):
     """AI-DLC の traceability.json から FR/NFR/AC/BR の永続IDと親子関係を直接取り込む。"""
     prov = rec.prov
     lines = []
-    # 全ステージ成果物からIDごとの本文マップを構築
+    # 全ステージ成果物からIDごとの本文マップを構築（上流ステージ優先で先勝ち）
+    phase_order = {"ideation": 0, "inception": 1, "construction": 2, "operation": 3}
+    stage_order = {
+        "intent-capture": 0,
+        "reverse-engineering": 1,
+        "requirements-analysis": 2,
+        "user-stories": 3,
+        "application-design": 4,
+        "units-generation": 5,
+        "delivery-planning": 6,
+        "functional-design": 7,
+    }
+    ordered_artifacts = sorted(
+        rec.artifacts,
+        key=lambda p: (
+            phase_order.get(rec.artifacts[p][0], 9),
+            stage_order.get(rec.artifacts[p][1], 99),
+            p,
+        ),
+    )
     spec_text_map = {}
-    for path in rec.artifacts:
+    for path in ordered_artifacts:
         content = prov.document_text(path)
         if not content:
             continue
         for item in parse_spec_items(content):
-            spec_text_map[item.id] = (path, item)
+            spec_text_map.setdefault(item.id, (path, item))
 
     trace_files = sorted(rec.dir.rglob("traceability.json"))
     # Pass 1: ids（FR1, FR1.1 of FR1, NFR1 など）を登録
@@ -549,20 +586,31 @@ def _import_traceability(rec):
 
     # Pass 2: coverage（上流ID -> 下流target ID）の親子リンクを構築
     for trace_file in trace_files:
+        rel_trace = normalize_document_path(str(trace_file.resolve()), prov.repo)
         try:
             data = json.loads(trace_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if not isinstance(data, dict):
             continue
+        raw_coverage = data.get("coverage")
+        if raw_coverage is not None and not isinstance(raw_coverage, list):
+            lines.append(f"報告: traceability.json の coverage 書式が想定と異なります（互換性フォールバック）: {rel_trace}")
+            continue
         parent_map = defaultdict(list)
-        for row in data.get("coverage") or []:
+        bad_row = False
+        for row in raw_coverage or []:
+            if not isinstance(row, dict):
+                bad_row = True
+                continue
             if row.get("status") != "OK":
                 continue
             upstream = row.get("id")
             target = row.get("target")
-            if upstream and target and not _looks_like_filepath(target):
+            if isinstance(upstream, str) and isinstance(target, str) and upstream and target and not _looks_like_filepath(target):
                 parent_map[target].append(upstream)
+        if bad_row:
+            lines.append(f"報告: traceability.json の coverage に不正な要素が含まれています（互換性フォールバック）: {rel_trace}")
         for target_id, upstreams in parent_map.items():
             if target_id in prov.nodes():
                 continue

@@ -407,6 +407,7 @@ let searchHits = [], searchIdx = -1;
 let layoutMode = "auto"; // "auto" | "stage" | "causal"
 let stageColsMeta = [];  // [{ x, w, label, color, count }]
 let isSaving = false;
+let loadError = "";
 
 const AIDLC_STAGES = [
   { key: "intent-capture", label: "intent-capture", short: "intent-capture", color: "#6e7781" },
@@ -1428,9 +1429,11 @@ function renderChrome() {
   const c = { all: state.nodes.length, invalidated: 0, proposed: 0, active: 0, discarded: 0 };
   state.nodes.forEach(n => { const st = showAfter ? proj[n.uid].after : n.effective_status; c[st] = (c[st] || 0) + 1; });
   $("#laneTabs").innerHTML = LANES.map(L => `<button role="tab" data-lane="${L.key}" aria-selected="${lane === L.key}" style="--c:var(${L.c})"><span class="sw"></span>${L.label}<b>${c[L.key]}</b></button>`).join("");
-  const blocked = c.invalidated > 0 || c.proposed > 0;
+  const blocked = Boolean(loadError) || c.invalidated > 0 || c.proposed > 0;
   $("#gateBadge").className = "gate-badge " + (blocked ? "blocked" : "clear");
-  $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 未承認 ${c.proposed}` : "ゲート通過可能");
+  $("#gateLabel").textContent = loadError
+    ? `接続エラー: ${loadError}`
+    : ((showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 未承認 ${c.proposed}` : "ゲート通過可能"));
   $("#clusterBtn").setAttribute("aria-pressed", clusterOnly);
   $("#propOnlyBtn").setAttribute("aria-pressed", propOnly);
   const lBtn = $("#layoutBtn");
@@ -1590,7 +1593,11 @@ async function commitSelections() {
       const qParam = currentProject ? `?project=${encodeURIComponent(currentProject)}` : "";
       const res = await fetch(`/api/actions${qParam}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
       const data = await res.json();
-      if (!res.ok) { toast("エラー: " + (data.error || "確定に失敗しました")); return; }
+      if (!res.ok) {
+        toast("エラー: " + (data.error || "確定に失敗しました") + "（最新状態を再読込します）");
+        await loadState();
+        return;
+      }
       state = data.state;
       selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
       rebuildIndex();
@@ -1664,6 +1671,7 @@ async function loadState() {
       const qParam = currentProject ? `?project=${encodeURIComponent(currentProject)}` : "";
       const res = await fetch(`/api/state${qParam}`);
       if (res.ok) {
+        loadError = "";
         state = await res.json();
         selections = {}; previewMode = false;
         rebuildIndex();
@@ -1674,12 +1682,19 @@ async function loadState() {
         renderAll(true);
         return;
       }
-    } catch {}
+      const errData = await res.json().catch(() => ({}));
+      loadError = errData.error || `HTTP ${res.status}`;
+    } catch (err) {
+      loadError = "サーバーに接続できません";
+    }
+  } else {
+    loadError = "ローカルサーバー経由で開いてください";
   }
   state = structuredClone(EMPTY_STATE);
   selections = {}; previewMode = false;
   rebuildIndex();
   renderAll(true);
+  toast(`状態取得エラー: ${loadError}`);
 }
 
 window.addEventListener("hashchange", () => { applyHashFocus(true); });

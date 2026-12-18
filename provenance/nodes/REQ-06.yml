@@ -11,7 +11,7 @@ parents:
   hash: 9uzw4z9HJRqTbKizod4_CL9YvCOyHQF4BeDaNR3HGH8=
 - id: ADR-0005
   role: 前提
-  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
+  hash: IBQU7HSGcmjdJQJ2rNX-N0Ealt63768TnUpvQZxgZRE=
 text: '既存環境・複雑システム改修との統合
 
   - R6.1 AI-DLCを利用するプロジェクトでは、既存ID（`FR` / `NFR` / `AC` / `BR`）、`traceability.json`、質問ファイル、監査ログを取り込み、二重ID管理を行わずに統合できる。

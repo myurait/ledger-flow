@@ -17,7 +17,7 @@ parents:
   hash: m7hOpeTdowUUsAbVLCnuZY8YUTy6JNPtlefFfupW3pQ=
 - id: ADR-0005
   role: 前提
-  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
+  hash: IBQU7HSGcmjdJQJ2rNX-N0Ealt63768TnUpvQZxgZRE=
 text: "AI向け失効ガード（`ledger context`）とスコープ付きゲート\n「失効した仕様が正として使われてしまう」事故を防ぐため、3つの接点で防御を行う。\n\
   \n### 4.1 執筆時（Writeフック / `ledger-write` センサー）：軽量通知のみ\n- 保存されたファイルに直接関係する失効ノードと新規提案のみを簡潔に返す（最大でも影響サマリー数行）。\n\
   - 作業は止めない。関係のない未タグ警告を数百行返さない。\n\n### 4.2 ゲート時（`ledger-gate` センサー / `ledger check\

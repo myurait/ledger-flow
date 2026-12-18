@@ -38,17 +38,17 @@ ledger init
 ledger doc add docs/requirements.md
 ```
 
-文書内の仕様項目に宣言的メタデータを書き、`ledger sync` で一括同期します。
+元の Markdown 文書には `ledger-flow` 専用の管理メタデータを一切書かず、自然な仕様 ID（`[FR1]` / `FR-1.1` / `ADR-001` 等）のみで記述します（完全非侵襲 Sidecar 原則）。
 
 ```markdown
 ### [FR1] 検索の単位は投稿グループとする
-<!-- ledger: origin=整理 parents=REQ-01 -->
 グループ内のいずれかの投稿が一致すればグループ単位で結果を返す。
 ```
 
 ```bash
 ledger answer --origin 一次回答 --text "スレッド単位で検索したい" --uid REQ-01
 ledger sync
+ledger adopt        # 途中導入・親未設定ノードの親候補を推論し、UI承認用の提案として登録
 ledger check --strict
 ```
 

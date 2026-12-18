@@ -211,13 +211,37 @@ class Provenance:
             self._documents[path] = file.read_text(encoding="utf-8") if readable else None
         return self._documents[path]
 
+    def _is_stale_predecessor_text(self, node, doc_body):
+        """完全非侵襲 Sidecar（OWNER-16）で replace された後継ノードに対し、元文書がまだ
+        破棄済み前任ノードの旧本文のままであるかを判定する。"""
+        if not node.anchor or not node.path or node.text == doc_body:
+            return False
+        for other in self.nodes().values():
+            if (
+                other.id != node.id
+                and other.status == STATUS_DISCARDED
+                and other.path == node.path
+                and other.anchor == node.anchor
+                and other.text == doc_body
+            ):
+                return True
+        return False
+
     def body_of(self, node):
-        """フィンガープリント計算に使う本文。文書上に宣言的アンカーが見つかれば最新本文を使う。"""
+        """フィンガープリント計算に使う本文。
+        - 破棄済みノードは履歴保全のため保存済みスナップショット（node.text）を返す
+        - replace 後の後継ノードで元文書が旧前任本文のまま未更新なら node.text を優先する
+        - それ以外で文書上にアンカーが見つかれば最新本文を使う
+        """
+        if node.status == STATUS_DISCARDED:
+            return node.text
         if node.anchor and node.path:
             text = self.document_text(node.path)
             if text is not None:
                 found = find_spec_item(text, node.anchor)
                 if found:
+                    if self._is_stale_predecessor_text(node, found.body):
+                        return node.text
                     return found.body
         return node.text
 
@@ -357,6 +381,7 @@ class Provenance:
         ]
         node.status = STATUS_ACTIVE
         self._write_node(node)
+        self.clear_proposal(node.id)
         journal.append(
             self.store,
             "approve",
@@ -383,6 +408,7 @@ class Provenance:
             if node.kind == KIND_SPEC and node.origin == SUPPLEMENT and node.parents:
                 node.origin = ORGANIZED
         self._write_node(node)
+        self.clear_proposal(node.id)
         journal.append(
             self.store,
             "revalidate",
@@ -409,6 +435,7 @@ class Provenance:
             if node.kind == KIND_SPEC and node.origin == SUPPLEMENT and node.parents:
                 node.origin = ORGANIZED
         self._write_node(node)
+        self.clear_proposal(node.id)
         journal.append(
             self.store,
             "rebind",
@@ -429,6 +456,7 @@ class Provenance:
         if repl:
             node.replaced_by = repl
         self._write_node(node)
+        self.clear_proposal(node.id)
         journal.append(
             self.store,
             "discard",
