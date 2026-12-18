@@ -3,7 +3,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from ledger_flow import context as ctx_mod
 from ledger_flow import journal, records
@@ -50,20 +50,51 @@ def build_ui_state(prov):
             if row.get("op") == "discard":
                 discards[uid] = row
 
-    # 文書ごとの行番号・見出しマップ
+    # 文書ごとの行番号・タイトルマップ
     doc_lines = {}
+    doc_titles = {}
     for entry in prov.config()["documents"]:
         path = entry["path"]
         text = prov.document_text(path)
         if text is None:
             continue
-        doc_lines[path] = {item.id: item.line for item in parse_spec_items(text)}
+        parsed_items = parse_spec_items(text)
+        lines_map = {}
+        titles_map = {}
+        for item in parsed_items:
+            lines_map.setdefault(item.id, item.line)
+            titles_map.setdefault(item.id, item.title)
+        doc_lines[path] = lines_map
+        doc_titles[path] = titles_map
+
+    def _split_title_body(node, full_text, parsed_title):
+        raw = str(full_text or "").strip()
+        if "【論点】" in raw and "【決定・回答】" in raw:
+            before, after = raw.split("【決定・回答】", 1)
+            q_lines = [ln.strip() for ln in before.splitlines() if ln.strip()]
+            first_q = q_lines[0].replace("【論点】", "", 1).strip() if q_lines else node.id
+            extra_q = "\n".join(q_lines[1:]).strip()
+            ans_body = after.strip()
+            body = f"{ans_body}\n\n---\n（問い・選択肢）\n{extra_q}" if extra_q else ans_body
+            return first_q, body
+        if parsed_title and parsed_title != raw:
+            body = raw
+            if body.startswith(parsed_title + "\n"):
+                body = body[len(parsed_title) + 1 :].strip()
+            return parsed_title, body or raw
+        lines = raw.splitlines()
+        if len(lines) >= 2:
+            return lines[0].strip(), "\n".join(lines[1:]).strip()
+        return (parsed_title or node.id), raw
 
     ui_nodes = []
     for uid in sorted(nodes):
         node = nodes[uid]
         eff = effective_status(node, invalidated)
         line_no = doc_lines.get(node.path, {}).get(node.anchor, 0)
+        parsed_title = doc_titles.get(node.path, {}).get(node.anchor, "")
+        full_text = prov.body_of(node)
+        node_title, node_body = _split_title_body(node, full_text, parsed_title)
         parent_entries = []
         for link in node.parents:
             p = nodes.get(link.id)
@@ -83,7 +114,9 @@ def build_ui_state(prov):
             "origin": node.origin,
             "status": node.status,
             "effective_status": eff,
-            "text": prov.body_of(node),
+            "title": node_title,
+            "body": node_body,
+            "text": full_text,
             "path": node.path,
             "anchor": node.anchor,
             "line": line_no,
@@ -159,6 +192,7 @@ def apply_ui_actions(prov, actions):
     replaces = [a for a in actions if a.get("action") == "replace"]
     rebinds = [a for a in actions if a.get("action") == "rebind"]
     discards = [a for a in actions if a.get("action") == "discard"]
+    dismissals = [a for a in actions if a.get("action") == "dismiss_proposal"]
 
     applied = []
 
@@ -196,7 +230,23 @@ def apply_ui_actions(prov, actions):
         )
         applied.append({"uid": uid, "action": "replace", "created": res["created"]})
 
+    # 親を先に付け替え・有効化してから子を付け替える（一括 adopt 時の自己失効を防止）
+    rebind_by_uid = {item["uid"]: item for item in rebinds}
+    ordered_rebinds = []
+    visited_rb = set()
+
+    def _visit_rb(uid):
+        if uid in visited_rb or uid not in rebind_by_uid:
+            return
+        visited_rb.add(uid)
+        for pid in rebind_by_uid[uid].get("parents") or []:
+            _visit_rb(pid)
+        ordered_rebinds.append(rebind_by_uid[uid])
+
     for item in rebinds:
+        _visit_rb(item["uid"])
+
+    for item in ordered_rebinds:
         uid = item["uid"]
         new_parents = item.get("parents") or []
         records.rebind(
@@ -232,6 +282,27 @@ def apply_ui_actions(prov, actions):
         )
         applied.append({"uid": uid, "action": "discard"})
 
+    for item in dismissals:
+        uid = item["uid"]
+        prov.node(uid)
+        prov.clear_proposal(uid)
+        journal.append(
+            prov.store,
+            "dismiss_proposal",
+            uid,
+            None,
+            None,
+            reason=item.get("reason") or "Web UI でAI提案を却下（現行維持）",
+            ref="ledger-ui",
+            actor="human",
+        )
+        applied.append({"uid": uid, "action": "dismiss_proposal"})
+
+    # 解決済みのノードに残っていた AI 提案ファイルをクリーンアップする
+    for item in applied:
+        if item.get("uid"):
+            prov.clear_proposal(item["uid"])
+
     # AI推奨と異なるユーザー判断（オーバーライド）があれば、後続AIへの引き継ぎ用に記録する
     action_by_uid = {a["uid"]: a for a in actions if a.get("uid")}
     for item in applied:
@@ -258,10 +329,37 @@ def apply_ui_actions(prov, actions):
     return applied
 
 
-def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
-    """127.0.0.1 専用のローカル Web UI サーバーを生成する。"""
+def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a", extra_projects=()):
+    """127.0.0.1 専用のローカル Web UI サーバーを生成する。複数リポジトリ切替に対応。"""
     if host not in ("127.0.0.1", "localhost"):
         raise LedgerError("セキュリティのため、ledger ui は 127.0.0.1（localhost）のみで起動できます")
+
+    projects = {}
+    ordered_projects = []
+
+    def _register_project(st_path, rp_path):
+        rp = Path(rp_path).resolve()
+        st = Path(st_path).resolve()
+        base = rp.name or "project"
+        key = base
+        idx = 2
+        while key in projects:
+            key = f"{base}-{idx}"
+            idx += 1
+        projects[key] = (st, rp)
+        ordered_projects.append({"id": key, "name": rp.name, "path": str(rp)})
+
+    _register_project(store, repo)
+    for st_path, rp_path in extra_projects or ():
+        _register_project(st_path, rp_path)
+    default_project_id = ordered_projects[0]["id"]
+
+    def _resolve_project(parsed_url):
+        qs = parse_qs(parsed_url.query)
+        pid = (qs.get("project") or [default_project_id])[0]
+        if pid not in projects:
+            raise LedgerError(f"指定されたプロジェクトが見つかりません: {pid}")
+        return pid, projects[pid]
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -292,10 +390,16 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
         def do_GET(self):
             parsed = urlparse(self.path)
             route = parsed.path.rstrip("/") or "/"
+            if route == "/api/projects":
+                self._send_json(HTTPStatus.OK, {"default": default_project_id, "projects": ordered_projects})
+                return
             if route == "/api/state":
                 try:
-                    with open_provenance(store, repo) as prov:
-                        self._send_json(HTTPStatus.OK, build_ui_state(prov))
+                    pid, (st, rp) = _resolve_project(parsed)
+                    with open_provenance(st, rp) as prov:
+                        payload = build_ui_state(prov)
+                        payload["project_id"] = pid
+                        self._send_json(HTTPStatus.OK, payload)
                 except LedgerError as err:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
                 return
@@ -321,9 +425,11 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
 
             if route == "/api/actions":
                 try:
-                    with open_provenance(store, repo) as prov:
+                    pid, (st, rp) = _resolve_project(parsed)
+                    with open_provenance(st, rp) as prov:
                         applied = apply_ui_actions(prov, payload.get("actions", []))
                         state = build_ui_state(prov)
+                        state["project_id"] = pid
                     self._send_json(HTTPStatus.OK, {"applied": applied, "state": state})
                 except LedgerError as err:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
@@ -331,9 +437,11 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
 
             if route == "/api/sync":
                 try:
-                    with open_provenance(store, repo) as prov:
+                    pid, (st, rp) = _resolve_project(parsed)
+                    with open_provenance(st, rp) as prov:
                         lines = sync_documents(prov)
                         state = build_ui_state(prov)
+                        state["project_id"] = pid
                     self._send_json(HTTPStatus.OK, {"synced": lines, "state": state})
                 except LedgerError as err:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(err)})
@@ -344,8 +452,15 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a"):
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def serve_ui(store, repo, *, host="127.0.0.1", port=8765, variant="a", open_browser=True):
-    server = make_server(store, repo, host=host, port=port, default_variant=variant)
+def serve_ui(store, repo, *, host="127.0.0.1", port=8765, variant="a", open_browser=True, extra_projects=()):
+    server = make_server(
+        store,
+        repo,
+        host=host,
+        port=port,
+        default_variant=variant,
+        extra_projects=extra_projects,
+    )
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}/"
     print(f"ledger-flow ローカル承認UIを起動しました: {url}")

@@ -1,0 +1,13 @@
+id: OWNER-15
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: ノードの4状態モデル（未承認/有効/失効/破棄）と、AI提案の有無は直交する別次元として扱う。proposedの表示名は「未承認」へ改め、未承認・失効ではAI提案が必須、有効ではAI提案は任意（非ブロッキング・提案のみ却下可）、破棄ではなしとする。
+recorded_at: '2026-12-13T10:16:20Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

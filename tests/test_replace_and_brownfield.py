@@ -86,10 +86,10 @@ def test_replace_and_rebind_forces_child_verification_and_updates_markdown(init_
             assert reason["replaced_by"] == ["BR1.2"]
             assert "group_id" in reason["replacement_texts"]["BR1.2"]
 
-        # Verify Markdown writeback preserves existing doc and marks old section discarded
+        # Verify universal non-invasion: origin Markdown is NEVER modified or polluted
         md_after = doc.read_text(encoding="utf-8")
-        assert "status=discarded replaced_by=BR1.2" in md_after
-        assert "### [BR1.2]" in md_after
+        assert "status=discarded" not in md_after
+        assert "### [BR1.2]" not in md_after
 
         # Now human explicitly verifies each child: rebind PLAN-01 -> BR1.2, discard PLAN-03
         st2, res2 = _http_json(

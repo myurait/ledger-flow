@@ -21,7 +21,12 @@ from ledger_flow.vocab import OBSERVED, ORGANIZED, SUPPLEMENT
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _BRACKET_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9._-]{1,63})\]\s*(.*)$")
-_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR)\d+(?:\.\d+)*)(?:\*\*)?[:\s—–-]+(.*)$")
+_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)(?:\*\*)?[:\s—–-]+(.*)$")
+# 箇条書きでは「- FR-1.1 の補足: ...」のような文中参照を誤認しないよう、
+# ID直後に区切り記号（: / ： / — / –）または太字（**ID**）がある場合のみ仕様定義とみなす
+_AIDLC_BULLET_ID = re.compile(
+    r"^(?:\*\*((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)[:：—–-]\s*)(.*)$"
+)
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+(.*)$")
 _LEDGER_COMMENT = re.compile(r"<!--\s*ledger:\s*(.*?)\s*-->")
 
@@ -45,6 +50,7 @@ def parse_spec_items(text):
     items = []
     index = _front_matter_end(lines)
     fence = None
+    active_group = None  # (level, label) for body-less container headings (e.g. ### FR-1 機能カテゴリ)
 
     while index < len(lines):
         line = lines[index]
@@ -63,6 +69,8 @@ def parse_spec_items(text):
         heading = _HEADING.match(line)
         if heading:
             level = len(heading.group(1))
+            if active_group and level <= active_group[0]:
+                active_group = None
             parsed_id = _extract_id(heading.group(2).strip())
             if parsed_id:
                 item_id, title_raw = parsed_id
@@ -90,7 +98,7 @@ def parse_spec_items(text):
                     if next_h and (len(next_h.group(1)) <= level or _extract_id(next_h.group(2).strip())):
                         break
                     next_b = _BULLET.match(cur)
-                    if next_b and _extract_id(next_b.group(1).strip()):
+                    if next_b and _extract_id(next_b.group(1).strip(), for_bullet=True):
                         break
                     if not body_lines and _LEDGER_COMMENT.fullmatch(cur_stripped):
                         m = _LEDGER_COMMENT.fullmatch(cur_stripped)
@@ -100,6 +108,11 @@ def parse_spec_items(text):
                     body_lines.append(cur)
                     index += 1
                 body_text = "\n".join(body_lines).strip()
+                # 単体成文の原則（DOM-01）: 本文を持たずメタデータもない見出しラベル（例: ### FR-1 機能カテゴリ）は
+                # 単体で仕様の成文として成立しないため独立ノードにせず、配下の子仕様のグループ文脈タイトルとして引き継ぐ
+                if not body_text and not meta:
+                    active_group = (level, f"{item_id} {title}".strip())
+                    continue
                 full_body = f"{title}\n{body_text}".strip() if title and body_text else (title or body_text)
                 items.append(
                     SpecItem(
@@ -118,7 +131,7 @@ def parse_spec_items(text):
 
         bullet = _BULLET.match(line)
         if bullet:
-            parsed_id = _extract_id(bullet.group(1).strip())
+            parsed_id = _extract_id(bullet.group(1).strip(), for_bullet=True)
             if parsed_id:
                 item_id, rest = parsed_id
                 body_text, meta = _extract_inline_meta(rest)
@@ -128,10 +141,11 @@ def parse_spec_items(text):
                     m = _LEDGER_COMMENT.fullmatch(lines[index].strip())
                     meta = {**meta, **_parse_meta(m.group(1))}
                     index += 1
+                item_title = active_group[1] if active_group else body_text
                 items.append(
                     SpecItem(
                         id=item_id,
-                        title=body_text,
+                        title=item_title,
                         body=body_text,
                         origin=_normalize_origin(meta.get("origin")),
                         parents=tuple(meta.get("parents", ())),
@@ -146,6 +160,86 @@ def parse_spec_items(text):
         index += 1
 
     return items
+
+
+@dataclass(frozen=True)
+class UntaggedSection:
+    line: int  # 1-indexed
+    level: int
+    heading: str
+    preview: str
+    reason: str
+
+
+def find_untagged_sections(text):
+    """永続ID・宣言タグが付与されていない見出しセクション（H2〜H4）を1件ずつ抽出する。
+
+    - H1（文書タイトル）は除外する
+    - すでに抽出された SpecItem の本文範囲内に含まれる小見出しは除外する
+    - 配下に1件以上の SpecItem を含む親見出し（章見出し）は除外する
+    - 本文が空の見出しは除外する
+    """
+    items = parse_spec_items(text)
+    lines = text.splitlines()
+    start_idx = _front_matter_end(lines)
+
+    # 1. コードフェンス外の見出しをすべて収集
+    headings = []
+    fence = None
+    for idx in range(start_idx, len(lines)):
+        line = lines[idx]
+        stripped = line.strip()
+        if fence:
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        fm = _FENCE.match(line)
+        if fm:
+            fence = fm.group(1)
+            continue
+        hm = _HEADING.match(line)
+        if hm:
+            headings.append((idx + 1, len(hm.group(1)), hm.group(2).strip()))
+
+    # 2. 各見出しのセクション範囲（同じか上位レベルの見出し直前まで）を算出
+    untagged = []
+    for pos, (line_no, level, title) in enumerate(headings):
+        if level < 2 or level > 4:
+            continue
+        if _extract_id(title):
+            continue
+        # 既存 SpecItem の本体範囲内に含まれる小見出しはスキップ
+        if any(it.heading_level > 0 and it.line <= line_no <= it.end_line for it in items):
+            continue
+        section_end = len(lines)
+        for next_line, next_level, _ in headings[pos + 1 :]:
+            if next_level <= level:
+                section_end = next_line - 1
+                break
+        # 配下に SpecItem を含むコンテナ見出し（章見出し等）はスキップ
+        if any(line_no <= it.line <= section_end for it in items):
+            continue
+        # 配下に下位見出し（H3/H4）があり、直接の本文がないコンテナ見出しはスキップ
+        direct_end = headings[pos + 1][0] - 1 if pos + 1 < len(headings) and headings[pos + 1][0] <= section_end else section_end
+        body_lines = [
+            ln.strip()
+            for ln in lines[line_no:direct_end]
+            if ln.strip() and not _LEDGER_COMMENT.fullmatch(ln.strip()) and not ln.strip().startswith("```")
+        ]
+        if not body_lines:
+            continue
+        flat = " ".join(body_lines)
+        preview = flat if len(flat) <= 64 else flat[:64] + "…"
+        untagged.append(
+            UntaggedSection(
+                line=line_no,
+                level=level,
+                heading=title,
+                preview=preview,
+                reason="永続ID（FR-/NFR-/AC-/BR-/ADR-）または宣言タグ（[ID]）がないため取り込み対象外",
+            )
+        )
+    return untagged
 
 
 def find_spec_item(text, item_id):
@@ -220,10 +314,15 @@ def append_replacement_to_markdown(text, old_id, new_entries):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _extract_id(content):
+def _extract_id(content, *, for_bullet=False):
     m = _BRACKET_ID.match(content)
     if m:
         return m.group(1), m.group(2).strip()
+    if for_bullet:
+        m = _AIDLC_BULLET_ID.match(content)
+        if m:
+            return (m.group(1) or m.group(2)), m.group(3).strip()
+        return None
     m = _AIDLC_ID.match(content)
     if m:
         return m.group(1), m.group(2).strip()

@@ -51,7 +51,6 @@ flowchart TB
 ---
 
 ## [ARCH-01] ストレージ設計（`provenance/`）
-<!-- ledger: origin=整理 parents=ADR-0002,ADR-0005 -->
 
 Doorstopの `QA/`・`ST/` という人工的な2階層や未使用フィールドを廃止し、シンプルで人間にも読みやすい純粋なYAML形式にする。
 
@@ -98,34 +97,28 @@ replaced_by: []                 # discardedの場合、後継ノードIDの配�
 ---
 
 ## [ARCH-02] 宣言的同期（`ledger sync`）と安全な書き戻し
-<!-- ledger: origin=整理 parents=REQ-06,DOM-01,ADR-0003 -->
 
 AIがドキュメントを執筆する際、1項目ごとに `ledger register` を叩く手続き的負担をなくし、**文書自体に宣言的に因果を記述して `ledger sync` で取り込む**方式を基本とする。
 
-### 3.1 AI-DLCプロジェクトでの取り込み（既存資産の直接活用）
-- **永続IDと `traceability.json`**: `FR` / `NFR` / `AC` / `BR` のIDと、`of`・`source`・`traceability.json` のマッピングをそのままノードおよび親リンクとして取り込む。二重ID（`[ST-xxx]`）を付与させない。
-- **質問ファイルと監査ログ**: `*-questions.md` の `## Q<n>.` と `[Answer]:`、および監査ログの `QUESTION_ANSWERED`（`Person Reply`）と `GATE_APPROVED` を取り込む。質問見出しまたはコメントで前提ノードIDを宣言すれば、回答ノードへも前提リンクを自動継承する。
+### 3.1 AI-DLCプロジェクトでの取り込み（既存資産の直接活用・書式警告・途中導入）
+- **永続IDと `traceability.json`**: `FR` / `NFR` / `AC` / `BR` / `ADR`（ハイフン有無双方に対応）の ID と、`of`・`source`・`traceability.json` のマッピングをそのままノードおよび親リンクとして取り込む。二重 ID（`[ST-xxx]`）を付与させない。本文のない章見出しラベルはノード化せず子仕様へ文脈を引き継ぎ、複数文書に同一 ID 参照があっても上流正本を上書きしない。
+- **質問ファイルと監査ログ**: `*-questions.md` の `## Q<n>.` / `### Q<n>.` と `[Answer]:`、および監査ログを取り込む。回答済みの 1 対 1 Q&A は単体成文の原則に基づき 1 枚の完結した決定ノードへ統合する。
 - **Intent Capture の出所タグ**: `[desc]`, `[Q<n>]`, `[memory:<id>]`, `[assumption]` をそのまま `origin` および親リンクへ変換する。
+- **書式警告（ID 未付与）**: 管理対象の AI-DLC 文書内に永続 ID・宣言タグを持たない見出しセクションがある場合、例外パースは行わず 1 件ずつ書式警告（advisory）として報告する。
+- **途中導入フロー（`ledger adopt`）**: 既存 AI-DLC 成果物への途中導入時は「親なし active」の例外状態を作らず、`ledger adopt` で ID 階層・上流仕様参照・同ステージ Q&A から親候補を推論して提案（`proposals/`）を起票し、`ledger ui` 上のユーザー承認を経て新規導入と同一のグラフ状態へ収束させる。
 
-### 3.2 汎用Markdown文書（PDA・独自設計書）での宣言的記法
-管理対象の仕様・決定・観測項目だけを明示的な記法でマークする（通常の説明段落には何も書かない）。
-
-```markdown
-### [SPEC-auth-01] 認証はステートレスJWT方式を採用する
-<!-- ledger: origin=整理 parents=REQ-01,QA-m4n8p2bc -->
-アクセストークンは有効期限15分のJWTとし、サーバー側にセッション状態を持たない。
-```
-
-- `ledger sync` が文書を走査し、以下を一括実行する：
-  1. 新規宣言された仕様ブロックをノードとして登録（`origin=補完` または `parents` 空なら `status: proposed`、`origin=観測` または有効な `parents` ありの `origin=整理` なら `status: active`）。
-  2. 既存ノードの本文が変わっていればノード側のスナップショットを更新し、追記ログに記録（`status=discarded` マーカー付きセクションは再登録しない）。
+### 3.2 汎用 Markdown 文書（独自設計書・PDA 等）での完全非侵襲 Sidecar 運用
+- **絶対原則（完全非侵襲）**: AI-DLC 成果物か独自設計書かを問わず、**元の Markdown 文書（オリジン）に `<!-- ledger: ... -->` のような管理メタデータを記述せず、`ledger-flow` から元文書への書き戻し・改変も一切行わない**。
+- 元文書は自然な見出し・永続 ID（例：`### [SPEC-auth-01] ...` や `### FR-1.1: ...`）のみで記述し、本文コピー（スナップショット）・出所（`origin`）・親子リンク（`parents`）・世代 ID・履歴はすべて `provenance/` 側で独立管理する。
+- `ledger sync` は元文書を読み取り専用で走査し、以下を一方向で同期する：
+  1. 新規に現れた仕様アイテムをノードとして登録（親未設定のため `status: proposed`）。
+  2. 既存ノードの本文コピーが変わっていれば `provenance/nodes/` 側のスナップショットを更新し、追記ログに記録（下流ノードは動的に失効する）。
   3. 文書から削除されたノードがあれば「削除検知（要破棄確認）」として報告。
-- `ledger replace`（または UI の差し替え確定）時は、既存文書を壊さず旧セクションへ `<!-- ledger: status=discarded replaced_by=... -->` を付与し、直後に後継仕様ブロックを追記する。
+- 親子リンクの付与は、執筆 AI による `ledger register` / `ledger propose`、または途中導入時の `ledger adopt` ＋ `ledger ui` 承認を通じて `provenance/` 側のみで完結させる。
 
 ---
 
 ## [ARCH-03] AI向け失効ガード（`ledger context`）とスコープ付きゲート
-<!-- ledger: origin=整理 parents=REQ-04,DOM-05,ADR-0004,ADR-0005 -->
 
 「失効した仕様が正として使われてしまう」事故を防ぐため、3つの接点で防御を行う。
 
@@ -148,16 +141,15 @@ AIがドキュメントを執筆する際、1項目ごとに `ledger register` �
 ---
 
 ## [ARCH-04] ローカル承認UI（`ledger ui`：Canvas Inspector）
-<!-- ledger: origin=整理 parents=REQ-05,DOM-06,ADR-0004,ADR-0005,OWNER-07,OWNER-09 -->
 
 グラフ中心の **Canvas Inspector** を標準のローカル承認UI（`127.0.0.1` バインド、外部通信なし）として採用する。
 
 ### UIの構成とワークフロー
-1. **全体俯瞰キャンバス・高精細ズーム・失効クラスタ絞り込み**: 左（上位）→ 右（下位）の有向グラフで、`active` / `proposed` / `invalidated` / `discarded` を色分け表示する。エッジを `<svg>`、ノードカードを独立 HTML レイヤーで倍率連動描画することで拡大・縮小時の文字ボケを防ぎ、初期表示も既定 96% の読みやすいサイズで開く。ドラッグパン・ホイールズーム・検索・因果パス強調・大規模プロジェクト向け「失効クラスタのみ」絞り込み表示を備える。
+1. **全体俯瞰キャンバス・直感的なパン＆ズーム・複数リポジトリ切替**: 左（上位）→ 右（下位）の有向グラフで、`active` / `proposed` / `invalidated` / `discarded` を色分け表示し、未確定の `adopt` 親候補も青い破線で可視化する。通常の 2 本指スクロール／ホイールでパン（スクロール）、ピンチイン・アウト／`Ctrl`+ホイールで高精細ズームを行う。`ledger ui --add-repo <path>` により、単一ポート上で複数リポジトリ（進行中プロジェクトと `ledger-flow` 自身など）をヘッダーからシームレスに切り替えられる。
 2. **URL ハッシュ（`#<UID>`）による直接フォーカス**: 各ノードは `#DOM-01`（または `#node=DOM-01&tab=docflow`）形式の URL ハッシュを持ち、AI や他者からのリンク指定で該当ノードへ自動フォーカス・中央表示・詳細ペイン展開できる。ドロワー上部から `#リンク` をワンクリックでコピーできる。
 3. **スティッキー上部＋スクロール可能な詳細インスペクタ（幅リサイズ可能）**:
-   - **上部固定エリア（常時表示）**: ステータスバッジ・UID・AIの復旧提案・アクションボタン（承認／再有効化／親付け替え／差し替え案を作成／破棄）を上部に固定し、本文が長文であっても常に操作できる。
-   - **詳細・差分タブ**: ノード本文全文をスクロール可能なテキストエリアで閲覧でき、失効原因となる親本文の変更および破棄親→後継ノードの差分を **Split/Unified 差分表示** で比較する。
+   - **上部固定エリア（常時表示）**: ステータスバッジ・UID・AIの復旧提案・アクションボタン（親を設定して有効化／承認／再有効化／親付け替え／差し替え案を作成／破棄）を上部に固定し、本文が長文であっても常に操作できる。
+   - **詳細・差分タブ**: **ノードタイトル（論点・見出し）**と**ノード本文（仕様・決定の成文）**を明確に分けて表示し、失効原因となる親本文の変更および破棄親→後継ノードの差分を **Split/Unified 差分表示** で比較する。
    - **文書フロータブ**: 対象文書の周辺仕様の流れとMarkdown原文の中で、選択ノードの位置づけと前後の有効・失効状態をそのまま確認できる。
    - **AIコンテキストタブ**: `ledger context` でAIへ渡される正の仕様・参照禁止リスト・オーバーライド判断をリアルタイム確認できる。
 4. **AI推奨案の2段階プレビュー＆承認フロー**:
@@ -167,7 +159,6 @@ AIがドキュメントを執筆する際、1項目ごとに `ledger register` �
 ---
 
 ## [ARCH-05] AI-DLCプラグインのスリム化統合
-<!-- ledger: origin=整理 parents=REQ-06,ARCH-02,ARCH-03 -->
 
 AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で簡素化する。
 
@@ -178,7 +169,6 @@ AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で�
 ---
 
 ## [ARCH-06] AI-DLCワークフローとの互換性契約
-<!-- ledger: origin=整理 parents=ARCH-05,OWNER-10 -->
 
 `ledger-flow` は AI-DLC ワークフローを補完するツールであるため、AI-DLC の既存運用・成果物フォーマット・ステージ進行を破壊しないための互換性契約を次の 3 点で規定する。
 
@@ -186,9 +176,9 @@ AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で�
    - 互換対象インターフェースは、AI-DLC プラグイン標準（`sensors/`, `tools/`, `overlays`, `memory/`）、センサー入出力契約（`--output-path`, `{pass, findings, findings_count}`, 未導入時 `exit 127`）、および AI-DLC 成果物書式（`traceability.json`、`*-questions.md`、`audit/*.md`、`source-of-truth` YAML ブロック、`FR`/`NFR`/`AC`/`BR` 永続 ID）とする。
    - AI-DLC 本体のアップデート等により `traceability.json` や質問・監査ファイルの書式が想定外になった場合でも、`ledger aidlc sync/check` はクラッシュせず構造化された互換性警告（`報告: ...（互換性フォールバック）`）を出して安全に継続する。
    - これら書式・フォールバック・センサー契約は自動契約テスト（`tests/test_aidlc_integration.py`）で継続検証する。
-2. **`ledger replace` の Markdown 書き戻しと AI-DLC 成果物の境界ガード**:
-   - 汎用 Markdown 文書（`docs/` 等）に対しては `ledger replace` が該当セクション直下へ後継仕様を追記し、旧セクションへ `status=discarded` マーカーを付与する。
-   - 一方、**AI-DLC 管理下の成果物パス（`aidlc/spaces/...` および `.aidlc-engine/...`）に対しては、`ledger-flow` から直接 Markdown へ追記書き戻しを行わない**（自動抑止し `markdown_skipped_reason: "aidlc_managed"` を返す）。AI-DLC 成果物への反映は、AI-DLC の正規フォーマットと `traceability.json` の整合を保てるよう AI-DLC ワークフロー側の編集＋`ledger aidlc sync` で行う。
+2. **完全非侵襲 Sidecar 契約（元文書への書き戻し・メタデータ汚染の全面禁止）**:
+   - AI-DLC 管理下の成果物（`aidlc/spaces/...`）か汎用 Markdown 設計書（`docs/`, `spec/` 等）かを問わず、**`ledger-flow` から元の Markdown 文書へ直接書き戻し・コメント挿入を行わない**（`ledger replace` は常に `markdown_written: false` を返し、`provenance/` 側のみで世代交代と履歴管理を完結させる）。
+   - 元文書の修正自体は人間または AI ワークフロー側が通常の Markdown 編集として行い、`ledger sync`（一方向の読み取り専用同期）で本文コピーと失効状態を最新化する。
 3. **ゲート遮断後の AI-DLC 側への復帰プロトコル**:
    - `ledger-gate` センサーが未処理の失効・未承認提案により `pass: false`（`blocking`）でステージ進行を止めた場合、次の 4 手順で復帰する：
      1. オーナーが `ledger ui` を開き、失効差分と AI 提案を確認して確定する（AI との会話で特定ノードを指す場合は `#<UID>` ハッシュリンクを用いる）。

@@ -1,0 +1,14 @@
+id: OWNER-16
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 'AI-DLCかどうかを問わず、元の設計書・成果物（オリジン）は絶対に破壊・汚染しない。元文書にledger-flowの管理メタデータ（<!-- ledger:
+  ... -->等）を記述せず、ledger-flowから元文書への書き戻しも行わない。本文コピー・出所・親子ツリー・世代ID・履歴はすべてprovenance/側だけで独立管理する。'
+recorded_at: '2026-12-16T10:36:38Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false
