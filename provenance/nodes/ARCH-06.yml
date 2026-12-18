@@ -8,7 +8,7 @@ location:
 parents:
 - id: ARCH-05
   role: 前提
-  hash: j7K45PeTu_F-oMefXUnTU0HVO-ORS4tAbiSYaRPtTrk=
+  hash: s7_rMyv4mueI0g6pTnvWpOlr3W8r2d4feUcymXwlQ6U=
 - id: OWNER-10
   role: 前提
   hash: YAHQgJTRVuvBrZ64DtHh7zQAaxy1hDPw9XzuGMXEF-I=

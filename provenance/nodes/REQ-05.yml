@@ -14,7 +14,7 @@ parents:
   hash: m7hOpeTdowUUsAbVLCnuZY8YUTy6JNPtlefFfupW3pQ=
 - id: ADR-0005
   role: 前提
-  hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
+  hash: IBQU7HSGcmjdJQJ2rNX-N0Ealt63768TnUpvQZxgZRE=
 text: '可視化と人間による意思決定
 
   - R5.1 任意ノードの上流（依拠している前提）・下流（影響を受ける子孫）のツリーをCLIおよびWeb UIで表示できる。

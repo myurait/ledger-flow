@@ -412,7 +412,30 @@ def make_server(store, repo, host="127.0.0.1", port=8765, default_variant="a", e
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
+        def _check_post_origin(self):
+            """別オリジンページからの CSRF 承認リクエストを拒否する（Tailscale Serve 経由の同一ホストは許可）。"""
+            origin = (self.headers.get("Origin") or "").strip()
+            host_hdr = (self.headers.get("Host") or "").strip()
+            if origin:
+                origin_host = urlparse(origin).netloc
+                if not origin_host or (host_hdr and origin_host != host_hdr):
+                    self._send_json(
+                        HTTPStatus.FORBIDDEN,
+                        {"error": f"同一オリジン以外からの承認API呼び出しは拒否されました: {origin}"},
+                    )
+                    return False
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype and ctype != "application/json":
+                self._send_json(
+                    HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                    {"error": "Content-Type は application/json を指定してください"},
+                )
+                return False
+            return True
+
         def do_POST(self):
+            if not self._check_post_origin():
+                return
             parsed = urlparse(self.path)
             route = parsed.path.rstrip("/")
             length = int(self.headers.get("Content-Length", "0") or "0")

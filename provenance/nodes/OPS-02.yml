@@ -8,10 +8,10 @@ location:
 parents:
 - id: REQ-05
   role: 前提
-  hash: isd49SUQvz4B-9xXdFEyRtpG_jBsTYZGluZ1RJBjTDA=
+  hash: sp5WxOyiS-dLrUsgtUUQEqxSKxJV95YcR0T0xkbvWI8=
 - id: ARCH-03
   role: 前提
-  hash: l4aEnX0W2C2-WbYiAXea5MPOkMBM0br8h4a4V9hagU0=
+  hash: 1nV8nZkdb_yoIBCXRdFWLqdV38yEny74aXIpjk2YOgY=
 text: "AI推奨と異なる判断をユーザーが確定した場合の扱い\n仕様の最終決定権は常に人間にあり、AI推奨に反する選択も UI・CLI から確定できる。ただし、矛盾の性質によって後続の扱いを2層に分ける。\n\
   \n1. **グラフ構造上の矛盾（機械的に遮断）**\n   - 破棄済み・失効中の親を残したまま子だけを再有効化したり、循環参照を作る付け替えは、UIの確定ボタンおよびAPI/CLIのバリデーションで遮断する。\n\
   2. **意味的な矛盾（人間の判断を正として引き継ぎ、1往復だけ意図をすり合わせる）**\n   - **AI推奨=再有効化 → ユーザーが破棄**: 破棄したノードの子孫は即座に\

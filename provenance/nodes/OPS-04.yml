@@ -8,13 +8,13 @@ location:
 parents:
 - id: REQ-06
   role: 前提
-  hash: 0RPO3CIEaWPTNgTkHFe2i8734SjYe-QECiOv6IrY12M=
+  hash: RbVoAWzD3Vg_5oaq54XjydXa4HnyqVQ-AzCWvqb1w18=
 - id: DOM-02
   role: 前提
-  hash: 2eGXAxXUG7EX1cK_xHn7nXirEuh9id8I5l9J0mvsK-E=
+  hash: 2nuFin7nYOIbCJpMLmr_XgykHaPcX2XFwpYQEi-F2ss=
 - id: ARCH-03
   role: 前提
-  hash: l4aEnX0W2C2-WbYiAXea5MPOkMBM0br8h4a4V9hagU0=
+  hash: 1nV8nZkdb_yoIBCXRdFWLqdV38yEny74aXIpjk2YOgY=
 text: '既存・複雑システムへの段階導入とスコープ境界
 
   過剰に複雑化した既存システム（PDAやレガシー改修等）へは、全過去文書を丸ごと仕様化しようとせず、**今回の改修 Intent の変更境界＋Reverse Engineering

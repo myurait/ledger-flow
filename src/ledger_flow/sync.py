@@ -62,6 +62,7 @@ def sync_documents(prov, paths=()):
                     and existing.status != STATUS_DISCARDED
                     and (not existing.path or existing.path == path)
                     and existing.text != item.body
+                    and not prov._is_stale_predecessor_text(existing, item.body)
                 ):
                     prov.update_text(existing, item.body, op="sync", actor="tool")
                     lines.append(f"本文を更新しました: {existing.id}（{path}:{item.line}）")
