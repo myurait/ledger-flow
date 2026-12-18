@@ -29,11 +29,16 @@ def sync_documents(prov, paths=()):
 
     lines = []
     # 同一文書内の親参照も解決できるよう、2パスで同期する（未作成親が同ファイル後方にある場合も考慮）
+    # 複数文書に同一 ID が現れた場合は、上流側の先頭定義を正本とし、別文書の参照による上書きを防ぐ
     pending_items = []
+    seen_ids = set()
     for path, text in texts.items():
         for item in parse_spec_items(text):
             if item.status == STATUS_DISCARDED:
                 continue
+            if item.id in seen_ids:
+                continue
+            seen_ids.add(item.id)
             pending_items.append((path, item))
 
     # 既存ノードの本文更新、および新規ノードの登録（トポロジカル順に解決）
@@ -44,10 +49,20 @@ def sync_documents(prov, paths=()):
         progressed = False
         next_remaining = []
         nodes = prov.nodes()
+        active_by_anchor = {
+            (n.path, n.anchor): n
+            for n in nodes.values()
+            if n.kind == KIND_SPEC and n.status != STATUS_DISCARDED and n.anchor
+        }
         for path, item in remaining:
-            existing = nodes.get(item.id)
+            existing = active_by_anchor.get((path, item.id)) or nodes.get(item.id)
             if existing is not None:
-                if existing.kind == KIND_SPEC and existing.status != STATUS_DISCARDED and existing.text != item.body:
+                if (
+                    existing.kind == KIND_SPEC
+                    and existing.status != STATUS_DISCARDED
+                    and (not existing.path or existing.path == path)
+                    and existing.text != item.body
+                ):
                     prov.update_text(existing, item.body, op="sync", actor="tool")
                     lines.append(f"本文を更新しました: {existing.id}（{path}:{item.line}）")
                 progressed = True

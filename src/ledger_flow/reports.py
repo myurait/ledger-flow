@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ledger_flow import journal
 from ledger_flow.aidlc_version import version_problem
-from ledger_flow.spec_parser import parse_spec_items
+from ledger_flow.spec_parser import find_untagged_sections, parse_spec_items
 from ledger_flow.vocab import (
     APPROVAL,
     KIND_SPEC,
@@ -26,6 +26,7 @@ REPORT_NO_PARENT = "整理に親がない"
 REPORT_BAD_ORIGIN = "出所が不正"
 REPORT_JOURNAL_CHANGED = "経緯ログの異常"
 REPORT_AIDLC_VERSION = "AI-DLCバージョン範囲外"
+REPORT_FORMAT_WARNING = "書式警告（ID未付与）"
 
 SNIPPET_LIMIT = 48
 
@@ -39,6 +40,7 @@ def collect(prov):
     found += _link_reports(prov, nodes)
     found += _proposed_reports(prov, nodes)
     found += _document_sync_reports(prov, nodes)
+    found += _format_warning_reports(prov)
     found += _original_text_reports(nodes, rows)
     found += _journal_reports(prov.store)
     found += _aidlc_version_reports(prov)
@@ -70,7 +72,8 @@ def _shape_reports(nodes):
                     )
                 )
         elif node.origin == APPROVAL:
-            if not any(link.role == ROLE_TARGET for link in node.parents) and not node.baseline:
+            self_contained_qa = "【論点】" in (node.text or "")
+            if not any(link.role == ROLE_TARGET for link in node.parents) and not node.baseline and not self_contained_qa:
                 found.append(_report(REPORT_NO_TARGET, uid, "承認ノードに対象（role=対象）が指定されていません"))
         elif node.origin == ORGANIZED and not node.parents:
             found.append(_report(REPORT_NO_PARENT, uid, "整理ノードに親ノードが指定されていません"))
@@ -140,7 +143,10 @@ def _document_sync_reports(prov, nodes):
         content = prov.document_text(path)
         if content is None:
             continue
-        items_by_doc[path] = {item.id: item for item in parse_spec_items(content)}
+        by_id = {}
+        for item in parse_spec_items(content):
+            by_id.setdefault(item.id, item)
+        items_by_doc[path] = by_id
 
     for uid in sorted(nodes):
         node = nodes[uid]
@@ -162,6 +168,46 @@ def _document_sync_reports(prov, nodes):
                     uid,
                     f"{node.path}:{item.line} 文書の本文が変更されています（ledger sync で反映）",
                 )
+            )
+    return found
+
+
+def _format_warning_reports(prov):
+    """管理対象文書内で永続ID・宣言タグが未付与の見出しセクションを1件ずつ報告する。
+
+    - AI-DLC 管理下文書（aidlc/spaces/...）では全未付与セクションを1件ずつ報告する
+    - 汎用 Markdown 文書では、宣言済み仕様が0件の文書のみ未付与セクションを報告する
+    """
+    found = []
+    registered_paths = sorted({entry["path"] for entry in prov.config()["documents"]})
+    for path in registered_paths:
+        content = prov.document_text(path)
+        if content is None:
+            continue
+        items = parse_spec_items(content)
+        normalized = str(path or "").replace("\\", "/").lstrip("./")
+        is_aidlc = (
+            normalized.startswith("aidlc/spaces/")
+            or "/aidlc/spaces/" in normalized
+            or normalized.startswith(".aidlc-engine/")
+        )
+        if items and not is_aidlc:
+            continue
+        for sec in find_untagged_sections(content):
+            hashes = "#" * sec.level
+            detail = (
+                f"{path}:{sec.line} [{hashes} {sec.heading}] "
+                f"{sec.reason}（抜粋: {sec.preview}）"
+            )
+            found.append(
+                {
+                    "kind": REPORT_FORMAT_WARNING,
+                    "uid": "",
+                    "path": path,
+                    "line": sec.line,
+                    "heading": sec.heading,
+                    "detail": detail,
+                }
             )
     return found
 

@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ledger-flow 承認UI</title>
 <style>
 :root{
@@ -38,11 +38,11 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
-.app{display:flex;flex-direction:column;height:100%}
+html,body{width:100%;height:100%;margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+.app{position:fixed;inset:0;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden}
 
 /* Header */
-header{background:var(--surface);border-bottom:1px solid var(--line);padding:9px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;z-index:8}
+header{flex:none;width:100%;max-width:100%;background:var(--surface);border-bottom:1px solid var(--line);padding:9px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;z-index:8;overflow-x:clip}
 .h-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 h1{margin:0;font-size:16.5px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .ver{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:500;color:var(--sub);background:var(--panel);padding:2px 7px;border-radius:5px;border:1px solid var(--line)}
@@ -77,21 +77,27 @@ h1{margin:0;font-size:16.5px;letter-spacing:-.01em;display:flex;align-items:cent
 .pr-table tbody tr:hover{background:var(--panel)}
 
 /* Toolbar */
-.toolbar{background:var(--surface);border-bottom:1px solid var(--line);padding:0 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.tabs{display:flex;gap:2px;overflow-x:auto}
+.toolbar{background:var(--surface);border-bottom:1px solid var(--line);padding:0 16px;display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;max-width:100%}
+.tabs{display:flex;gap:2px;overflow-x:auto;max-width:100%}
 .tabs button{font:inherit;font-size:12.5px;background:none;border:0;border-bottom:2.5px solid transparent;color:var(--sub);padding:9px 11px 7px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--c);font-weight:600}
 .tabs .sw{width:8px;height:8px;border-radius:2px;background:var(--c)}
 .tabs b{font-family:"IBM Plex Mono",monospace;font-size:11px;padding:1px 6px;border-radius:9px;background:var(--panel);color:var(--c)}
-.tool-right{margin-left:auto;display:flex;gap:8px;align-items:center;padding:5px 0}
-.search{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:190px}
-.zoom-grp{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.tool-right{margin-left:auto;display:flex;gap:6px 8px;align-items:center;padding:5px 0;flex-wrap:wrap;max-width:100%}
+.search-grp{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg);overflow:hidden;max-width:100%}
+.search{font:inherit;font-size:12.5px;padding:5px 9px;border:0;background:transparent;color:var(--ink);width:155px;min-width:90px;outline:none}
+.search-cnt{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--sub);padding:0 5px;white-space:nowrap}
+.search-nav{font:inherit;font-size:11px;border:0;border-left:1px solid var(--line);background:var(--surface);color:var(--ink);padding:5px 7px;cursor:pointer;line-height:1}
+.search-nav:hover{background:var(--panel)}
+.search-nav:disabled{opacity:.35;cursor:not-allowed}
+.nb.search-hit{box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 0 0 2.5px color-mix(in srgb,var(--blue) 55%,transparent)}
+.zoom-grp{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
 .zoom-grp button{font:inherit;font-size:12px;border:0;background:var(--surface);color:var(--ink);padding:5px 9px;cursor:pointer}
 .zoom-grp button:hover{background:var(--panel)}
 
 /* Workspace & Graph */
-.workspace{flex:1;display:flex;position:relative;overflow:hidden}
-.canvas-wrap{flex:1;position:relative;overflow:hidden;background:var(--panel);cursor:grab;user-select:none}
+.workspace{flex:1;display:flex;width:100%;max-width:100vw;position:relative;overflow:hidden;overflow-x:clip}
+.canvas-wrap{flex:1;min-width:0;position:relative;overflow:hidden;overflow:clip;contain:layout paint;background:var(--panel);cursor:grab;user-select:none;touch-action:none}
 .canvas-wrap.panning{cursor:grabbing}
 .canvas-stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;--s:1}
 .edge-svg{display:block;pointer-events:none;overflow:visible}
@@ -108,6 +114,10 @@ h1{margin:0;font-size:16.5px;letter-spacing:-.01em;display:flex;align-items:cent
 .nb-id{font-family:"IBM Plex Mono",monospace;font-size:calc(11px * var(--s));font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nb-st{font-size:calc(10.5px * var(--s));font-weight:700;color:var(--c);white-space:nowrap}
 .nb-txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nb-title{font-size:12px;font-weight:700;line-height:1.3;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-body{font-size:11.5px;line-height:1.35;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.title-box{font:600 14px/1.55 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.proj-select{font:inherit;font-size:12.5px;font-weight:600;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 path.edge{fill:none;stroke:var(--line);stroke-width:1.6;transition:opacity .15s}
 path.edge.dim{opacity:.14}
 path.edge.hot{stroke:var(--ink);stroke-width:2.3}
@@ -120,18 +130,37 @@ path.edge.rebind-old{stroke:var(--discarded);stroke-width:1.3;stroke-dasharray:3
 .resizer{width:6px;cursor:col-resize;background:transparent;position:relative;z-index:5;flex:none;margin-left:-3px}
 .resizer:hover,.resizer.dragging{background:color-mix(in srgb,var(--blue) 45%,transparent)}
 .resizer.hidden{display:none}
-aside.drawer{width:550px;min-width:380px;max-width:74vw;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;z-index:4}
+aside.drawer{width:520px;min-width:320px;max-width:52vw;flex:none;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;z-index:4}
 aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 
 /* Sticky Top Cluster inside Drawer: Status + Proposal + Actions NEVER scroll away */
 .d-sticky-top{flex:none;background:var(--surface);border-bottom:1.5px solid var(--line);box-shadow:0 3px 10px rgba(0,0,0,.05);z-index:3}
-.d-head{padding:11px 16px;background:var(--cb);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.st-pill{font-size:12px;font-weight:700;color:var(--c);background:var(--surface);padding:2px 9px;border-radius:999px;border:1.5px solid var(--c)}
+.d-head{padding:10px 14px 10px 16px;background:var(--cb);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px;position:relative}
+.d-head-row{display:flex;align-items:center;gap:7px;min-width:0;padding-right:28px}
+.st-pill{flex:none;font-size:12px;font-weight:700;color:var(--c);background:var(--surface);padding:2px 9px;border-radius:999px;border:1.5px solid var(--c);white-space:nowrap}
+.prop-pill{flex:none;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 45%,transparent);white-space:nowrap}
+.nb-prop{font-size:10px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:1px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 40%,transparent);white-space:nowrap}
+.stage-pill{flex:none;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--sc,var(--sub)) 14%,var(--surface));color:var(--sc,var(--sub));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 32%,transparent);white-space:nowrap}
+.stage-col-hdr{position:absolute;top:0;font-size:calc(12px * var(--s));font-weight:700;color:var(--sc,var(--sub));background:color-mix(in srgb,var(--sc,var(--sub)) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 30%,var(--line));border-radius:calc(7px * var(--s));padding:calc(5px * var(--s)) calc(10px * var(--s));display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-col-hdr span{font-family:"IBM Plex Mono",monospace;font-size:calc(10.5px * var(--s));opacity:.8}
+@keyframes lspin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lspin .65s linear infinite;vertical-align:-2px;margin-right:5px}
+.d-uid-wrap{flex:none;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
 .d-uid{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:600;color:var(--ink)}
-.d-loc{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--sub);margin-right:auto}
+.hash-btn{font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;line-height:1;padding:2px 4px;border:0;border-radius:4px;background:transparent;color:var(--sub);cursor:pointer;opacity:.75}
+.hash-btn:hover{opacity:1;color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.d-loc{flex:1;min-width:0;overflow:hidden;display:flex;justify-content:flex-end;white-space:nowrap;font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--sub);mask-image:linear-gradient(to right,transparent 0,black 24px,black 100%);-webkit-mask-image:linear-gradient(to right,transparent 0,black 24px,black 100%)}
+.d-loc-in{flex:none;white-space:nowrap;padding-left:24px}
+.d-title{font-size:15.5px;font-weight:700;line-height:1.45;color:var(--ink);padding-right:24px;word-break:break-word}
+.close-x{position:absolute;top:6px;right:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-size:22px;line-height:1;font-weight:400;border:0;border-radius:6px;background:transparent;color:var(--sub);cursor:pointer;transition:background .12s,color .12s}
+.close-x:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
 .d-proposal{padding:10px 16px;background:var(--blue-bg);border-bottom:1px solid color-mix(in srgb,var(--blue) 28%,var(--line));font-size:12.5px;line-height:1.55}
-.d-prop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
-.d-prop-head strong{color:var(--blue);font-size:12px}
+.d-prop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.d-prop-head strong{color:var(--blue);font-size:12.5px}
+.adopt-btn{font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:7px;border:1.5px solid var(--blue);background:var(--blue);color:var(--on);cursor:pointer;transition:opacity .12s,background .12s;white-space:nowrap}
+.adopt-btn:hover{opacity:.88}
+.adopt-btn.outline{background:var(--surface);color:var(--blue)}
+.adopt-btn.outline:hover{opacity:1;background:color-mix(in srgb,var(--blue) 12%,var(--surface))}
 .d-actions{padding:10px 16px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
 .act-btns{display:flex;flex-wrap:wrap;gap:7px}
 .act-btn{flex:1;min-width:96px;font:inherit;font-size:12.5px;font-weight:600;padding:7px 10px;border-radius:7px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:all .12s}
@@ -155,9 +184,40 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .sec-row:first-child{margin-top:0}
 .sec-lbl{font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:.02em;margin:0}
 
-/* Full Textarea Viewer for Node Body */
-.body-textarea{width:100%;min-height:110px;max-height:260px;resize:vertical;font:13.5px/1.7 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none}
-.body-textarea:focus{border-color:var(--blue)}
+/* Full Markdown Body Viewer */
+.md-body{font:14px/1.75 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);word-break:break-word}
+.md-body h1,.md-body h2,.md-body h3,.md-body h4{margin:14px 0 6px;font-weight:700;line-height:1.4;color:var(--ink)}
+.md-body h1{font-size:17px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.md-body h2{font-size:15.5px}
+.md-body h3{font-size:14.5px}
+.md-body h4{font-size:13.5px;color:var(--sub)}
+.md-body p{margin:0 0 10px}
+.md-body p:last-child{margin-bottom:0}
+.md-body ul,.md-body ol{margin:4px 0 10px;padding-left:20px}
+.md-body li{margin:3px 0}
+.md-body li > ul,.md-body li > ol{margin:2px 0 4px}
+.md-body code{font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--panel);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:4px;padding:1px 5px}
+.md-body pre{margin:8px 0 12px;padding:10px 12px;border-radius:7px;background:var(--bg);border:1px solid var(--line);overflow-x:auto}
+.md-body pre code{background:none;border:0;padding:0;font-size:12px;line-height:1.55}
+.md-body blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--blue);color:var(--sub);background:var(--bg);border-radius:0 6px 6px 0}
+.md-body hr{border:0;border-top:1px solid var(--line);margin:12px 0}
+.md-body table{width:100%;border-collapse:collapse;margin:8px 0 12px;font-size:12.5px}
+.md-body th,.md-body td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.md-body th{background:var(--panel);font-weight:700}
+.md-body a{color:var(--blue);text-decoration:underline}
+.menu-wrap{position:relative}
+.menu-btn{width:34px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.menu-btn:hover{background:var(--panel)}
+.menu-pop{position:absolute;top:calc(100% + 6px);right:0;min-width:205px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:5px;z-index:40;display:flex;flex-direction:column;gap:2px}
+.menu-pop[hidden]{display:none}
+.menu-item{width:100%;text-align:left;font:inherit;font-size:12.5px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+.menu-item:hover{background:var(--panel)}
+.meta-dl{display:grid;grid-template-columns:108px 1fr;gap:8px 12px;margin:4px 0 14px;font-size:12.5px}
+.meta-dl dt{color:var(--sub);font-weight:600}
+.meta-dl dd{margin:0;font-family:"IBM Plex Mono",monospace;word-break:break-all;color:var(--ink)}
+.j-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.j-row{font-size:12px;line-height:1.45;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg)}
+.j-row .j-top{display:flex;gap:8px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--sub);margin-bottom:2px}
 
 /* GitHub-style Split / Unified Diff */
 .gh-diff{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px;background:var(--surface)}
@@ -174,6 +234,23 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .diff-table td{vertical-align:top;padding:3px 7px;overflow-wrap:anywhere;white-space:pre-wrap}
 .diff-table td.ln{width:30px;text-align:right;color:var(--sub);user-select:none;font-size:11px;padding-right:6px;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .diff-table td.sg{width:18px;text-align:center;user-select:none;font-weight:700;padding:3px 0}
+.pv-diff{display:flex;flex-direction:column}
+.pv-diff-row{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.pv-diff-row:first-child{border-top:0}
+.pv-cell{padding:8px 11px;min-width:0;overflow-x:auto}
+.pv-cell.left{border-right:1px solid var(--line)}
+.pv-cell.eq{opacity:.76}
+.pv-cell.del{background:var(--diff-del-bg);border-left:3px solid var(--invalidated)}
+.pv-cell.add{background:var(--diff-add-bg);border-left:3px solid var(--green)}
+.pv-cell.emp{background:var(--diff-empty)}
+.pv-cell .md-body{font-size:12.5px;line-height:1.6}
+.pv-cell .md-body table{font-size:11.5px;margin:4px 0}
+.pv-cell .md-body p{margin:0 0 6px}
+.pv-cell .md-body p:last-child{margin-bottom:0}
+.parent-preview-card{border:1px solid var(--line);border-left:3.5px solid var(--blue);border-radius:8px;padding:9px 12px;background:var(--bg);margin-bottom:8px;cursor:pointer;transition:background .12s}
+.parent-preview-card:hover{background:var(--panel)}
+.parent-preview-head{display:flex;align-items:center;gap:7px;margin-bottom:4px;font-size:12px}
+.parent-preview-body{font-size:12.5px;line-height:1.55;color:var(--sub);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .diff-table td.mid-sep{border-right:1px solid var(--line)}
 .diff-table td.del{background:var(--diff-del-bg)}.diff-table td.del-ln{background:var(--diff-del-num);color:var(--invalidated)}
 .diff-table td.add{background:var(--diff-add-bg)}.diff-table td.add-ln{background:var(--diff-add-num);color:var(--green)}
@@ -222,7 +299,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
 .dock-btn:disabled{opacity:.4;cursor:not-allowed}
 .toast{position:fixed;right:20px;bottom:64px;background:var(--ink);color:var(--on);padding:10px 16px;border-radius:9px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:30;opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
-@media(max-width:860px){aside.drawer{position:fixed;right:0;top:92px;bottom:52px;width:94vw!important;max-width:94vw;box-shadow:-8px 0 28px rgba(0,0,0,.25)}.resizer{display:none}}
+@media(max-width:920px){aside.drawer{position:fixed;right:0;top:0;bottom:0;width:min(520px,92vw)!important;max-width:92vw;box-shadow:-8px 0 28px rgba(0,0,0,.25);z-index:25}.resizer{display:none}}
 </style>
 </head>
 <body>
@@ -230,13 +307,18 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
   <header>
     <div class="h-left">
       <h1>ledger-flow 承認UI</h1>
+      <select class="proj-select" id="projectSelect" hidden title="表示するプロジェクトを切替"></select>
       <span class="gate-badge blocked" id="gateBadge"><i></i><span id="gateLabel">読込中</span></span>
     </div>
     <div class="h-right">
       <button class="btn blue" id="previewAiBtn">AI推奨案をプレビュー</button>
-      <button class="btn" id="modeToggle">見本シナリオ</button>
-      <button class="btn" id="syncBtn" hidden>文書を同期</button>
-      <button class="btn" id="themeBtn">テーマ</button>
+      <button class="btn" id="syncBtn" hidden title="【文書 → ledger-flow への取り込み】登録済みMarkdownの変更を読み取り、ノード本文と失効状態を最新化します（AI-DLC文書側への書き戻しは行いません）">文書から再読込</button>
+      <div class="menu-wrap">
+        <button class="menu-btn" id="menuBtn" aria-haspopup="true" aria-expanded="false" title="メニュー">☰</button>
+        <div class="menu-pop" id="menuPop" hidden role="menu">
+          <button class="menu-item" id="themeBtn" role="menuitem">テーマ切替（ライト / ダーク）</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -264,8 +346,13 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
   <div class="toolbar">
     <div class="tabs" id="laneTabs" role="tablist"></div>
     <div class="tool-right">
+      <button class="btn" id="layoutBtn" hidden title="グラフの列配置をAI-DLCステージ順と因果深さ順で切り替えます">ステージ列</button>
+      <button class="btn" id="propOnlyBtn" aria-pressed="false">AI提案あり</button>
       <button class="btn" id="clusterBtn" aria-pressed="false">失効クラスタのみ</button>
-      <input class="search" id="searchInput" type="search" placeholder="ID・本文を検索">
+      <div class="search-grp">
+        <input class="search" id="searchInput" type="search" placeholder="ID・タイトル・本文を検索">
+        <span class="search-cnt" id="searchCount" hidden></span>
+      </div>
       <div class="zoom-grp">
         <button id="zoomOut" title="縮小">−</button>
         <button id="zoom100" title="等倍表示">100%</button>
@@ -298,58 +385,72 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
 <div class="toast" id="toast"></div>
 
 <script>
-const SAMPLE_STATE = {
-  name: "見本プロジェクト（AI-DLC 仕様巻き戻りシナリオ）",
-  gate_blocked: true,
-  nodes: [
-    { uid:"REQ-00", kind:"answer", origin:"一次回答", status:"active", effective_status:"active", text:"タスクの検索機能を作る。\n単一のタスクだけでなく、関連する関連タスク群をまとめて探せるようにしたい。", path:"docs/intent.md", line:4, recorded_at:"2026-12-01T09:00:00Z", parents:[], children:["FR1","SPEC-key-seq","SPEC-key-uuid"], mark:null, proposal:null, journal:[{ts:"2026-12-01T09:00:00Z",op:"answer",actor:"human",reason:""}] },
-    { uid:"FR1", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"検索の単位はタスクグループ（グループ単位）とする。\nグループ内のいずれかのタスクがクエリに一致した場合、そのグループ全体を1件の検索結果として返す。\n表示順はグループ内最新タスクの降順を既定とする。", path:"docs/requirements.md", line:12, recorded_at:"2026-12-01T09:10:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:["Q5","A5","AC1.1","SPEC-rate-01"], mark:null, proposal:null, journal:[{ts:"2026-12-01T09:10:00Z",op:"sync",actor:"tool",reason:""},{ts:"2026-12-05T14:20:00Z",op:"sync",actor:"tool",reason:"検索単位をタスク→タスクグループへ改定"}] },
-    { uid:"Q5", kind:"question", origin:"補完", status:"active", effective_status:"invalidated", text:"検索結果の表示形式はどれにしますか？\nA. タスクごとに1件としてフラット一覧表示\nB. タスク日時で折りたたんでタイムライン表示\nX. Other（自由記述）", path:"docs/design-questions.md", line:8, recorded_at:"2026-12-02T10:00:00Z", parents:[{uid:"FR1",role:"前提"}], children:["A5"], mark:{uid:"Q5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。\n一致したタスクのみを個別に検索結果として返す。\n表示順はタスク日時の降順を既定とする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。\nグループ内のいずれかのタスクがクエリに一致した場合、そのグループ全体を1件の検索結果として返す。\n表示順はグループ内最新タスクの降順を既定とする。"}]}, proposal:{action:"破棄",text:"FR1が単一タスクからタスクグループ単位へ改定されたため、単一タスクを前提にした選択肢A/Bは前提が崩壊しています。破棄してグループ表示用の選択肢で聞き直すことを推奨します。"}, journal:[{ts:"2026-12-02T10:00:00Z",op:"ask",actor:"ai",reason:""}] },
-    { uid:"A5", kind:"answer", origin:"承認", status:"active", effective_status:"invalidated", text:"A（タスクごとに1件としてフラット一覧表示）", path:"docs/design-questions.md", line:15, recorded_at:"2026-12-02T10:05:00Z", parents:[{uid:"Q5",role:"対象"},{uid:"FR1",role:"前提"}], children:["BR1.1"], mark:{uid:"A5",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。\n一致したタスクのみを個別に検索結果として返す。\n表示順はタスク日時の降順を既定とする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。\nグループ内のいずれかのタスクがクエリに一致した場合、そのグループ全体を1件の検索結果として返す。\n表示順はグループ内最新タスクの降順を既定とする。"}]}, proposal:{action:"破棄",text:"前提のFR1改定および質問Q5の破棄に伴い、この選択は維持できません。破棄して新しい質問へ答え直す必要があります。"}, journal:[{ts:"2026-12-02T10:05:00Z",op:"answer",actor:"human",reason:""}] },
-    { uid:"AC1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索クエリは2文字以上の日本語・英数字を受け付ける。\nP95レスポンスタイムは500ms以内とし、タイムアウト時は部分結果ではなくエラーを返す。", path:"docs/requirements.md", line:22, recorded_at:"2026-12-02T10:10:00Z", parents:[{uid:"FR1",role:"前提"}], children:["PLAN-02"], mark:{uid:"AC1.1",direct:true,reasons:[{parent:"FR1",role:"前提",cause:"parent_revised",cause_label:"本文の改定",recorded_text:"検索の単位は単一のタスクとする。\n一致したタスクのみを個別に検索結果として返す。\n表示順はタスク日時の降順を既定とする。",current_text:"検索の単位はタスクグループ（グループ単位）とする。\nグループ内のいずれかのタスクがクエリに一致した場合、そのグループ全体を1件の検索結果として返す。\n表示順はグループ内最新タスクの降順を既定とする。"}]}, proposal:{action:"再有効化",text:"クエリ文字数制約（2文字以上）とP95 500msの応答目標は、検索単位がタスクグループになってもそのまま成立します。再有効化を推奨します。"}, journal:[{ts:"2026-12-02T10:10:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"BR1.1", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索結果のページネーションはタスクID（task_id）の昇順カーソルで行う。\n1ページあたりの既定件数は20件、最大100件とする。", path:"docs/rules.md", line:10, recorded_at:"2026-12-02T11:00:00Z", parents:[{uid:"A5",role:"前提"}], children:["PLAN-01"], mark:{uid:"BR1.1",direct:false,reasons:[]}, proposal:{action:"破棄",text:"上位のA5が破棄対象のため、task_id基準のページネーションルールは破棄し、project_id基準で再設計すべきです。"}, journal:[{ts:"2026-12-02T11:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"PLAN-01", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"postsテーブルにカーソル用複合インデックス (created_at, task_id) を追加するマイグレーションを作成する。", path:"docs/plan.md", line:8, recorded_at:"2026-12-03T09:00:00Z", parents:[{uid:"BR1.1",role:"前提"}], children:[], mark:{uid:"PLAN-01",direct:false,reasons:[]}, proposal:{action:"破棄",text:"BR1.1の破棄に伴い不要になります。グループテーブル向けのインデックス設計へ差し替えます。"}, journal:[{ts:"2026-12-03T09:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"PLAN-02", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"検索APIのP95レイテンシ500msを検証する負荷テストシナリオをCIパイプラインに組み込む。", path:"docs/plan.md", line:15, recorded_at:"2026-12-03T09:10:00Z", parents:[{uid:"AC1.1",role:"前提"}], children:[], mark:{uid:"PLAN-02",direct:false,reasons:[]}, proposal:{action:"再有効化",text:"親のAC1.1が再有効化されれば、負荷テスト計画もそのまま維持できます。"}, journal:[{ts:"2026-12-03T09:10:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-key-seq", kind:"spec", origin:"整理", status:"discarded", effective_status:"discarded", text:"タスクキーはDBの自動採番連番（BIGINT）とする。", path:"docs/rules.md", line:24, recorded_at:"2026-12-02T11:30:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:["SPEC-idx-key"], mark:null, proposal:null, discard:{reason:"分散書き込み時の衝突回避およびURL推測防止のためULIDへ変更",at:"2026-12-04T16:00:00Z",replaced_by:["SPEC-key-uuid"],replaced_text:"タスクおよびグループの主キーは時系列ソート可能なULIDとする。"}, journal:[{ts:"2026-12-04T16:00:00Z",op:"discard",actor:"human",reason:"ULIDへ変更"}] },
-    { uid:"SPEC-key-uuid", kind:"spec", origin:"整理", status:"active", effective_status:"active", text:"タスクおよびグループの主キーは時系列ソート可能なULIDとする。\nDB格納時は16バイトのBINARY(16)またはネイティブUUID型を使用する。", path:"docs/rules.md", line:28, recorded_at:"2026-12-04T16:00:00Z", parents:[{uid:"REQ-00",role:"前提"}], children:[], mark:null, proposal:null, journal:[{ts:"2026-12-04T16:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-idx-key", kind:"spec", origin:"整理", status:"active", effective_status:"invalidated", text:"外部公開APIのURLパス（/api/v1/threads/{id}）には主キーをそのまま使用する。\n別途の公開用短縮IDマッピングテーブルは持たない。", path:"docs/rules.md", line:34, recorded_at:"2026-12-02T12:00:00Z", parents:[{uid:"SPEC-key-seq",role:"前提"}], children:[], mark:{uid:"SPEC-idx-key",direct:true,reasons:[{parent:"SPEC-key-seq",role:"前提",cause:"parent_discarded",cause_label:"親の破棄",recorded_text:"タスクキーはDBの自動採番連番（BIGINT）とする。",current_text:"タスクキーはDBの自動採番連番（BIGINT）とする。",replaced_by:["SPEC-key-uuid"],replacement_texts:{"SPEC-key-uuid":"タスクおよびグループの主キーは時系列ソート可能なULIDとする。\nDB格納時は16バイトのBINARY(16)またはネイティブUUID型を使用する。"}}]}, proposal:{action:"親付け替え",suggested_parents:["SPEC-key-uuid"],text:"旧親 SPEC-key-seq は破棄され SPEC-key-uuid に置き換わりました。ULIDなら主キーをURLに使っても推測されにくいため、親を SPEC-key-uuid へ付け替えて維持できます。"}, journal:[{ts:"2026-12-02T12:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-batch-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索インデックスの再構築バッチは毎日午前3時（JST）に自動実行する。\n実行中は旧インデックスで検索を継続し、完了後にエイリアスを切り替える。", path:"docs/plan.md", line:22, recorded_at:"2026-12-05T11:00:00Z", parents:[], children:[], mark:null, proposal:{action:"承認",text:"ユーザー発言に無い運用要件をAIが仮置きしました。午前3時（JST）の無停止切替で問題ないか確認・承認してください。"}, journal:[{ts:"2026-12-05T11:00:00Z",op:"sync",actor:"tool",reason:""}] },
-    { uid:"SPEC-rate-01", kind:"spec", origin:"補完", status:"proposed", effective_status:"proposed", text:"検索APIのレート制限は1ユーザーあたり60リクエスト/分（バースト最大10件）とする。", path:"docs/requirements.md", line:30, recorded_at:"2026-12-05T11:05:00Z", parents:[{uid:"FR1",role:"前提"}], children:[], mark:null, proposal:{action:"承認",text:"負荷保護のためAIが暫定のレート制限値を補完しました。仕様として採用するか承認してください。"}, journal:[{ts:"2026-12-05T11:05:00Z",op:"sync",actor:"tool",reason:""}] }
-  ],
-  documents: [
-    { path:"docs/intent.md", node_uids:["REQ-00"], intro:"プロジェクト初期インテントの整理。ユーザー一次発言を起点に要件を構造化する。" },
-    { path:"docs/requirements.md", node_uids:["FR1","AC1.1","SPEC-rate-01"], intro:"検索機能の機能要件および非機能受け入れ基準。上位のFR1が改定された場合、下流の基準・設計へ失効が伝播する。" },
-    { path:"docs/design-questions.md", node_uids:["Q5","A5"], intro:"Functional Design ステージでの設計確認Q&A。前提要件の改定により旧回答が失効対象となっている。" },
-    { path:"docs/rules.md", node_uids:["BR1.1","SPEC-key-seq","SPEC-key-uuid","SPEC-idx-key"], intro:"業務ルールおよび識別子設計。連番キーからULIDへの切り替えに伴う親付け替え候補を含む。" },
-    { path:"docs/plan.md", node_uids:["PLAN-01","PLAN-02","SPEC-batch-01"], intro:"実装・テスト・運用バッチの作業計画。" }
-  ]
-};
+const EMPTY_STATE = { name: "", gate_blocked: false, counts: {}, nodes: [], reports: [], documents: [], overrides: [] };
 
 const IS_SERVER = location.protocol.startsWith("http");
 const LANES = [
   { key:"all", label:"すべて", c:"--ink" },
   { key:"invalidated", label:"失効", c:"--invalidated" },
-  { key:"proposed", label:"提案中", c:"--proposed" },
+  { key:"proposed", label:"未承認", c:"--proposed" },
   { key:"active", label:"有効", c:"--active" },
   { key:"discarded", label:"破棄", c:"--discarded" }
 ];
-const ST_LABEL = { active:"有効", proposed:"提案中", invalidated:"失効", discarded:"破棄" };
+const ST_LABEL = { active:"有効", proposed:"未承認", invalidated:"失効", discarded:"破棄" };
 const ST_COL = { active:"--active", proposed:"--proposed", invalidated:"--invalidated", discarded:"--discarded" };
-const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", replace:"差し替え", discard:"破棄" };
+const ACT_LABEL = { approve:"承認", revalidate:"再有効化", rebind:"親付け替え", replace:"差し替え", discard:"破棄", dismiss_proposal:"提案を却下" };
 const AI_TO_ACT = { "承認":"approve", "再有効化":"revalidate", "親付け替え":"rebind", "差し替え":"replace", "破棄":"discard" };
 
-let useSample = !IS_SERVER;
-let state = structuredClone(SAMPLE_STATE);
+let state = structuredClone(EMPTY_STATE);
 let U = {};
-let lane = "all", query = "", focus = null, clusterOnly = false;
-let drawerTab = "detail"; // "detail" | "docflow" | "context"
-let diffMode = "split";   // "split" | "unified"
+let lane = "all", query = "", focus = null, clusterOnly = false, propOnly = false;
+let searchHits = [], searchIdx = -1;
+let layoutMode = "auto"; // "auto" | "stage" | "causal"
+let stageColsMeta = [];  // [{ x, w, label, color, count }]
+let isSaving = false;
+
+const AIDLC_STAGES = [
+  { key: "intent-capture", label: "intent-capture", short: "intent-capture", color: "#6e7781" },
+  { key: "reverse-engineering", label: "reverse-engineering", short: "reverse-engineering", color: "#6e7781" },
+  { key: "requirements-analysis", label: "requirements-analysis", short: "requirements-analysis", color: "#0969da" },
+  { key: "user-stories", label: "user-stories", short: "user-stories", color: "#0969da" },
+  { key: "application-design", label: "application-design", short: "application-design", color: "#8250df" },
+  { key: "units-generation", label: "units-generation", short: "units-generation", color: "#bf3989" },
+  { key: "delivery-planning", label: "delivery-planning", short: "delivery-planning", color: "#bc4c00" },
+  { key: "functional-design", label: "functional-design", short: "functional-design", color: "#1a7f37" },
+  { key: "nfr-requirements", label: "nfr-requirements", short: "nfr-requirements", color: "#1a7f37" },
+  { key: "infrastructure-design", label: "infrastructure-design", short: "infrastructure-design", color: "#1a7f37" },
+  { key: "verification", label: "verification", short: "verification", color: "#57606a" },
+];
+
+function stageInfo(path) {
+  const p = String(path || "").replace(/\\/g, "/");
+  for (let i = 0; i < AIDLC_STAGES.length; i++) {
+    const st = AIDLC_STAGES[i];
+    if (p.includes(`/${st.key}/`) || p.startsWith(`${st.key}/`)) {
+      return { ...st, rank: i };
+    }
+  }
+  return null;
+}
+
+function hasAidlcStages() {
+  return (state?.nodes || []).some(n => Boolean(stageInfo(n.path)));
+}
+
+function activeLayoutMode() {
+  if (layoutMode === "stage" || layoutMode === "causal") return layoutMode;
+  return hasAidlcStages() ? "stage" : "causal";
+}
+let drawerTab = "detail"; // "review" | "detail" | "docflow" | "meta"
+let diffMode = "preview"; // "preview" | "split" | "unified"
 let activeDocPath = "";
 let selections = {};      // { uid: { action, parents?: [], new_uid?: "", text?: "" } }
 let previewMode = false;  // 2-step AI preview mode
 let previewView = "after";// "after" | "before"
 let previewTableOpen = false;
 let pos = {}, graphSize = { w: 1000, h: 600, NW: 242, NH: 94 };
+let currentProject = "";
+let projectsList = [];
 let view = { x: 24, y: 24, scale: 0.9 };
 let drawerWidth = 550;
 
@@ -433,6 +534,68 @@ function alignLines(oldStr, newStr) {
   return rows;
 }
 
+function splitMdBlocks(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  const blocks = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (/^\s*```/.test(line)) {
+      const buf = [line]; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+      if (i < lines.length) { buf.push(lines[i]); i++; }
+      blocks.push(buf.join("\n"));
+      continue;
+    }
+    if (/^\s*---+\s*$/.test(line) || /^#{1,4}\s+/.test(line)) {
+      blocks.push(line); i++; continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+      const head = [line, lines[i + 1]];
+      i += 2;
+      const trows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) { trows.push(lines[i]); i++; }
+      blocks.push([...head, ...trows].join("\n"));
+      continue;
+    }
+    if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) {
+      blocks.push(line); i++; continue;
+    }
+    const buf = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(?:```|#{1,4}\s|---+\s*$|(?:[-*+]|\d+\.)\s+)/.test(lines[i])) {
+      if (lines[i].includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) break;
+      buf.push(lines[i]); i++;
+    }
+    if (buf.length) blocks.push(buf.join("\n"));
+  }
+  return blocks;
+}
+
+function alignBlocks(aBlocks, bBlocks) {
+  const m = aBlocks.length, n = bBlocks.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = aBlocks[i] === bBlocks[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const rows = [];
+  let i = 0, j = 0;
+  while (i < m || j < n) {
+    if (i < m && j < n && aBlocks[i] === bBlocks[j]) {
+      rows.push({ type: "eq", a: aBlocks[i], b: bBlocks[j] }); i++; j++;
+    } else if (i < m && j < n && dp[i + 1][j] === dp[i][j + 1]) {
+      rows.push({ type: "mod", a: aBlocks[i], b: bBlocks[j] }); i++; j++;
+    } else if (i < m && (j === n || dp[i + 1][j] >= dp[i][j + 1])) {
+      rows.push({ type: "del", a: aBlocks[i], b: "" }); i++;
+    } else {
+      rows.push({ type: "add", a: "", b: bBlocks[j] }); j++;
+    }
+  }
+  return rows;
+}
+
 function renderGitHubDiff(reason) {
   const replIds = replList(reason.replaced_by);
   const firstRepl = replIds[0];
@@ -440,11 +603,26 @@ function renderGitHubDiff(reason) {
   const isReplDiff = reason.cause === "parent_discarded" && Boolean(replText);
   const leftText = reason.recorded_text || "";
   const rightText = isReplDiff ? replText : (reason.current_text || "");
-  const leftHead = isReplDiff ? `旧親 ${reason.parent}` : "記録時点の親本文";
-  const rightHead = isReplDiff ? `後継 ${firstRepl}` : "現在の親本文";
-  const rows = alignLines(leftText, rightText);
+  const leftHead = reason.left_head || (isReplDiff ? `旧親 ${reason.parent}` : "変更前の親本文");
+  const rightHead = reason.right_head || (isReplDiff ? `後継 ${firstRepl}` : "現在の親本文");
   let tableHtml = "";
-  if (diffMode === "split") {
+  if (diffMode === "preview") {
+    const bRows = alignBlocks(splitMdBlocks(leftText), splitMdBlocks(rightText));
+    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div><div class="pv-diff">` +
+      bRows.map(r => {
+        if (r.type === "eq") {
+          return `<div class="pv-diff-row"><div class="pv-cell left eq"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell eq"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+        }
+        if (r.type === "mod") {
+          return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+        }
+        if (r.type === "del") {
+          return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell emp"></div></div>`;
+        }
+        return `<div class="pv-diff-row"><div class="pv-cell left emp"></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+      }).join("") + `</div>`;
+  } else if (diffMode === "split") {
+    const rows = alignLines(leftText, rightText);
     tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div><table class="diff-table"><tbody>` +
       rows.map(r => {
         if (r.type === "eq") {
@@ -460,6 +638,7 @@ function renderGitHubDiff(reason) {
         return `<tr><td class="ln emp"></td><td class="sg emp"></td><td class="emp mid-sep"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`;
       }).join("") + `</tbody></table>`;
   } else {
+    const rows = alignLines(leftText, rightText);
     tableHtml = `<table class="diff-table"><tbody>` + rows.flatMap(r => {
       if (r.type === "eq") return [`<tr><td class="ln">${r.lnA}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.a)}</td></tr>`];
       if (r.type === "mod") {
@@ -480,6 +659,7 @@ function renderGitHubDiff(reason) {
     <div class="gh-diff-head">
       <div class="gh-diff-title">${titleSpan}<span style="color:var(--sub);font-weight:500">${esc(reason.role)}</span><span class="gh-cause">${esc(reason.cause_label)}</span></div>
       <div class="diff-mode">
+        <button data-diffmode="preview" aria-pressed="${diffMode === "preview"}">プレビュー</button>
         <button data-diffmode="split" aria-pressed="${diffMode === "split"}">Split</button>
         <button data-diffmode="unified" aria-pressed="${diffMode === "unified"}">Unified</button>
       </div>
@@ -492,9 +672,36 @@ function causalChain(id) {
   if (!id || !U[id]) return null;
   const set = new Set([id]);
   const up = [id], down = [id];
-  while (up.length) { const cur = up.pop(); (U[cur]?.parents || []).forEach(p => { if (U[p.uid] && !set.has(p.uid)) { set.add(p.uid); up.push(p.uid); } }); }
-  while (down.length) { const cur = down.pop(); (U[cur]?.children || []).forEach(c => { if (U[c] && !set.has(c)) { set.add(c); down.push(c); } }); }
-  if (selections[id]?.action === "rebind") (selections[id].parents || []).forEach(pid => { if (U[pid]) set.add(pid); });
+  const getParentIds = uid => {
+    const n = U[uid];
+    if (!n) return [];
+    const real = (n.parents || []).map(p => p.uid);
+    const sel = selections[uid]?.action === "rebind" ? (selections[uid].parents || []) : [];
+    const prop = (!real.length && n.effective_status !== "discarded")
+      ? (n.proposal?.suggested_parents || [])
+      : [];
+    return [...new Set([...real, ...sel, ...prop])];
+  };
+  const getChildIds = uid => {
+    const base = [...(U[uid]?.children || [])];
+    for (const other of state.nodes) {
+      if (!other.parents.length && other.effective_status !== "discarded" && (other.proposal?.suggested_parents || []).includes(uid)) {
+        base.push(other.uid);
+      }
+      if (selections[other.uid]?.action === "rebind" && (selections[other.uid].parents || []).includes(uid)) {
+        base.push(other.uid);
+      }
+    }
+    return [...new Set(base)];
+  };
+  while (up.length) {
+    const cur = up.pop();
+    getParentIds(cur).forEach(pid => { if (U[pid] && !set.has(pid)) { set.add(pid); up.push(pid); } });
+  }
+  while (down.length) {
+    const cur = down.pop();
+    getChildIds(cur).forEach(cid => { if (U[cid] && !set.has(cid)) { set.add(cid); down.push(cid); } });
+  }
   return set;
 }
 
@@ -519,12 +726,87 @@ function visibleNodes() {
 function layout(nodes) {
   const NW = 242, NH = 94, GX = 72, GY = 18, PAD = 28;
   const inSet = new Set(nodes.map(n => n.uid));
+  const mode = activeLayoutMode();
+  stageColsMeta = [];
+
+  const effParents = id => {
+    const n = U[id];
+    if (!n) return [];
+    const real = (n.parents || []).map(p => p.uid).filter(x => inSet.has(x));
+    if (real.length) return real;
+    return (n.proposal?.suggested_parents || []).filter(x => inSet.has(x));
+  };
+
+  if (mode === "stage") {
+    const TOP_HDR = 42;
+    const byStage = new Map();
+    for (const n of nodes) {
+      const si = stageInfo(n.path);
+      const key = si ? si.rank : 99;
+      if (!byStage.has(key)) {
+        byStage.set(key, {
+          rank: key,
+          label: si ? si.label : "その他",
+          color: si ? si.color : "#6e7781",
+          items: [],
+        });
+      }
+      byStage.get(key).items.push(n);
+    }
+    const groups = [...byStage.values()].sort((a, b) => a.rank - b.rank);
+    const cols = [];
+    for (const g of groups) {
+      const qas = g.items.filter(n => n.kind === "answer" || n.kind === "question");
+      const specs = g.items.filter(n => n.kind === "spec");
+      if (qas.length && specs.length) {
+        cols.push({ label: `${g.label} · Q&A`, color: g.color, items: qas });
+        cols.push({ label: `${g.label} · 仕様`, color: g.color, items: specs });
+      } else {
+        cols.push({ label: g.label, color: g.color, items: g.items });
+      }
+    }
+    const colIdxOf = {};
+    cols.forEach((c, k) => {
+      c.items.sort((a, b) => a.uid.localeCompare(b.uid));
+      c.items.forEach(n => { colIdxOf[n.uid] = k; });
+    });
+    const idx = {};
+    const put = () => cols.forEach(c => c.items.forEach((n, i) => { idx[n.uid] = i; }));
+    put();
+    for (let pass = 0; pass < 3; pass++) {
+      for (let k = 1; k < cols.length; k++) {
+        const bc = n => {
+          const ps = effParents(n.uid).filter(pid => colIdxOf[pid] !== undefined && colIdxOf[pid] < k);
+          return ps.length ? ps.reduce((sum, pid) => sum + idx[pid], 0) / ps.length : idx[n.uid];
+        };
+        cols[k].items.sort((a, b) => bc(a) - bc(b));
+        put();
+      }
+    }
+    const tall = Math.max(1, ...cols.map(c => c.items.length));
+    pos = {};
+    cols.forEach((c, k) => {
+      const x = PAD + k * (NW + GX);
+      stageColsMeta.push({ x, w: NW, label: c.label, color: c.color, count: c.items.length });
+      c.items.forEach((n, i) => {
+        pos[n.uid] = { x, y: PAD + TOP_HDR + i * (NH + GY) };
+      });
+    });
+    graphSize = {
+      w: PAD * 2 + Math.max(1, cols.length) * (NW + GX) - GX,
+      h: PAD * 2 + TOP_HDR + tall * (NH + GY) - GY,
+      NW,
+      NH,
+    };
+    return;
+  }
+
   const depth = {}, seen = new Set();
   const getD = id => {
     if (id in depth) return depth[id];
     if (seen.has(id)) return 0;
     seen.add(id);
-    const ps = (U[id]?.parents || []).map(p => p.uid).filter(x => inSet.has(x));
+    const ps = effParents(id);
     depth[id] = ps.length ? 1 + Math.max(...ps.map(getD)) : 0;
     return depth[id];
   };
@@ -534,7 +816,7 @@ function layout(nodes) {
   cols.forEach(c => c.sort((a, b) => (a.path || "~").localeCompare(b.path || "~") || a.uid.localeCompare(b.uid)));
   const idx = {}; const put = () => cols.forEach(c => c.forEach((n, i) => idx[n.uid] = i)); put();
   for (let p = 0; p < 4; p++) for (let k = 1; k < cols.length; k++) {
-    const bc = n => { const ps = n.parents.filter(x => inSet.has(x.uid) && depth[x.uid] < k); return ps.length ? ps.reduce((s, x) => s + idx[x.uid], 0) / ps.length : idx[n.uid]; };
+    const bc = n => { const ps = effParents(n.uid).filter(pid => depth[pid] < k); return ps.length ? ps.reduce((s, pid) => s + idx[pid], 0) / ps.length : idx[n.uid]; };
     cols[k].sort((a, b) => bc(a) - bc(b)); put();
   }
   const tall = Math.max(1, ...cols.map(c => c.length));
@@ -562,6 +844,14 @@ function applyTransform(rescale = false) {
       el.style.top = `${Math.round(p.y * s)}px`;
       el.style.width = `${Math.round(nw)}px`;
       el.style.height = `${Math.round(nh)}px`;
+    }
+    for (const el of stage.querySelectorAll(".stage-col-hdr")) {
+      const idx = Number(el.dataset.col);
+      const m = stageColsMeta[idx];
+      if (!m) continue;
+      el.style.left = `${Math.round(m.x * s)}px`;
+      el.style.top = `${Math.round(24 * s)}px`;
+      el.style.width = `${Math.round(m.w * s)}px`;
     }
   }
   const zBtn = $("#zoom100");
@@ -617,7 +907,15 @@ function renderGraph() {
   const showAfter = previewMode && previewView === "after";
   const proj = computePreviewProjection();
   const effOf = n => showAfter ? proj[n.uid].after : n.effective_status;
-  const matches = n => (lane === "all" || effOf(n) === lane) && (!q || n.uid.toLowerCase().includes(q) || n.text.toLowerCase().includes(q));
+  const matchesQuery = n => !q || (
+    (n.uid || "").toLowerCase().includes(q) ||
+    (n.title || "").toLowerCase().includes(q) ||
+    (n.body || "").toLowerCase().includes(q) ||
+    (n.text || "").toLowerCase().includes(q) ||
+    (n.path || "").toLowerCase().includes(q)
+  );
+  const matches = n => (lane === "all" || effOf(n) === lane) && (!propOnly || (Boolean(n.proposal) && effOf(n) !== "discarded")) && matchesQuery(n);
+  const hitSet = q ? new Set(nodes.filter(matches).map(n => n.uid)) : null;
 
   let edges = "", cards = "";
   for (const n of nodes) {
@@ -628,7 +926,7 @@ function renderGraph() {
       const isCause = !showAfter && n.mark && n.mark.reasons.some(r => r.parent === p.uid);
       const isCarry = !showAfter && !isCause && n.mark && U[p.uid] && (U[p.uid].effective_status === "invalidated" || U[p.uid].effective_status === "discarded");
       const hot = chain && chain.has(n.uid) && chain.has(p.uid);
-      const dim = chain ? !hot : !(matches(n) || matches(U[p.uid]));
+      const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(p.uid)) : (chain ? !hot : !(matches(n) || matches(U[p.uid])));
       const cls = isRebinding ? "rebind-old" : (isCause ? "cause" : isCarry ? "carry" : (hot ? "hot" : ""));
       edges += `<path class="edge ${cls}${dim ? " dim" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
     }
@@ -638,22 +936,41 @@ function renderGraph() {
         const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
         edges += `<path class="edge rebind-new" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
       }
+    } else if (!n.parents.length && n.proposal?.suggested_parents?.length) {
+      for (const pid of n.proposal.suggested_parents) {
+        const a = pos[pid], b = pos[n.uid]; if (!a || !b) continue;
+        const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+        const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(pid)) : (chain ? !(chain.has(n.uid) && chain.has(pid)) : !(matches(n) || matches(U[pid])));
+        edges += `<path class="edge rebind-new${dim ? " dim" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+      }
     }
   }
 
   for (const n of nodes) {
     const p = pos[n.uid], st = effOf(n), col = ST_COL[st] || "--active";
-    const dim = chain ? !chain.has(n.uid) : !matches(n);
+    const isHit = Boolean(hitSet && hitSet.has(n.uid));
+    const dim = hitSet ? !isHit : (chain ? !chain.has(n.uid) : !matches(n));
     const sel = selections[n.uid];
     const pr = proj[n.uid];
     const badge = showAfter && pr.changed
       ? `${ST_LABEL[pr.before]} → ${ST_LABEL[pr.after]}`
       : `${ST_LABEL[st]}${sel ? " ・ " + ACT_LABEL[sel.action] : ""}`;
-    cards += `<div class="node-card${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" style="left:${Math.round(p.x * s)}px;top:${Math.round(p.y * s)}px;width:${Math.round(NW * s)}px;height:${Math.round(NH * s)}px"><div class="nb ${st}${focus === n.uid ? " focus" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span><span class="nb-st">${esc(badge)}</span></div><div class="nb-txt">${esc(clip(n.text, 56))}</div></div></div>`;
+    const cardTitle = n.title && n.title !== n.uid ? n.title : "";
+    const cardBody = n.body || n.text || "";
+    const cardContent = cardTitle
+      ? `<div class="nb-title">${esc(cardTitle)}</div><div class="nb-body">${esc(clip(cardBody, 56))}</div>`
+      : `<div class="nb-txt">${esc(clip(cardBody, 56))}</div>`;
+    const propTag = (n.proposal && st !== "discarded") ? `<span class="nb-prop">AI提案</span>` : "";
+    const si = stageInfo(n.path);
+    const stageTag = (si && activeLayoutMode() !== "stage") ? `<span class="stage-pill" style="--sc:${si.color}">${esc(si.short)}</span>` : "";
+    cards += `<div class="node-card${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" style="left:${Math.round(p.x * s)}px;top:${Math.round(p.y * s)}px;width:${Math.round(NW * s)}px;height:${Math.round(NH * s)}px"><div class="nb ${st}${focus === n.uid ? " focus" : ""}${isHit && focus !== n.uid ? " search-hit" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span>${stageTag}${propTag}<span class="nb-st">${esc(badge)}</span></div>${cardContent}</div></div>`;
   }
+  const hdrs = stageColsMeta.map((m, idx) =>
+    `<div class="stage-col-hdr" data-col="${idx}" style="--sc:${m.color};left:${Math.round(m.x * s)}px;top:${Math.round(24 * s)}px;width:${Math.round(m.w * s)}px">${esc(m.label)}<span>${m.count}</span></div>`
+  ).join("");
   const stage = $("#canvasStage");
   stage.style.setProperty("--s", String(s));
-  stage.innerHTML = `<svg class="edge-svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${edges}</svg><div class="node-layer">${cards}</div>`;
+  stage.innerHTML = `<svg class="edge-svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${edges}</svg><div class="node-layer">${hdrs}${cards}</div>`;
   applyTransform(false);
 }
 
@@ -746,13 +1063,126 @@ function renderDocFlowTab(n) {
   return html;
 }
 
+function renderInlineMd(raw) {
+  let s = esc(raw);
+  s = s.replace(/`([^`]+)`/g, (_, c) => `<code>${c}</code>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return s;
+}
+
+function renderMarkdown(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  let out = "", i = 0;
+  const closeLists = stack => { let h = ""; while (stack.length) h += `</${stack.pop().tag}>`; return h; };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      const code = []; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) { code.push(lines[i]); i++; }
+      i++;
+      out += `<pre><code>${esc(code.join("\n"))}</code></pre>`;
+      continue;
+    }
+    if (/^\s*---+\s*$/.test(line)) { out += "<hr>"; i++; continue; }
+    const hm = line.match(/^(#{1,4})\s+(.*)$/);
+    if (hm) { const lv = hm[1].length; out += `<h${lv}>${renderInlineMd(hm[2].trim())}</h${lv}>`; i++; continue; }
+    if (/^\s*>\s?/.test(line)) {
+      const bq = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { bq.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      out += `<blockquote>${bq.map(renderInlineMd).join("<br>")}</blockquote>`;
+      continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+      const parseRow = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+      const headers = parseRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) { rows.push(parseRow(lines[i])); i++; }
+      out += `<table><thead><tr>${headers.map(h => `<th>${renderInlineMd(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${renderInlineMd(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+      continue;
+    }
+    if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) {
+      const stack = [];
+      while (i < lines.length && /^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i])) {
+        const m = lines[i].match(/^(\s*)(?:([-*+])|(\d+)\.)\s+(.*)$/);
+        const indent = m[1].replace(/\t/g, "  ").length;
+        const tag = m[3] ? "ol" : "ul";
+        while (stack.length && stack[stack.length - 1].indent > indent) out += `</${stack.pop().tag}>`;
+        if (!stack.length || stack[stack.length - 1].indent < indent) {
+          stack.push({ indent, tag });
+          out += `<${tag}>`;
+        } else if (stack[stack.length - 1].tag !== tag) {
+          out += `</${stack.pop().tag}>`;
+          stack.push({ indent, tag });
+          out += `<${tag}>`;
+        }
+        out += `<li>${renderInlineMd(m[4])}</li>`;
+        i++;
+      }
+      out += closeLists(stack);
+      continue;
+    }
+    if (!line.trim()) { i++; continue; }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(?:```|#{1,4}\s|---+\s*$|>\s?|(?:[-*+]|\d+\.)\s+)/.test(lines[i])) {
+      if (lines[i].includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) break;
+      para.push(lines[i]);
+      i++;
+    }
+    out += `<p>${para.map(renderInlineMd).join("<br>")}</p>`;
+  }
+  return out || `<p style="color:var(--sub)">（本文なし）</p>`;
+}
+
+
+function specialTabFor(n) {
+  if (!n) return null;
+  const st = n.effective_status;
+  if (st === "invalidated") return { key: "review", label: "失効・差分", autoOpen: true };
+  if (st === "proposed") return { key: "review", label: "承認確認", autoOpen: true };
+  if (st === "active" && n.proposal) return { key: "review", label: "AI提案", autoOpen: true };
+  if (st === "discarded") return { key: "review", label: "破棄記録", autoOpen: false };
+  return null;
+}
+
+function defaultTabForNode(uid) {
+  const st = specialTabFor(U[uid]);
+  return (st && st.autoOpen) ? "review" : "detail";
+}
+
+function findRootInvalidationCauses(uid) {
+  const visited = new Set([uid]);
+  const queue = [...(U[uid]?.parents || []).map(p => p.uid)];
+  const directInvParents = [];
+  for (const p of (U[uid]?.parents || [])) {
+    if (U[p.uid]?.effective_status === "invalidated" || U[p.uid]?.effective_status === "discarded") {
+      directInvParents.push(p.uid);
+    }
+  }
+  const roots = [];
+  while (queue.length) {
+    const cur = queue.shift();
+    if (!cur || visited.has(cur) || !U[cur]) continue;
+    visited.add(cur);
+    const node = U[cur];
+    if (node.mark && node.mark.reasons && node.mark.reasons.length) {
+      roots.push(node);
+    } else if (node.effective_status === "invalidated") {
+      for (const p of (node.parents || [])) queue.push(p.uid);
+    }
+  }
+  return { directInvParents, roots };
+}
+
+
 function renderDrawer() {
   const drawer = $("#drawer"), resizer = $("#resizer");
   if (!focus || !U[focus]) {
     drawer.classList.add("closed"); resizer.classList.add("hidden"); drawer.innerHTML = ""; return;
   }
   drawer.classList.remove("closed"); resizer.classList.remove("hidden");
-  drawer.style.width = drawerWidth + "px";
+  drawer.style.width = Math.min(drawerWidth, Math.floor(window.innerWidth * 0.52)) + "px";
 
   const n = U[focus];
   const showAfter = previewMode && previewView === "after";
@@ -762,7 +1192,7 @@ function renderDrawer() {
   const col = ST_COL[st] || "--active";
   const sel = selections[n.uid];
   const discardedP = n.parents.filter(p => U[p.uid]?.effective_status === "discarded");
-  const activeCands = state.nodes.filter(x => x.uid !== n.uid && x.effective_status === "active");
+  const activeCands = state.nodes.filter(x => x.uid !== n.uid && (x.effective_status === "active" || x.effective_status === "proposed"));
   const defaultRebind = defaultRebindTarget(n);
   const chosenRebind = sel?.action === "rebind" ? (sel.parents?.[0] || defaultRebind) : defaultRebind;
 
@@ -772,20 +1202,39 @@ function renderDrawer() {
     : ST_LABEL[st];
 
   let proposalHtml = "";
-  if (n.proposal) {
+  if (n.proposal && rawSt !== "discarded") {
     const actKey = AI_TO_ACT[n.proposal.action] || "revalidate";
+    const suggHtml = n.proposal.suggested_parents?.length
+      ? `<div style="margin-top:4px;font-size:12px;color:var(--sub)"><strong>提案された親:</strong> ${n.proposal.suggested_parents.map(pid => `<code>${esc(pid)}</code>`).join(", ")}</div>`
+      : "";
+    const optNote = rawSt === "active"
+      ? `<span style="font-size:11.5px;color:var(--sub);margin-left:6px">（任意・有効ノードへの提案）</span>`
+      : "";
+    const dismissBtn = rawSt === "active"
+      ? `<button class="btn" style="padding:7px 11px;font-size:12px" data-act="dismiss_proposal" data-uid="${esc(n.uid)}">提案を却下（現行維持）</button>`
+      : "";
     proposalHtml = `<div class="d-proposal">
       <div class="d-prop-head">
-        <strong>AIの復旧提案: ${esc(n.proposal.action)}</strong>
-        <button class="btn" style="padding:3px 9px;font-size:11.5px" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}">この提案を選択</button>
+        <div><strong>AI提案: ${esc(n.proposal.action)}</strong>${optNote}</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          ${dismissBtn}
+          <button class="adopt-btn outline" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="0">承認</button>
+          <button class="adopt-btn" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="1">承認して次へ</button>
+        </div>
       </div>
       <div>${esc(n.proposal.text)}</div>
+      ${suggHtml}
+    </div>`;
+  } else if (rawSt === "proposed") {
+    proposalHtml = `<div class="d-proposal" style="background:var(--proposed-bg);border-color:color-mix(in srgb,var(--proposed) 35%,var(--line))">
+      <div class="d-prop-head"><strong style="color:var(--proposed)">未承認（親リンク未設定 / AI提案なし）</strong></div>
+      <div>このノードはまだ一度も承認されていないため「未承認」になっています。下の「親を設定して有効化」で前提ノードを指定するか、「親なしで承認」／「却下・破棄」を選択してください。</div>
     </div>`;
   }
 
   let actBtns = "";
   if (rawSt === "proposed") {
-    actBtns = btnAct(n.uid, "approve", "承認して有効化", "--green") + btnAct(n.uid, "discard", "却下・破棄", "--invalidated");
+    actBtns = btnAct(n.uid, "rebind", "親を設定して有効化", "--blue") + btnAct(n.uid, "approve", "親なしで承認", "--green") + btnAct(n.uid, "discard", "却下・破棄", "--invalidated");
   } else if (rawSt === "invalidated") {
     if (!discardedP.length) actBtns += btnAct(n.uid, "revalidate", "再有効化", "--green");
     actBtns += btnAct(n.uid, "rebind", "親付け替え", "--blue") + btnAct(n.uid, "replace", "差し替え案を作成", "--blue") + btnAct(n.uid, "discard", "破棄", "--invalidated");
@@ -793,7 +1242,7 @@ function renderDrawer() {
     actBtns = btnAct(n.uid, "replace", "差し替え案を作成", "--blue") + btnAct(n.uid, "discard", "この仕様を破棄", "--invalidated");
   }
 
-  const rebindPicker = (rawSt === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind"))
+  const rebindPicker = ((rawSt === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind")) || (rawSt === "proposed" && sel?.action === "rebind"))
     ? `<div class="rebind-inline"><strong>付け替え先の親:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
     : "";
 
@@ -810,60 +1259,125 @@ function renderDrawer() {
     ? `<div class="override-note">AI推奨「${esc(n.proposal.action)}」と異なる判断です。確定後はこの判断が正として記録され、後続AIへ引き継がれます。意図があれば下の確定メモに残せます。</div>`
     : "";
 
+  const displayTitle = n.title && n.title !== n.uid ? n.title : "";
+  const displayBody = n.body || n.text || "";
+
+  const specTab = specialTabFor(n);
+  if (drawerTab === "review" && !specTab) drawerTab = "detail";
+
+  const locText = `${n.path || "—"}${n.line ? ":" + n.line : ""}`;
   const stickyTop = `<div class="d-sticky-top">
     <div class="d-head" style="--c:var(${col});--cb:var(${col}-bg)">
-      <span class="st-pill">${esc(statusText)}</span>
-      <span class="d-uid">${esc(n.uid)}</span>
-      <span class="d-loc">${esc(n.path || "—")}${n.line ? ":" + n.line : ""}</span>
-      <button class="btn ghost" id="copyLinkBtn" style="padding:3px 8px;font-size:11.5px" title="このノードへのリンクをコピー">#リンク</button>
-      <button class="btn" id="closeDrawer" style="padding:3px 9px">閉じる</button>
+      <div class="d-head-row">
+        <span class="st-pill">${esc(statusText)}</span>
+        ${(() => { const si = stageInfo(n.path); return si ? `<span class="stage-pill" style="--sc:${si.color}">${esc(si.label)}</span>` : ""; })()}
+        ${n.proposal && rawSt !== "discarded" ? `<span class="prop-pill">AI提案あり</span>` : ""}
+        <span class="d-uid-wrap"><span class="d-uid">${esc(n.uid)}</span><button class="hash-btn" id="copyLinkBtn" title="このノードへのリンクをコピー">#</button></span>
+        <span class="d-loc" title="${esc(locText)}"><span class="d-loc-in">${esc(locText)}</span></span>
+      </div>
+      <button class="close-x" id="closeDrawer" aria-label="閉じる" title="閉じる">×</button>
+      ${displayTitle ? `<div class="d-title">${esc(displayTitle)}</div>` : ""}
     </div>
     ${proposalHtml}
     ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${replaceDraft}${overrideHint}</div>` : ""}
     <div class="d-subtabs" role="tablist">
-      <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細・差分</button>
-      <button data-dtab="docflow" aria-selected="${drawerTab === "docflow"}">文書フロー</button>
-      <button data-dtab="context" aria-selected="${drawerTab === "context"}">AIコンテキスト</button>
+      ${specTab ? `<button data-dtab="review" aria-selected="${drawerTab === "review"}">${esc(specTab.label)}</button>` : ""}
+      <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細</button>
+      <button data-dtab="docflow" aria-selected="${drawerTab === "docflow"}">原文で確認</button>
+      <button data-dtab="meta" aria-selected="${drawerTab === "meta"}">管理データ</button>
     </div>
   </div>`;
 
   // 2. INDEPENDENT SCROLLABLE CONTENT BELOW STICKY TOP
   let scrollContent = "";
-  if (drawerTab === "docflow") {
-    scrollContent = renderDocFlowTab(n);
-  } else if (drawerTab === "context") {
-    scrollContent = `<div class="sec-row"><p class="sec-lbl">AIコンテキスト</p></div><pre class="ctx-pre">${esc(buildContextMarkdown(showAfter))}</pre>`;
-  } else {
-    const lineCount = String(n.text || "").split("\n").length;
-    scrollContent += `<div class="sec-row">
-      <p class="sec-lbl">ノード本文</p>
-      <button class="btn ghost" id="copyBodyBtn" style="padding:2px 7px;font-size:11.5px">本文をコピー</button>
-    </div>
-    <textarea class="body-textarea" id="bodyTextarea" readonly rows="${Math.min(9, Math.max(4, lineCount + 1))}">${esc(n.text)}</textarea>`;
-
-    if (n.mark && n.mark.reasons.length) {
-      scrollContent += `<div class="sec-row"><p class="sec-lbl">失効原因の差分</p></div>`;
-      for (const r of n.mark.reasons) {
-        scrollContent += renderGitHubDiff(r);
+  if (drawerTab === "review" && specTab) {
+    if (rawSt === "invalidated") {
+      if (n.mark && n.mark.reasons.length) {
+        scrollContent += `<div class="warn-box" style="margin-bottom:10px"><strong>直接失効（要判断）</strong>: 親ノードの変更により失効しています。下の変更差分と「詳細」タブの本文を照合し、再有効化・差し替え・破棄を判断してください。</div>`;
+        for (const r of n.mark.reasons) {
+          scrollContent += renderGitHubDiff(r);
+        }
+      } else {
+        const { directInvParents, roots } = findRootInvalidationCauses(n.uid);
+        const viaList = directInvParents.map(pid => `<code>${esc(pid)}</code>`).join(", ") || "上位ノード";
+        const rootList = roots.map(rn => `<code>${esc(rn.uid)}</code>`).join(", ");
+        scrollContent += `<div class="warn-box" style="margin-bottom:10px"><strong>連鎖失効（要判断）</strong>: 上位の失効（${viaList}）が波及しています${rootList ? `（大元の直接失効: ${rootList}）` : ""}。大元の変更差分を確認し、上位とあわせて判断してください。</div>`;
+        if (directInvParents.length) {
+          scrollContent += directInvParents.map(pid => chipHtml(pid, "直上の失効親")).join("");
+        }
+        for (const rn of roots) {
+          for (const r of rn.mark.reasons) {
+            scrollContent += `<div style="font-size:11.5px;color:var(--sub);margin:8px 0 4px">大元の変更（<code>${esc(rn.uid)}</code> への影響）:</div>` + renderGitHubDiff(r);
+          }
+        }
       }
-    } else if (rawSt === "invalidated") {
-      scrollContent += `<div class="sec-row"><p class="sec-lbl">失効原因</p></div><div class="warn-box">上位の親・祖先ノードが失効しているため連鎖失効しています。上位ノードとあわせて再有効化または破棄を判断してください。</div>`;
-    }
-
-    if (rawSt === "discarded" && n.discard) {
+    } else if (rawSt === "proposed" || (rawSt === "active" && n.proposal)) {
+      if (rawSt === "proposed") {
+        scrollContent += `<div class="warn-box" style="margin-bottom:10px;background:var(--proposed-bg);border-color:color-mix(in srgb,var(--proposed) 40%,var(--line));color:var(--ink)"><strong>未承認（要判断）</strong>: まだ一度も確定していないノードです。提案された親ノードとの整合を確認して承認・親設定・却下を判断してください。</div>`;
+      } else {
+        scrollContent += `<div class="warn-box" style="margin-bottom:10px;background:var(--blue-bg);border-color:color-mix(in srgb,var(--blue) 40%,var(--line));color:var(--ink)"><strong>有効ノードへの任意提案</strong>: このノード自体は有効です。提案を採用するか、「提案を却下（現行維持）」を選んでください。</div>`;
+      }
+      if (n.proposal?.suggested_text) {
+        scrollContent += renderGitHubDiff({
+          parent: n.uid,
+          role: "差し替え案",
+          cause: "parent_revised",
+          cause_label: "本文差し替え提案",
+          recorded_text: n.text || "",
+          current_text: n.proposal.suggested_text,
+          left_head: "現在の本文",
+          right_head: "AI提案の後継本文",
+        });
+      }
+      const sp = n.proposal?.suggested_parents || [];
+      if (sp.length) {
+        scrollContent += `<div class="sec-row"><p class="sec-lbl">提案された親ノードのプレビュー · ${sp.length}件（クリックで移動）</p></div>`;
+        scrollContent += sp.map(pid => {
+          const pn = U[pid];
+          if (!pn) return chipHtml(pid, "提案親");
+          const pcol = ST_COL[pn.effective_status] || "--active";
+          return `<div class="parent-preview-card" data-jump="${esc(pid)}" style="border-left-color:var(${pcol})">
+            <div class="parent-preview-head"><span class="cst" style="color:var(${pcol});font-weight:700">${ST_LABEL[pn.effective_status]}</span><strong>${esc(pid)}</strong><span style="color:var(--sub)">${esc(pn.title && pn.title !== pid ? pn.title : "")}</span></div>
+            <div class="parent-preview-body">${esc(pn.body || pn.text || "")}</div>
+          </div>`;
+        }).join("");
+      }
+    } else if (rawSt === "discarded" && n.discard) {
       scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "記録なし")}</div>`;
+      if (n.discard.at) {
+        scrollContent += `<div style="font-size:12px;color:var(--sub);margin-top:6px">破棄時刻: <code>${esc(n.discard.at)}</code></div>`;
+      }
       const repls = replList(n.discard.replaced_by).filter(rid => U[rid]);
       if (repls.length) {
         scrollContent += `<div class="sec-row"><p class="sec-lbl">後継ノード · ${repls.length}件</p></div>${repls.map(rid => chipHtml(rid)).join("")}`;
       }
     }
-
-    scrollContent += `<div class="sec-row"><p class="sec-lbl">親ノード · ${n.parents.length}件</p></div>` +
+  } else if (drawerTab === "docflow") {
+    scrollContent = renderDocFlowTab(n);
+  } else if (drawerTab === "meta") {
+    const jRows = (n.journal || []).slice().reverse();
+    scrollContent += `<div class="sec-row"><p class="sec-lbl">基本メタデータ</p></div>
+      <dl class="meta-dl">
+        <dt>UID</dt><dd>${esc(n.uid)}</dd>
+        <dt>出所 / 種別</dt><dd>${esc(n.origin || "導入前")} / ${esc(n.kind)}</dd>
+        <dt>永続状態</dt><dd>${esc(n.status)}（現在: ${esc(ST_LABEL[rawSt] || rawSt)}）</dd>
+        <dt>文書</dt><dd>${esc(locText)}</dd>
+        <dt>記録時刻</dt><dd>${esc(n.recorded_at || "—")}</dd>
+      </dl>
+      <div class="sec-row"><p class="sec-lbl">親ノード · ${n.parents.length}件</p></div>` +
       (n.parents.length ? n.parents.map(p => chipHtml(p.uid, p.role)).join("") : `<div style="font-size:12.5px;color:var(--sub)">親なし</div>`);
+    if (!n.parents.length && n.proposal?.suggested_parents?.length) {
+      scrollContent += `<div class="sec-row"><p class="sec-lbl">AI提案の親候補 · ${n.proposal.suggested_parents.length}件</p></div>` +
+        n.proposal.suggested_parents.map(pid => chipHtml(pid, "提案")).join("");
+    }
     if (n.children.length) {
       scrollContent += `<div class="sec-row"><p class="sec-lbl">子ノード · ${n.children.length}件</p></div>` + n.children.map(c => chipHtml(c)).join("");
     }
-    scrollContent += `<details class="meta"><summary>管理メタデータ・履歴 · ${(n.journal || []).length}件</summary><dl><dt>UID</dt><dd>${esc(n.uid)}</dd><dt>出所 / 種別</dt><dd>${esc(n.origin || "導入前")} / ${esc(n.kind)}</dd><dt>文書</dt><dd>${esc(n.path || "—")}${n.line ? ":" + n.line : ""}</dd><dt>記録時刻</dt><dd>${esc(n.recorded_at || "—")}</dd></dl></details>`;
+    scrollContent += `<div class="sec-row"><p class="sec-lbl">履歴ログ · ${jRows.length}件</p></div>
+      <div class="j-list">${jRows.length ? jRows.map(j => `<div class="j-row"><div class="j-top"><span>${esc(j.op || "")}</span><span>${esc(j.actor || "")}</span><span>${esc(j.ts || "")}</span></div><div>${esc(j.reason || "—")}</div></div>`).join("") : `<div style="font-size:12.5px;color:var(--sub)">履歴はありません</div>`}</div>
+      <details class="meta" style="margin-top:14px"><summary>AIコンテキスト（AIへ渡される仕様一覧）</summary><pre class="ctx-pre" style="margin-top:8px">${esc(buildContextMarkdown(showAfter))}</pre></details>`;
+  } else {
+    scrollContent += `<div class="md-body">${renderMarkdown(displayBody)}</div>`;
   }
 
   drawer.innerHTML = stickyTop + `<div class="d-scroll">${scrollContent}</div>`;
@@ -916,10 +1430,18 @@ function renderChrome() {
   $("#laneTabs").innerHTML = LANES.map(L => `<button role="tab" data-lane="${L.key}" aria-selected="${lane === L.key}" style="--c:var(${L.c})"><span class="sw"></span>${L.label}<b>${c[L.key]}</b></button>`).join("");
   const blocked = c.invalidated > 0 || c.proposed > 0;
   $("#gateBadge").className = "gate-badge " + (blocked ? "blocked" : "clear");
-  $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 提案 ${c.proposed}` : "ゲート通過可能");
+  $("#gateLabel").textContent = (showAfter ? "適用後: " : "") + (blocked ? `ゲート遮断 · 失効 ${c.invalidated} / 未承認 ${c.proposed}` : "ゲート通過可能");
   $("#clusterBtn").setAttribute("aria-pressed", clusterOnly);
-  $("#modeToggle").textContent = useSample ? (IS_SERVER ? "実データに戻る" : "見本をリセット") : "見本シナリオを見る";
-  $("#syncBtn").hidden = useSample || !IS_SERVER;
+  $("#propOnlyBtn").setAttribute("aria-pressed", propOnly);
+  const lBtn = $("#layoutBtn");
+  if (lBtn) {
+    const showL = hasAidlcStages();
+    lBtn.hidden = !showL;
+    const isSt = activeLayoutMode() === "stage";
+    lBtn.textContent = isSt ? "表示: ステージ列" : "表示: 因果深さ";
+    lBtn.setAttribute("aria-pressed", String(isSt));
+  }
+  $("#syncBtn").hidden = !IS_SERVER;
   renderPreviewRibbon();
   renderDock();
 }
@@ -973,7 +1495,10 @@ function startAiPreview() {
       const act = AI_TO_ACT[n.proposal.action];
       if (!act) continue;
       if (act === "rebind") {
-        selections[n.uid] = { action: "rebind", parents: [defaultRebindTarget(n)].filter(Boolean) };
+        const ps = (n.proposal.suggested_parents && n.proposal.suggested_parents.length)
+          ? n.proposal.suggested_parents.filter(Boolean)
+          : [defaultRebindTarget(n)].filter(Boolean);
+        selections[n.uid] = { action: "rebind", parents: ps };
       } else if (act === "replace") {
         selections[n.uid] = { action: "replace", new_uid: defaultReplaceUid(n), text: n.proposal.suggested_text || n.text };
       } else {
@@ -1049,24 +1574,39 @@ function simulateLocally(actions) {
 }
 
 async function commitSelections() {
+  if (isSaving) return;
   const reason = $("#reasonInput").value.trim();
   const actions = Object.entries(selections).map(([uid, s]) => ({
     uid, action: s.action, parents: s.parents || [], new_uid: s.new_uid || "", text: s.text || "", reason
   }));
   if (!actions.length) return;
-  if (!useSample && IS_SERVER) {
-    const res = await fetch("/api/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
-    const data = await res.json();
-    if (!res.ok) { toast("エラー: " + (data.error || "確定に失敗しました")); return; }
-    state = data.state;
-    selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
-    renderAll(false);
-    toast(`${data.applied.length} 件の判断を承認・保存しました`);
-  } else {
-    simulateLocally(actions);
-    selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
-    renderAll(false);
-    toast(`${actions.length} 件の判断を確定しました`);
+  const cBtn = $("#commitBtn"), pvBtn = $("#pvApproveBtn");
+  const prevC = cBtn?.innerHTML, prevPv = pvBtn?.innerHTML;
+  isSaving = true;
+  if (cBtn) { cBtn.disabled = true; cBtn.innerHTML = `<span class="spin"></span>保存中…`; }
+  if (pvBtn) { pvBtn.disabled = true; pvBtn.innerHTML = `<span class="spin"></span>保存中…`; }
+  try {
+    if (IS_SERVER) {
+      const qParam = currentProject ? `?project=${encodeURIComponent(currentProject)}` : "";
+      const res = await fetch(`/api/actions${qParam}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actions }) });
+      const data = await res.json();
+      if (!res.ok) { toast("エラー: " + (data.error || "確定に失敗しました")); return; }
+      state = data.state;
+      selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
+      rebuildIndex();
+      renderAll(false);
+      toast(`${data.applied.length} 件の判断を承認・保存しました`);
+    } else {
+      simulateLocally(actions);
+      selections = {}; previewMode = false; previewTableOpen = false; $("#reasonInput").value = "";
+      renderAll(false);
+      toast(`${actions.length} 件の判断を確定しました`);
+    }
+  } finally {
+    isSaving = false;
+    if (cBtn && prevC) cBtn.innerHTML = prevC;
+    if (pvBtn && prevPv) { pvBtn.disabled = false; pvBtn.innerHTML = prevPv; }
+    renderDock();
   }
 }
 
@@ -1092,7 +1632,8 @@ function applyHashFocus(recenter = true) {
   if (!uid || !U[uid]) return false;
   focus = uid;
   activeDocPath = U[focus]?.path || activeDocPath;
-  if (["detail", "docflow", "context"].includes(tab)) drawerTab = tab;
+  if (["review", "detail", "docflow", "meta"].includes(tab)) drawerTab = tab;
+  else drawerTab = defaultTabForNode(focus);
   if (recenter) {
     renderAll(false);
     centerOn(focus);
@@ -1100,28 +1641,44 @@ function applyHashFocus(recenter = true) {
   return true;
 }
 
+async function loadProjects() {
+  if (!IS_SERVER) return;
+  try {
+    const res = await fetch("/api/projects");
+    if (!res.ok) return;
+    const data = await res.json();
+    projectsList = data.projects || [];
+    if (!currentProject) currentProject = data.default || (projectsList[0]?.id || "");
+    const sel = $("#projectSelect");
+    if (sel && projectsList.length > 1) {
+      sel.innerHTML = projectsList.map(p => `<option value="${esc(p.id)}"${p.id === currentProject ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+      sel.hidden = false;
+    }
+  } catch {}
+}
+
 async function loadState() {
-  if (!useSample && IS_SERVER) {
+  if (IS_SERVER) {
     try {
-      const res = await fetch("/api/state");
+      await loadProjects();
+      const qParam = currentProject ? `?project=${encodeURIComponent(currentProject)}` : "";
+      const res = await fetch(`/api/state${qParam}`);
       if (res.ok) {
         state = await res.json();
         selections = {}; previewMode = false;
         rebuildIndex();
         if (!applyHashFocus(false)) {
           focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null;
+          if (focus) drawerTab = defaultTabForNode(focus);
         }
         renderAll(true);
         return;
       }
     } catch {}
   }
-  state = structuredClone(SAMPLE_STATE);
+  state = structuredClone(EMPTY_STATE);
   selections = {}; previewMode = false;
   rebuildIndex();
-  if (!applyHashFocus(false)) {
-    focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null;
-  }
   renderAll(true);
 }
 
@@ -1145,13 +1702,22 @@ window.addEventListener("pointermove", e => {
 window.addEventListener("pointerup", () => { drag = null; resizing = false; wrap.classList.remove("panning"); $("#resizer").classList.remove("dragging"); });
 wrap.addEventListener("wheel", e => {
   e.preventDefault();
-  const factor = e.deltaY < 0 ? 1.1 : 0.91;
-  const next = Math.min(2.0, Math.max(0.35, view.scale * factor));
-  const rect = wrap.getBoundingClientRect();
-  const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
-  view.x = cx - (cx - view.x) * (next / view.scale);
-  view.y = cy - (cy - view.y) * (next / view.scale);
-  view.scale = next; applyTransform(true);
+  if (e.ctrlKey || e.metaKey) {
+    // トラックパッドのピンチイン・ピンチアウト / Ctrl(Cmd)+ホイール -> ズーム
+    const factor = Math.exp(-e.deltaY * 0.008);
+    const next = Math.min(2.0, Math.max(0.35, view.scale * factor));
+    const rect = wrap.getBoundingClientRect();
+    const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+    view.x = cx - (cx - view.x) * (next / view.scale);
+    view.y = cy - (cy - view.y) * (next / view.scale);
+    view.scale = next;
+    applyTransform(true);
+  } else {
+    // 通常の2本指スクロール / マウスホイール -> 上下左右のパン（スクロール）
+    view.x -= e.deltaX;
+    view.y -= e.deltaY;
+    applyTransform(false);
+  }
 }, { passive: false });
 
 // Resizable drawer handle
@@ -1159,17 +1725,24 @@ let resizing = false;
 $("#resizer").addEventListener("pointerdown", e => { e.preventDefault(); resizing = true; $("#resizer").classList.add("dragging"); });
 
 document.addEventListener("click", async e => {
+  const pop = $("#menuPop");
+  if (pop && !pop.hidden && !e.target.closest(".menu-wrap")) {
+    pop.hidden = true;
+    $("#menuBtn")?.setAttribute("aria-expanded", "false");
+  }
   const card = e.target.closest(".node-card");
-  if (card) { focus = card.dataset.uid; activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); return; }
+  if (card) { focus = card.dataset.uid; drawerTab = defaultTabForNode(focus); activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); return; }
   const laneBtn = e.target.closest("#laneTabs button");
   if (laneBtn) { lane = laneBtn.dataset.lane; renderAll(false); return; }
   const jump = e.target.closest("[data-jump]");
-  if (jump) { focus = jump.dataset.jump; activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); centerOn(focus); return; }
+  if (jump) { focus = jump.dataset.jump; drawerTab = defaultTabForNode(focus); activeDocPath = U[focus]?.path || activeDocPath; syncHash(focus); renderGraph(); renderDrawer(); centerOn(focus); return; }
   const dtab = e.target.closest("[data-dtab]");
   if (dtab) { drawerTab = dtab.dataset.dtab; renderDrawer(); return; }
   const dmode = e.target.closest("[data-diffmode]");
   if (dmode) { diffMode = dmode.dataset.diffmode; renderDrawer(); return; }
   if (e.target.id === "closeDrawer") { focus = null; syncHash(""); renderGraph(); renderDrawer(); return; }
+  if (e.target.id === "layoutBtn") { layoutMode = activeLayoutMode() === "stage" ? "causal" : "stage"; renderAll(true); return; }
+  if (e.target.id === "propOnlyBtn") { propOnly = !propOnly; renderAll(false); return; }
   if (e.target.id === "clusterBtn") { clusterOnly = !clusterOnly; renderAll(true); return; }
   if (e.target.id === "copyLinkBtn" && focus) {
     const hashRef = location.href && !location.href.startsWith("about:") ? `${location.href.split("#")[0]}#${encodeURIComponent(focus)}` : `#${focus}`;
@@ -1182,11 +1755,42 @@ document.addEventListener("click", async e => {
   }
   const adopt = e.target.closest("[data-adopt]");
   if (adopt && focus) {
+    const prevUid = focus;
     const act = adopt.dataset.adopt;
-    if (act === "rebind") selections[focus] = { action: "rebind", parents: [adopt.dataset.rebind].filter(Boolean) };
-    else if (act === "replace") selections[focus] = { action: "replace", new_uid: defaultReplaceUid(U[focus]), text: U[focus].proposal?.suggested_text || U[focus].text };
-    else selections[focus] = { action: act };
-    renderAll(false); return;
+    if (act === "rebind") {
+      const ps = (U[prevUid]?.proposal?.suggested_parents && U[prevUid].proposal.suggested_parents.length)
+        ? U[prevUid].proposal.suggested_parents.filter(Boolean)
+        : [adopt.dataset.rebind].filter(Boolean);
+      selections[prevUid] = { action: "rebind", parents: ps };
+    } else if (act === "replace") {
+      selections[prevUid] = { action: "replace", new_uid: defaultReplaceUid(U[prevUid]), text: U[prevUid].proposal?.suggested_text || U[prevUid].text };
+    } else {
+      selections[prevUid] = { action: act };
+    }
+    const goNext = adopt.dataset.next === "1";
+    if (!goNext) {
+      renderAll(false);
+      toast(`${prevUid} の提案を選択しました`);
+      return;
+    }
+    const ordered = visibleNodes();
+    const curIdx = ordered.findIndex(x => x.uid === prevUid);
+    const rotated = curIdx >= 0 ? [...ordered.slice(curIdx + 1), ...ordered.slice(0, curIdx)] : ordered;
+    const nextNode = rotated.find(x => (x.effective_status === "proposed" || x.effective_status === "invalidated") && !selections[x.uid] && x.proposal)
+      || rotated.find(x => (x.effective_status === "proposed" || x.effective_status === "invalidated") && !selections[x.uid]);
+    if (nextNode) {
+      focus = nextNode.uid;
+      drawerTab = defaultTabForNode(focus);
+      activeDocPath = nextNode.path || activeDocPath;
+      syncHash(focus);
+      renderAll(false);
+      centerOn(focus);
+      toast(`${prevUid} を承認選択 → 次の ${focus} へ移動`);
+    } else {
+      renderAll(false);
+      toast(`${prevUid} を承認選択しました（残りの未選択提案はありません）`);
+    }
+    return;
   }
   const actBtn = e.target.closest("[data-act]");
   if (actBtn) {
@@ -1213,11 +1817,32 @@ document.addEventListener("click", async e => {
   else if (e.target.id === "zoom100") zoomAroundCenter(1.0);
   else if (e.target.id === "zoomFit") fitView();
   else if (e.target.id === "clearSelBtn") { selections = {}; previewMode = false; previewTableOpen = false; renderAll(false); }
-  else if (e.target.id === "themeBtn") document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  else if (e.target.id === "modeToggle") { useSample = IS_SERVER ? !useSample : true; await loadState(); }
+  else if (e.target.id === "menuBtn") {
+    const pop = $("#menuPop");
+    const open = pop.hidden;
+    pop.hidden = !open;
+    e.target.setAttribute("aria-expanded", String(open));
+    return;
+  }
+  else if (e.target.id === "themeBtn") {
+    document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    $("#menuPop").hidden = true;
+    $("#menuBtn").setAttribute("aria-expanded", "false");
+  }
   else if (e.target.id === "syncBtn" && IS_SERVER) {
-    const res = await fetch("/api/sync", { method: "POST" }); const d = await res.json();
-    if (res.ok) { state = d.state; renderAll(false); toast(d.synced.length ? `${d.synced.length}件を同期しました` : "文書との差分はありません"); }
+    const btn = e.target;
+    if (btn.disabled) return;
+    const prev = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spin"></span>読込中…`;
+    try {
+      const qParam = currentProject ? `?project=${encodeURIComponent(currentProject)}` : "";
+      const res = await fetch(`/api/sync${qParam}`, { method: "POST" }); const d = await res.json();
+      if (res.ok) { state = d.state; rebuildIndex(); renderAll(false); toast(d.synced.length ? `${d.synced.length}件を同期しました` : "文書との差分はありません"); }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = prev;
+    }
   }
 });
 
@@ -1233,9 +1858,78 @@ document.addEventListener("change", e => {
     selections[focus].parents = [e.target.value]; renderAll(false);
   } else if (e.target.id === "docFlowSelect") {
     activeDocPath = e.target.value; renderDrawer();
+  } else if (e.target.id === "projectSelect") {
+    currentProject = e.target.value;
+    focus = null;
+    syncHash("");
+    loadState();
   }
 });
-$("#searchInput").addEventListener("input", e => { query = e.target.value; renderGraph(); });
+function computeSearchHits() {
+  const q = query.trim().toLowerCase();
+  if (!q) { searchHits = []; searchIdx = -1; return; }
+  const proj = computePreviewProjection();
+  const showAfter = previewMode && previewView === "after";
+  const effOf = n => showAfter ? proj[n.uid].after : n.effective_status;
+  searchHits = visibleNodes().filter(n =>
+    (lane === "all" || effOf(n) === lane) &&
+    (!propOnly || (Boolean(n.proposal) && effOf(n) !== "discarded")) &&
+    (
+      (n.uid || "").toLowerCase().includes(q) ||
+      (n.title || "").toLowerCase().includes(q) ||
+      (n.body || "").toLowerCase().includes(q) ||
+      (n.text || "").toLowerCase().includes(q) ||
+      (n.path || "").toLowerCase().includes(q)
+    )
+  ).map(n => n.uid);
+}
+
+function updateSearchBarUI() {
+  const q = query.trim();
+  const cnt = $("#searchCount");
+  if (!q) {
+    cnt.hidden = true;
+    return;
+  }
+  cnt.hidden = false;
+  cnt.textContent = searchHits.length ? `${searchIdx + 1}/${searchHits.length}` : "0件";
+}
+
+function jumpSearch(delta) {
+  computeSearchHits();
+  if (!searchHits.length) { searchIdx = -1; updateSearchBarUI(); renderGraph(); return; }
+  if (delta === 0) {
+    const existing = searchHits.indexOf(focus);
+    searchIdx = existing >= 0 ? existing : 0;
+  } else {
+    searchIdx = (searchIdx + delta + searchHits.length) % searchHits.length;
+  }
+  focus = searchHits[searchIdx];
+  drawerTab = defaultTabForNode(focus);
+  activeDocPath = U[focus]?.path || activeDocPath;
+  syncHash(focus);
+  updateSearchBarUI();
+  renderGraph();
+  renderDrawer();
+  centerOn(focus);
+}
+
+$("#searchInput").addEventListener("input", e => {
+  query = e.target.value;
+  if (!query.trim()) {
+    searchHits = []; searchIdx = -1;
+    updateSearchBarUI();
+    renderGraph();
+    return;
+  }
+  jumpSearch(0);
+});
+$("#searchInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && query.trim()) {
+    e.preventDefault();
+    jumpSearch(e.shiftKey ? -1 : 1);
+  }
+});
 document.addEventListener("keydown", e => {
   if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) { e.preventDefault(); $("#searchInput").focus(); }
   else if (e.key === "Escape" && focus) { focus = null; syncHash(""); renderGraph(); renderDrawer(); }

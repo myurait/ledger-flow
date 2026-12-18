@@ -1,0 +1,13 @@
+id: OWNER-12
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 永続IDや宣言タグを持たない要素を例外パースしてノード化せず、管理対象文書内の未付与要素を1件ずつ書式警告として報告し、何が問題かをユーザーが判断できるようにする。
+recorded_at: '2026-12-13T07:38:38Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

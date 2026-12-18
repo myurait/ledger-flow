@@ -11,7 +11,7 @@ parents:
   hash: Qa207eEGyymgWyJa9Gtr_Ilo1IH5cMo0sqLFJbTsowI=
 - id: DOM-04
   role: 前提
-  hash: 3c7fT9NzCJttAxiVJJWTt2ncog8X01pHVD1R18mjQVM=
+  hash: aIs-sJGMLWFN4So-eGjpxq4Wg1eL2TlGMz79A7pOjng=
 text: "フィンガープリントと失効伝播ルール\n### 5.1 フィンガープリントの計算\n\nノードのフィンガープリントは、次の要素を正規化してSHA-256で算出する：\n\
   1. ノードID（`id`）\n2. 現在の本文（定義文書に紐づくノードは、文書内の最新テキストを使用）\n3. 永続状態（`status`: `proposed`\
   \ / `active` / `discarded`）\n4. 親リンクの `(parent_id, parent_hash)` のソート済みリスト\n\n>\

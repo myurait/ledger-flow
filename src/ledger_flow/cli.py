@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__, context, records, ui_server, views
+from ledger_flow import __version__, adopt, context, records, ui_server, views
 from ledger_flow.aidlc import import_record
 from ledger_flow.errors import LedgerError
 from ledger_flow.hooks import EVENTS, hook_main, install_hooks
@@ -54,6 +54,15 @@ def build_parser():
     sync = commands.add_parser("sync", help="定義文書の宣言的仕様アイテムを一括同期する")
     sync.add_argument("paths", nargs="*", metavar="文書のパス", help="同期対象（省略時は全登録文書）")
     _add_location(sync)
+
+    adopt_cmd = commands.add_parser(
+        "adopt",
+        help="途中導入の親未設定ノードに対して親候補を推論し、ユーザー承認用の提案として登録する",
+    )
+    adopt_cmd.add_argument("--scope", action="append", default=[], metavar="対象", help="対象とする文書パス・ディレクトリ・IDプレフィックス")
+    adopt_cmd.add_argument("--dry-run", action="store_true", help="提案ファイルを書き出さずに推論結果のみ表示する")
+    adopt_cmd.add_argument("--json", action="store_true", help="JSON形式で出力する")
+    _add_location(adopt_cmd)
 
     ask = commands.add_parser("ask", help="AIの質問・提案ノードを登録する")
     ask.add_argument("--doc", help="関連する文書のパス")
@@ -169,6 +178,7 @@ def build_parser():
 
     ui = commands.add_parser("ui", help="ローカル承認Web UI（127.0.0.1）を起動する")
     ui.add_argument("--variant", choices=["a", "b", "c", "gallery"], default="a", help="表示するUI（既定: a = 標準Canvas Inspector）")
+    ui.add_argument("--add-repo", action="append", default=[], metavar="パス", help="同じUI上で切り替えて閲覧・操作する追加リポジトリのパス（複数指定可）")
     ui.add_argument("--port", type=int, default=8765, help="待受ポート（既定: 8765）")
     ui.add_argument("--no-open", action="store_true", help="ブラウザを自動で開かない")
     _add_location(ui)
@@ -191,7 +201,21 @@ def run(args):
     store = find_store(args.store, os.environ)
     repo = Path(args.repo) if args.repo else None
     if args.command == "ui":
-        ui_server.serve_ui(store, repo, port=args.port, variant=args.variant, open_browser=not args.no_open)
+        extra_projects = []
+        for extra in args.add_repo or ():
+            extra_repo = Path(extra).resolve()
+            extra_store = extra_repo / "provenance"
+            if not extra_store.is_dir():
+                raise LedgerError(f"追加リポジトリに provenance/ が見つかりません: {extra_repo}")
+            extra_projects.append((extra_store, extra_repo))
+        ui_server.serve_ui(
+            store,
+            repo or store.parent,
+            port=args.port,
+            variant=args.variant,
+            open_browser=not args.no_open,
+            extra_projects=extra_projects,
+        )
         return 0
 
     with open_provenance(store, repo) as prov:
@@ -221,6 +245,9 @@ def _run_with_provenance(args, prov):
     elif args.command == "sync":
         lines = sync_documents(prov, args.paths)
         print("\n".join(lines) if lines else "変更はありませんでした。")
+    elif args.command == "adopt":
+        res = adopt.adopt_unparented(prov, scopes=args.scope, dry_run=args.dry_run)
+        print(adopt.to_json(res) if args.json else adopt.format_adopt_text(res))
     elif args.command == "ask":
         print(records.ask(prov, args.text, args.premise, args.doc, uid=args.uid))
     elif args.command == "answer":

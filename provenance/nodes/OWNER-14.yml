@@ -1,0 +1,13 @@
+id: OWNER-14
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: ノードはすべて単体で仕様・意思決定の成文として成立しなければならない（本文のない章見出しはノード化せず、1対1の回答済みQ&Aは1枚に統合する）。UIではタイトルと本文を分離表示し、2本指スクロール＝パン／ピンチ＝ズームとし、単一ポート上で複数リポジトリを切り替えられるようにする。
+recorded_at: '2026-12-13T07:38:38Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

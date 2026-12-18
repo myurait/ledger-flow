@@ -1,0 +1,14 @@
+id: OWNER-13
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: '要件→仕様→論点Q&A→要件手戻り修正の経緯を非巡回DAGで表現するため、AI-DLC文書側の永続ID（例: FR-1.2）は一切変えず、ledger-flow内部のみで世代ID（例:
+  FR-1.2@2）を管理する。'
+recorded_at: '2026-12-13T07:38:38Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

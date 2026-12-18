@@ -20,6 +20,7 @@ from ledger_flow.spec_parser import find_spec_item
 from ledger_flow.vocab import (
     KIND_SPEC,
     OBSERVED,
+    ORGANIZED,
     STATUS_ACTIVE,
     STATUS_DISCARDED,
     STATUS_PROPOSED,
@@ -27,7 +28,7 @@ from ledger_flow.vocab import (
 )
 
 _ALPHABET = string.ascii_lowercase + string.digits
-_VALID_ID = re.compile(r"^[A-Za-z][A-Za-z0-9._-]{0,63}$")
+_VALID_ID = re.compile(r"^[A-Za-z][A-Za-z0-9._@-]{0,63}$")
 
 
 def normalize_replaced_by(value):
@@ -262,6 +263,15 @@ class Provenance:
         file.write_text(rendered, encoding="utf-8")
         self.nodes()[node.id] = node
 
+    def next_generation_uid(self, current_uid):
+        """AI-DLC 文書側の永続ID（anchor）を変えずに、ledger-flow 内部の次世代ノードID（例: FR-1.2@2）を採番する。"""
+        base = str(current_uid).split("@", 1)[0]
+        existing = self.nodes()
+        gen = 2
+        while f"{base}@{gen}" in existing:
+            gen += 1
+        return f"{base}@{gen}"
+
     def _allocate_uid(self, prefix, explicit_id=None):
         if explicit_id:
             uid = validate_uid(explicit_id)
@@ -370,6 +380,8 @@ class Provenance:
         node.text = self.body_of(node)
         if node.status == STATUS_PROPOSED:
             node.status = STATUS_ACTIVE
+            if node.kind == KIND_SPEC and node.origin == SUPPLEMENT and node.parents:
+                node.origin = ORGANIZED
         self._write_node(node)
         journal.append(
             self.store,
@@ -394,6 +406,8 @@ class Provenance:
         node.text = self.body_of(node)
         if node.status == STATUS_PROPOSED:
             node.status = STATUS_ACTIVE
+            if node.kind == KIND_SPEC and node.origin == SUPPLEMENT and node.parents:
+                node.origin = ORGANIZED
         self._write_node(node)
         journal.append(
             self.store,
@@ -459,6 +473,14 @@ class Provenance:
         path = self.proposals_dir / f"{uid}.json"
         path.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return {k: v for k, v in entry.items() if k != "uid"}
+
+    def clear_proposal(self, uid):
+        """解決・却下されたノードの AI 提案ファイル（provenance/proposals/<UID>.json）を削除する。"""
+        path = self.proposals_dir / f"{uid}.json"
+        if path.is_file():
+            path.unlink()
+            return True
+        return False
 
     def _parent_entries(self, parent_nodes, links):
         hashes = {link.id: link.hash for link in links}

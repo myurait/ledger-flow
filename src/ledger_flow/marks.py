@@ -151,11 +151,18 @@ def run_check(prov, *, scopes=()):
         )
     all_reports = reports.collect(prov)
     if scope_list:
-        all_reports = [
-            rep
-            for rep in all_reports
-            if not rep.get("uid") or (rep["uid"] in nodes and _matches_scope(nodes[rep["uid"]], scope_list))
-        ]
+        def _report_in_scope(rep):
+            if rep.get("uid"):
+                return rep["uid"] in nodes and _matches_scope(nodes[rep["uid"]], scope_list)
+            if rep.get("path"):
+                rpath = str(rep["path"])
+                return any(
+                    rpath == str(s).strip() or rpath.startswith(str(s).strip().rstrip("/") + "/")
+                    for s in scope_list
+                )
+            return True
+
+        all_reports = [rep for rep in all_reports if _report_in_scope(rep)]
     return CheckResult(marks, all_reports)
 
 

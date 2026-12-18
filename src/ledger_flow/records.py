@@ -99,6 +99,17 @@ def answer(
         path = normalize_document_path(thread, prov.repo)
     if old:
         _check_not_below(prov, old, parents)
+    # 対象が proposed の質問・仕様で、承認/一次回答が付いた場合は回答作成前に active へ昇格し、
+    # 回答ノードが昇格後の親フィンガープリントを保持するようにする（自己失効防止）
+    for target_id in to:
+        target = prov.nodes().get(target_id)
+        if target and target.status == STATUS_PROPOSED:
+            prov.approve_proposal(
+                target,
+                reason=f"回答（{origin}）により承認",
+                ref=ref or verbatim_ref or None,
+                actor=actor,
+            )
     node = prov.create_node(
         kind=KIND_ANSWER,
         origin=origin,
@@ -117,11 +128,6 @@ def answer(
     )
     if old:
         prov.discard(old, reason=text, ref=verbatim_ref or None, replaced_by=[node.id], actor=actor)
-    # 対象が proposed の質問・仕様で、承認/一次回答が付いた場合は内容を active へ昇格
-    for target_id in to:
-        target = prov.nodes().get(target_id)
-        if target and target.status == STATUS_PROPOSED:
-            prov.approve_proposal(target, reason=f"{node.id} により承認", ref=node.id, actor=actor)
     return node.id
 
 
@@ -285,8 +291,8 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
             raise LedgerError("後継ノードの本文が空です")
         parent_ids = _unique(spec.get("parents") or default_parents)
         for pid in parent_ids:
-            if pid == old_node.id or pid in desc:
-                raise LedgerError(f"旧ノードやその子孫 {pid} は後継ノードの親にできません")
+            if pid == old_node.id:
+                raise LedgerError(f"旧ノード自身 {pid} は後継ノードの親にできません")
             parent = prov.node(pid)
             if parent.status == STATUS_DISCARDED:
                 raise LedgerError(f"破棄済みノード {pid} は後継ノードの親にできません")
@@ -306,9 +312,18 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
             }
         )
 
+    from ledger_flow.aidlc import is_aidlc_managed_path
+
+    aidlc_managed = bool(old_node.path and is_aidlc_managed_path(old_node.path))
+    base_anchor = old_node.anchor or old_node.id.split("@", 1)[0]
+
     created_nodes = []
     new_status = STATUS_ACTIVE if actor == "human" else STATUS_PROPOSED
     for item in prepared:
+        target_uid = item["uid"]
+        if not target_uid and old_node.path and len(prepared) == 1:
+            target_uid = prov.next_generation_uid(old_node.id)
+        target_anchor = base_anchor if (old_node.path and len(prepared) == 1 and not item["uid"]) else (target_uid or "")
         node = prov.create_node(
             kind=KIND_SPEC,
             origin=item["origin"],
@@ -316,10 +331,10 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
             parents=item["parents"],
             op="replace",
             prefix=PREFIX_SPEC,
-            uid=item["uid"],
+            uid=target_uid,
             status=new_status,
             path=item["path"],
-            anchor=item["uid"] or "",
+            anchor=target_anchor,
             ref=ref,
             actor=actor,
         )
@@ -337,30 +352,12 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
         actor=actor,
     )
 
+    # 完全非侵襲 Sidecar 原則（OWNER-16）: AI-DLC か汎用設計書かを問わず、
+    # ledger-flow から元の Markdown 文書へ直接書き戻し・コメント挿入は行わない
     markdown_written = False
     markdown_skipped_reason = ""
     if write_markdown and old_node.path and prov.inside_repo(old_node.path):
-        from ledger_flow.aidlc import is_aidlc_managed_path
-
-        if is_aidlc_managed_path(old_node.path):
-            markdown_skipped_reason = "aidlc_managed"
-        else:
-            md_file = prov.repo / old_node.path
-            if md_file.is_file():
-                raw_md = md_file.read_text(encoding="utf-8")
-                entries = [
-                    {
-                        "id": node.id,
-                        "text": node.text,
-                        "origin": node.origin,
-                        "parents": item["parent_ids"],
-                    }
-                    for node, item in created_nodes
-                ]
-                updated_md = append_replacement_to_markdown(raw_md, old_node.anchor or old_node.id, entries)
-                md_file.write_text(updated_md, encoding="utf-8")
-                prov._documents[old_node.path] = updated_md
-                markdown_written = True
+        markdown_skipped_reason = "aidlc_managed" if aidlc_managed else "non_invasive_policy"
 
     result = {"discarded": old_node.id, "created": new_uids, "markdown_written": markdown_written}
     if markdown_skipped_reason:

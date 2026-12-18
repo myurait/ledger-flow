@@ -14,7 +14,7 @@ parents:
   hash: 2eGXAxXUG7EX1cK_xHn7nXirEuh9id8I5l9J0mvsK-E=
 - id: ARCH-03
   role: 前提
-  hash: Db75gdhhyz761I1zgrkwTz6HQ13WpfgtsIo5s7qM14k=
+  hash: l4aEnX0W2C2-WbYiAXea5MPOkMBM0br8h4a4V9hagU0=
 text: '既存・複雑システムへの段階導入とスコープ境界
 
   過剰に複雑化した既存システム（PDAやレガシー改修等）へは、全過去文書を丸ごと仕様化しようとせず、**今回の改修 Intent の変更境界＋Reverse Engineering

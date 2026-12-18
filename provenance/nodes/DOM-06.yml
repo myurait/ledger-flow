@@ -14,7 +14,7 @@ parents:
   hash: DzhHm6Kzokh28myc_vIyQB4D-8Q9XkyKpWgO9H67fuk=
 - id: DOM-04
   role: 前提
-  hash: 3c7fT9NzCJttAxiVJJWTt2ncog8X01pHVD1R18mjQVM=
+  hash: aIs-sJGMLWFN4So-eGjpxq4Wg1eL2TlGMz79A7pOjng=
 text: '失効後の復旧操作と `replace + rebind` 統一原則
 
   失効したノードは、AIが影響と対応案を整理・提示したうえで、人間の承認（主としてローカルWeb UIでの確定、またはCLI）によって以下のいずれかで処理する。独立したインプレース修正（`revise`）は設けず、意味変更・分割・統合はすべて
@@ -40,6 +40,16 @@ text: '失効後の復旧操作と `replace + rebind` 統一原則
 
   | **答え直し（`answer --replaces`）** | 過去のユーザー回答を新しい回答で置き換える場合 | 新しい回答ノードを作成し、旧回答を `discarded`（`replaced_by=[新ノード]`）にする。旧回答の子孫には
   `parent_discarded` による失効が伝播する。 |
+
+
+  ### 文書 ID と内部世代 ID の分離（完全非侵襲・手戻り対応）
+
+  - AI-DLC か独自設計書かを問わず、**元の設計書・成果物（オリジン）の永続 ID（例：`FR-1.2`, `DOM-01`）は改訂・手戻りを繰り返しても一切変更せず、元文書へ
+  `ledger-flow` の管理メタデータを書き込まない**。
+
+  - `ledger-flow` 内部（`provenance/`）でのみ世代 ID（例：`FR-1.2` → `FR-1.2@2`、`anchor: FR-1.2`）を発行し、旧世代を
+  `discarded (replaced_by: ["FR-1.2@2"])`、新世代を手戻り回答の子として接続することで、元文書を一切汚染せずに非巡回 DAG
+  として手戻り経緯を正確に記録する。
 
 
   ### なぜ `revise` ではなく `replace + rebind` に統一するのか

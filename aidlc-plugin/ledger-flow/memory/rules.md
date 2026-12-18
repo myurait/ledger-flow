@@ -1,8 +1,8 @@
 ## 仕様の因果と失効管理ルール（ledger-flow）
 
-1. **仕様・決定を書くときは親（前提ID）を明示する**
-   - AI-DLCの永続ID（`FR` / `NFR` / `AC` / `BR`）や `traceability.json` をそのまま利用し、別IDを二重付与しない。
-   - 汎用Markdownでは仕様見出しや箇条書きに `<!-- ledger: origin=整理 parents=FR1,Q1 -->` のように宣言的に記述し、`ledger sync` で同期する。
+1. **仕様・決定を書くときは元文書を汚さず、`provenance/` 側で親（前提ID）を管理する**
+   - AI-DLC の成果物・独自設計書を問わず、**元の Markdown 文書内に `<!-- ledger: ... -->` のような管理メタデータを一切書かない**（完全非侵襲 Sidecar 原則）。
+   - AI-DLC の永続 ID（`FR` / `NFR` / `AC` / `BR` / `ADR`）をそのまま利用し、別 ID を二重付与しない。出所・親子リンクは `ledger register` / `ledger propose` / `ledger adopt` 等で `provenance/` 側へ記録・提案する。
    - Reverse Engineering で特定した既存コード制約は `origin=観測` として登録し、調査進展で前提が覆ったら依存設計を自動失効させる。
    - 親を明示できない新仕様やAIの仮説・補完は必ず `origin=補完`（`proposed`）としてユーザーへ提案する（通常の親指定に対する個別承認は不要）。
 

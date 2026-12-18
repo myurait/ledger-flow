@@ -24,8 +24,8 @@ from ledger_flow.vocab import (
     SUPPLEMENT,
 )
 
-_QUESTION_HEADING = re.compile(r"^##\s+Q(\d+)\.\s*(.*?)\s*$")
-_SECTION_END = re.compile(r"^#{1,2}\s")
+_QUESTION_HEADING = re.compile(r"^(#{2,3})\s+Q(\d+)\.\s*(.*?)\s*$")
+_ANY_HEADING = re.compile(r"^(#{1,6})\s")
 _OPTION = re.compile(r"^\s*(?:[-*]\s+)?([A-Z])\.\s+(.+?)\s*$")
 _ANSWER_TAG = re.compile(r"^\[Answer\]:[ \t]*(.*)$")
 _CHOICE = re.compile(r"([A-Z](?:\s*,\s*[A-Z])*)(?:\.(?=\s|$)|$)")
@@ -43,26 +43,30 @@ _NOT_PHASES = ("audit", "verification")
 
 
 def parse_questions(text):
-    """質問ファイルを `## Q<n>.` の見出しごとに分解する。"""
+    """質問ファイルを `## Q<n>.` または `### Q<n>.` の見出しごとに分解する。"""
     questions = []
     current = None
     for line in text.splitlines():
         heading = _QUESTION_HEADING.match(line)
         if heading:
             current = {
-                "number": int(heading.group(1)),
-                "title": heading.group(2),
+                "level": len(heading.group(1)),
+                "number": int(heading.group(2)),
+                "title": heading.group(3),
                 "body": [],
                 "options": [],
                 "answer_lines": None,
                 "premises": [],
             }
             questions.append(current)
-        elif _SECTION_END.match(line):
-            current = None
         elif current is not None:
-            _add_line(current, line)
+            hm = _ANY_HEADING.match(line)
+            if hm and len(hm.group(1)) <= current["level"]:
+                current = None
+            else:
+                _add_line(current, line)
     for question in questions:
+        question.pop("level", None)
         answer = "\n".join(question.pop("answer_lines") or []).strip()
         question["answer"] = None if re.fullmatch(r"_*", answer) else answer
     return questions
@@ -229,7 +233,32 @@ def import_record(prov, record):
 def _register_documents(rec):
     listed = set(rec.listed())
     lines = []
-    for path in rec.artifacts:
+    # 上流フェーズ・ステージ順に登録し、正本定義（requirements.md 等）が下流文書より常に先になるようにする
+    phase_order = {"ideation": 0, "inception": 1, "construction": 2, "operation": 3}
+    stage_order = {
+        "intent-capture": 0,
+        "reverse-engineering": 1,
+        "requirements-analysis": 2,
+        "user-stories": 3,
+        "application-design": 4,
+        "units-generation": 5,
+        "delivery-planning": 6,
+        "functional-design": 7,
+        "nfr-requirements": 8,
+        "nfr-design": 9,
+        "infrastructure-design": 10,
+        "code-generation": 11,
+        "verification": 12,
+    }
+    ordered_paths = sorted(
+        rec.artifacts,
+        key=lambda p: (
+            phase_order.get(rec.artifacts[p][0], 9),
+            stage_order.get(rec.artifacts[p][1], 99),
+            p,
+        ),
+    )
+    for path in ordered_paths:
         if path not in listed:
             records.doc_add(rec.prov, path)
             lines.append(f"文書を登録しました: {path}")
@@ -253,6 +282,11 @@ def _unit_of(row):
 
 
 def _import_questions(rec, file, answered_rows):
+    """質問ファイルを取り込む。
+    単体成文の原則（DOM-01）に基づき:
+    - 回答済みの Q&A は「問い＋回答」を1枚の完結した決定ノード（kind=answer）として登録する
+    - 未回答の質問のみオープンな質問ノード（kind=question, status=proposed）として登録する
+    """
     prov = rec.prov
     path = normalize_document_path(str(file.resolve()), prov.repo)
     where = rec.stage_of(path)
@@ -260,32 +294,84 @@ def _import_questions(rec, file, answered_rows):
     q_answer_map = {}
     for question in parse_questions(file.read_text(encoding="utf-8")):
         tag = f"Q{question['number']}"
-        node = _question_node(prov, question, path, tag)
-        if node is None:
-            valid_premises = [(pid, ROLE_PREMISE) for pid in question["premises"] if pid in prov.nodes()]
-            node = prov.create_node(
-                kind=KIND_QUESTION,
-                origin=SUPPLEMENT,
-                text=question_text(question),
-                parents=valid_premises,
-                op="import",
-                prefix=PREFIX_QA,
-                path=path,
-                anchor=tag,
-                ref={"file": path, "position": tag},
-                actor="tool",
-            )
-            lines.append(f"質問を登録しました: {node.id}（{path}#{tag}）")
         if question["answer"] is None:
+            node = _question_node(prov, question, path, tag)
+            if node is None:
+                valid_premises = [(pid, ROLE_PREMISE) for pid in question["premises"] if pid in prov.nodes()]
+                node = prov.create_node(
+                    kind=KIND_QUESTION,
+                    origin=SUPPLEMENT,
+                    text=question_text(question),
+                    parents=valid_premises,
+                    op="import",
+                    prefix=PREFIX_QA,
+                    path=path,
+                    anchor=tag,
+                    ref={"file": path, "position": tag},
+                    actor="tool",
+                )
+                lines.append(f"未回答の質問を登録しました: {node.id}（{path}#{tag}）")
             continue
-        existing_ans = _find_answer_node(prov, node)
+
+        existing_ans = _find_unified_answer_node(prov, path, tag)
         if existing_ans is not None:
             q_answer_map[(where[1] if where else "", tag)] = existing_ans.id
             continue
-        ans_lines, ans_uid = _import_answer(rec, node, question, path, tag, where, answered_rows)
+        ans_lines, ans_uid = _import_unified_qa_answer(rec, question, path, tag, where, answered_rows)
         lines += ans_lines
         q_answer_map[(where[1] if where else "", tag)] = ans_uid
     return lines, q_answer_map
+
+
+def _find_unified_answer_node(prov, path, tag):
+    for node in prov.nodes().values():
+        if node.kind == KIND_ANSWER and node.path == path and node.anchor == tag:
+            return node
+    # 旧形式（question -> answer の2枚分割）で既に取り込まれている場合の後方互換
+    for node in prov.nodes().values():
+        if node.kind == KIND_QUESTION and node.path == path and node.anchor == tag:
+            ans = _find_answer_node(prov, node)
+            if ans is not None:
+                return ans
+    return None
+
+
+def _import_unified_qa_answer(rec, question, path, tag, where, answered_rows):
+    prov = rec.prov
+    stage, unit = where[1:] if where else (None, None)
+    row, alone = answered_rows.get((stage, unit, question["number"]), (None, False))
+    reply = person_reply(row)
+    origin = answer_origin(question["answer"], question["options"])
+    stamp = _normalized(row["timestamp"]) if row else None
+    source = f"{row['file']}#{row['timestamp']}" if reply else f"{path}#{tag}"
+    answer_body = reply if reply and alone else question["answer"]
+
+    q_parts = [f"【論点】{question['title']}"]
+    if question["body"]:
+        q_parts.extend(question["body"])
+    if question["options"]:
+        q_parts.extend(f"{letter}. {label}" for letter, label in question["options"])
+    q_parts.append("")
+    q_parts.append("【決定・回答】")
+    q_parts.append(answer_body)
+    unified_text = "\n".join(q_parts).strip()
+
+    valid_premises = [(pid, ROLE_PREMISE) for pid in question["premises"] if pid in prov.nodes()]
+    node = prov.create_node(
+        kind=KIND_ANSWER,
+        origin=origin,
+        text=unified_text,
+        parents=valid_premises,
+        op="import",
+        prefix=PREFIX_QA,
+        status=STATUS_ACTIVE,
+        path=path,
+        anchor=tag,
+        verbatim_ref=source,
+        ref={"file": source.split("#")[0], "position": source.split("#", 1)[1], "question": f"{path}#{tag}", "answered_at": stamp},
+        actor="human",
+    )
+    return [f"Q&A決定（{origin}）を登録しました: {node.id}（{path}#{tag}）"], node.id
 
 
 def _question_node(prov, question, path, tag):
@@ -569,7 +655,7 @@ def _gate_approved(prov, where):
 
 
 def _looks_like_filepath(value):
-    return "/" in value or "\\" in value or "." in value.split("/")[-1] and not re.match(r"^(FR|NFR|AC|BR)\d", value)
+    return "/" in value or "\\" in value or "." in value.split("/")[-1] and not re.match(r"^(FR|NFR|AC|BR|ADR)-?\d", value)
 
 
 def _normalized(timestamp):

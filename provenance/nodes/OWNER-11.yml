@@ -1,0 +1,13 @@
+id: OWNER-11
+kind: answer
+origin: 一次回答
+status: active
+location:
+  path: ''
+  anchor: ''
+parents: []
+text: 途中導入の既存AI-DLC成果物に対して「親なしactive」の例外状態は作らない。親候補を推論・提案してユーザー承認を得る導入フロー（adopt）を設け、最終的に新規導入と同一のグラフ状態へ吸収・収束させる。
+recorded_at: '2026-12-13T07:38:37Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

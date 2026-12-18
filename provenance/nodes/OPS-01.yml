@@ -8,10 +8,10 @@ location:
 parents:
 - id: DOM-06
   role: 前提
-  hash: h1a98lY4Wf98W1Qq9hsdJTP1n8628jufg6sjAMerHHs=
+  hash: DEyI2xC74MRIuW2MpSGiq5iS2iFCMCMy1wAqfNSHlWA=
 - id: ARCH-04
   role: 前提
-  hash: dpMo0rXBpvM0A5j4oQDg1p6iHmK6MXVADZBwqCFnpAM=
+  hash: fZtBO55Z68hC3Gb4UcpVTR1EtOTZP7yd1cLVnBbgHL4=
 text: "日常の開発ワークフローと巻き戻り復旧手順\n### 1.1 新規仕様・設計の策定\n1. **ユーザー要件・回答・観測事実の記録**: ユーザーの初期指示や質問回答を\
   \ `answer` ノード（`一次回答` / `承認`）として、既存コード調査で得た制約を `origin=観測` ノードとして取り込む。\n2. **AIによる仕様記述**:\
   \ AIは前提となるノードIDを参照しながら、仕様項目を宣言的記法（またはAI-DLCの既存ID構造）で記述する。\n   - 明確な前提ノードに基づく整理記述は\
