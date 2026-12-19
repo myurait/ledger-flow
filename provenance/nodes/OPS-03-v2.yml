@@ -1,0 +1,44 @@
+id: OPS-03-v2
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-03
+parents:
+- id: DOM-02
+  role: 前提
+  hash: 2nuFin7nYOIbCJpMLmr_XgykHaPcX2XFwpYQEi-F2ss=
+- id: DOM-06
+  role: 前提
+  hash: zOGZipundqCsEsQUaaV9Pg5h9iXVIvuIDsvBmD2WUpw=
+- id: ARCH-03
+  role: 前提
+  hash: 1nV8nZkdb_yoIBCXRdFWLqdV38yEny74aXIpjk2YOgY=
+- id: OWNER-08
+  role: 前提
+  hash: 56EwaMd1iLoAyV4AF0Y230Vg_LKF8dLCNdtFuOLj4Lg=
+text: "AIエージェントへの運用ルール（最小4箇条）\nAIエージェント（Claude Code等）に守らせるルールは、**LLMが長いセッションでも確実に遵守できる最小限の4箇条**に絞る。\n\
+  \n1. **元文書を汚さず `provenance/` 側で親（前提 ID）を管理する**: 元の Markdown 文書に管理メタデータ（`<!-- ledger:\
+  \ ... -->` 等）を書かず、根拠となるユーザー回答・上位仕様・観測事実の ID を `provenance/` 側へ記録する。親を明示できない仕様は必ず\
+  \ `補完`（`proposed`）としてユーザーに提案する。\n2. **失効した仕様を正の仕様として使わない**: 作業開始時および次工程移行時に `ledger\
+  \ context` / `ledger check` を確認し、`invalidated` または `discarded` のノードを根拠に設計・実装を行わない。\n\
+  3. **仕様の変更・整理・失効復旧は必ず承認 UI 上の提案から行い、厳格な意味監査を行う**:\n   - **先行ファイル書き換えの禁止**: 承認 UI（`ledger\
+  \ ui`）を用いて開発する際は、AI がいきなり正本 Markdown を書き換えて `ledger sync` → `再有効化` で既成事実化してはならない。必ず先に\
+  \ `ledger propose <UID> --action <差し替え|親付け替え|破棄|再有効化|承認> --text \"<理由>\"`（本文変更時は\
+  \ `--suggested-text \"<改定案本文>\"` 付き）で **承認 UI 上に提案を作成** し、URL（`?project=<id>#<UID>`）で人間に確認・確定を依頼する。正本\
+  \ Markdown への反映は承認 UI での確定後に行う。\n   - **安易な「再有効化」提案の禁止**: 失効ノードへ提案を出す際は、必ず「親の変更差分」と「子ノードの全文（タイトル・冒頭・詳細）」を突き合わせて推論監査する。「直接矛盾しない」だけで\
+  \ `再有効化` を出さず、**親で追加された新ルールの追従漏れ・廃止済み旧前提の残存・1 行参照丸投げによる具体手順の欠落** が 1 点でもあれば、`差し替え（replace）`（`--suggested-text`\
+  \ 付き）を提案する。\n4. **粒度規律を守る（雑文・運用メタ質問をノード化せず、複数判断を1ノードにまとめない）**: つなぎ文や一般解説にIDを振らない。複数の独立した意思決定項目を一括承認した場合でも\
+  \ 1 つのまとめノードに潰さず、意思決定項目ごとに個別ノードとして記録する。また `DOM-01` の基準に従い、回答が変わっても対象プロダクトの仕様・設計・実装・検証基準が変わらない運用メタ質問はノード化しない（混入時は\
+  \ `破棄` を提案し、回答欄に仕様変更が追記された場合のみその仕様判断を独立起票する）。\n\n### 承認 UI 開発時の AI 向け指示文（`AGENTS.md`\
+  \ / `CLAUDE.md` 貼付用テンプレート）\n```markdown\n## ledger-flow 承認 UI を用いた仕様変更・整理フロー\n-\
+  \ 仕様の変更・整理・失効復旧を行う際、AI は正本 Markdown を先に書き換えないこと。\n- 必ず先に `ledger propose <UID> --action\
+  \ 差し替え --suggested-text \"<改定案本文>\" --text \"<変更理由>\"`（または `親付け替え` / `破棄` / `再有効化`）で承認\
+  \ UI 上に提案を作成し、`?project=<id>#<UID>` リンクで人間の確認・確定を依頼すること。\n- 失効ノードの提案時は、親の変更差分と子ノード全文を突合し、新ルール追従漏れや旧前提の残存が\
+  \ 1 点でもあれば安易に `再有効化` を提案せず `差し替え` を提案すること。\n- 正本 Markdown への反映および下流作業の再開は、人間が承認\
+  \ UI 上で確定した後に行うこと。\n```\n\n---"
+recorded_at: '2026-12-19T09:41:07Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

@@ -1,0 +1,41 @@
+id: OPS-01-v2
+kind: spec
+origin: 整理
+status: active
+location:
+  path: spec/03_operations_and_governance.md
+  anchor: OPS-01
+parents:
+- id: DOM-06
+  role: 前提
+  hash: zOGZipundqCsEsQUaaV9Pg5h9iXVIvuIDsvBmD2WUpw=
+- id: ARCH-04
+  role: 前提
+  hash: JxXA4X1kv6vefSqMmGC3zyoJSFzkBLhqFgArlk3n54M=
+text: "日常の開発ワークフローと巻き戻り復旧手順\n### 1.1 新規仕様・設計の策定\n1. **ユーザー要件・回答・観測事実の記録**: ユーザーの初期指示や質問回答を\
+  \ `answer` ノード（`一次回答` / `承認`）として、既存コード調査で得た制約を `origin=観測` ノードとして取り込む。\n2. **AIによる仕様記述**:\
+  \ AIは元の Markdown 文書に管理メタデータを書き込まず、自然な永続 ID（AI-DLC ID や `[SPEC-xxx]`）で文書を記述し、出所と親（前提\
+  \ ID）は `provenance/` 側へ `ledger register` / `ledger propose` で記録する。\n   - 明確な前提ノードに基づく整理記述は\
+  \ `origin=整理`（起票時点で `active`）。\n   - 前提に無い仮説やAIの補完は `origin=補完`（`proposed`）。親を記述できない新仕様（`観測`\
+  \ を除く）も必ず `proposed` とする。\n3. **同期と確認**: `ledger sync` を実行し、`proposed`（未承認仮説・親なし仕様）がある場合は\
+  \ `ledger ui` でユーザーに提案し、承認を得て `active` に昇格させる。\n\n### 1.2 仕様の変更・整理・巻き戻り・逆流（フィードバック）発生時（承認\
+  \ UI 起点フロー）\n承認 UI（`ledger ui`）を用いて開発する場合、**仕様の変更・整理・失効復旧はすべて「承認 UI 上に提案を作成 → 人間が差分を確認・確定\
+  \ → 確定後に正本 Markdown へ反映」の順** で行う（AI が先に正本ファイルを書き換えて `再有効化` で既成事実化しない）。\n1. **変更・逆流\
+  \ 3 パターンの提案作成**: 仕様変更や下流からの逆流が発生した場合は、`DOM-03` / `DOM-06` に従い以下の 3 パターンを区別して承認 UI\
+  \ 上へ提案を作成する：\n   - **改訂・整理（`replace` 提案）**: `ledger propose <UID> --action 差し替え\
+  \ --suggested-text \"<改定案本文>\" --text \"<理由>\"` で差分提案を登録し、人間の承認を経て後継世代（例: `FR-1.4@2`）を確定・旧ノードを\
+  \ `discard(replaced_by=[...])` にする。\n   - **新規発行（発見的追加）**: 下流の調査・実測・Q&A から新設された上位要件は、下流ノードを親（`前提`）として\
+  \ DAG へ提案・追加する。\n   - **完全破棄（`discard` 提案）**: 下流の制約・Q&A により維持不能・不要となった上位仕様は、破棄根拠ノード（`discarded_by`）を添えて\
+  \ `破棄` を提案する。\n2. **機械的な失効検知**: 確定または `ledger sync` / `ledger check` により、直接の子（理由＋差分付き）と下位の全子孫が\
+  \ `invalidated` として検出される。\n3. **AI主導の厳格な意味監査と復旧提案**: AIは失効ノードを 1 件ずつ開いて **親の変更差分と子ノードの全文を突合監査**\
+  \ し、「直接衝突しないから」という安易な `再有効化` を避けたうえで、`provenance/proposals/<UID>.json` へ以下を登録する：\n\
+  \   - **再有効化**: 親で追加・変更された要件・用語・原則に対する追従漏れや旧前提の残存が一切ないことを確認できたノードのみ\n   - **差し替え（`replace`）**:\
+  \ 親の新ルール追従漏れ・廃止済み前提の残存・内容変更・分割が必要なノード（必ず `--suggested-text` に改定案全文を付けて提案し、正本ファイルは先行編集しない）\n\
+  \   - **親付け替え（`rebind`）**: 旧親は破棄されたが、後継ノードの下で成立するノード\n   - **破棄（`discard`）**: 前提が崩壊し仕様として維持できないノード（引き金ノードがあれば\
+  \ `discarded_by` を指定）\n4. **人間による確認・確定と正本反映**: オーナーが `ledger ui`（`?project=<id>#<UID>`）で折りたたみ差分・自ノード本文・AI提案を確認・微調整して確定する。差し替えが確定した内容のみを正本\
+  \ Markdown へ反映し、`ledger sync` / `ledger check --strict` で整合を確認する。\n5. **下流工程の再開**:\
+  \ 対象スコープの失効ノードが解消されゲートを通過した状態で、`ledger context` を用いて最新の正の仕様のみをAIに渡し、後続設計・実装を進める。"
+recorded_at: '2026-12-19T09:41:07Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

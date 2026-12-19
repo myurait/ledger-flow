@@ -147,8 +147,8 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .d-head{padding:10px 14px 10px 16px;background:var(--cb);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px;position:relative}
 .d-head-row{display:flex;align-items:center;gap:7px;min-width:0;padding-right:28px}
 .st-pill{flex:none;font-size:12px;font-weight:700;color:var(--c);background:var(--surface);padding:2px 9px;border-radius:999px;border:1.5px solid var(--c);white-space:nowrap}
-.prop-pill{flex:none;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 45%,transparent);white-space:nowrap}
-.nb-prop{font-size:10px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:1px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 40%,transparent);white-space:nowrap}
+.prop-pill{flex:none;font-size:11px;font-weight:700;color:var(--pc,var(--blue));background:color-mix(in srgb,var(--pc,var(--blue)) 13%,var(--surface));padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pc,var(--blue)) 44%,transparent);white-space:nowrap}
+.nb-prop{font-size:10px;font-weight:700;color:var(--pc,var(--blue));background:color-mix(in srgb,var(--pc,var(--blue)) 13%,var(--surface));padding:1px 6px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pc,var(--blue)) 40%,transparent);white-space:nowrap;flex:none}
 .stage-pill{flex:none;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--sc,var(--sub)) 14%,var(--surface));color:var(--sc,var(--sub));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 32%,transparent);white-space:nowrap}
 .stage-box-hdr{position:absolute;font-size:calc(12.5px * var(--s));font-weight:700;color:var(--sc,var(--sub));background:color-mix(in srgb,var(--sc,var(--sub)) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 32%,var(--line));border-radius:calc(7px * var(--s));padding:calc(5px * var(--s)) calc(11px * var(--s));display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stage-box-hdr span{font-family:"IBM Plex Mono",monospace;font-size:calc(10.5px * var(--s));opacity:.85}
@@ -267,6 +267,16 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .pv-cell .md-body table{font-size:11.5px;margin:4px 0}
 .pv-cell .md-body p{margin:0 0 6px}
 .pv-cell .md-body p:last-child{margin-bottom:0}
+.diff-fold{border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent);background:var(--bg)}
+.diff-fold:first-child{border-top:0}
+.diff-fold summary{list-style:none;cursor:pointer;text-align:center;font-size:11.5px;font-weight:600;color:var(--sub);padding:6px 10px;user-select:none;transition:background .12s,color .12s}
+.diff-fold summary::-webkit-details-marker{display:none}
+.diff-fold summary:hover{background:var(--panel);color:var(--ink)}
+.diff-fold[open] summary{border-bottom:1px dashed var(--line)}
+.diff-skip-row td{text-align:center;font-family:"IBM Plex Sans JP",sans-serif;font-size:11.5px;font-weight:600;color:var(--sub);background:var(--bg);padding:5px 10px;cursor:pointer;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);user-select:none}
+.diff-skip-row:hover td{background:var(--panel);color:var(--ink)}
+.diff-chunk-hidden{display:none}
+.diff-unchanged-note{padding:8px 12px;font-size:12px;color:var(--sub);background:var(--bg);border-bottom:1px solid var(--line)}
 .parent-preview-card{border:1px solid var(--line);border-left:3.5px solid var(--blue);border-radius:8px;padding:9px 12px;background:var(--bg);margin-bottom:8px;cursor:pointer;transition:background .12s;overflow:hidden}
 .parent-preview-card:hover{background:var(--panel)}
 .parent-preview-head{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:12px;min-width:0}
@@ -502,9 +512,10 @@ function defaultRebindTarget(n) {
 
 function defaultReplaceUid(n) {
   if (n.proposal?.suggested_uid && !U[n.proposal.suggested_uid]) return n.proposal.suggested_uid;
+  const base = String(n.uid || "").split("@")[0];
   let k = 2;
-  while (U[`${n.uid}-v${k}`]) k++;
-  return `${n.uid}-v${k}`;
+  while (U[`${base}@${k}`]) k++;
+  return `${base}@${k}`;
 }
 
 // Compute projected node states & edges for 2-step Preview Mode
@@ -623,6 +634,43 @@ function alignBlocks(aBlocks, bBlocks) {
   return rows;
 }
 
+function collapseDiffRows(rows, ctx = 2) {
+  const hasChange = rows.some(r => r.type !== "eq");
+  if (!hasChange) {
+    if (rows.length <= ctx + 1) return { hasChange: false, chunks: [{ skipped: false, items: rows }] };
+    return {
+      hasChange: false,
+      chunks: [
+        { skipped: false, items: rows.slice(0, 1) },
+        { skipped: true, items: rows.slice(1) },
+      ],
+    };
+  }
+  const keep = new Array(rows.length).fill(false);
+  rows.forEach((r, i) => {
+    if (r.type !== "eq") {
+      for (let k = Math.max(0, i - ctx); k <= Math.min(rows.length - 1, i + ctx); k++) keep[k] = true;
+    }
+  });
+  const chunks = [];
+  let i = 0;
+  while (i < rows.length) {
+    if (keep[i]) {
+      const items = [];
+      while (i < rows.length && keep[i]) items.push(rows[i++]);
+      chunks.push({ skipped: false, items });
+    } else {
+      const items = [];
+      while (i < rows.length && !keep[i]) items.push(rows[i++]);
+      if (items.length <= 1) chunks.push({ skipped: false, items });
+      else chunks.push({ skipped: true, items });
+    }
+  }
+  return { hasChange: true, chunks };
+}
+
+let diffChunkSeq = 0;
+
 function renderGitHubDiff(reason) {
   const replIds = replList(reason.replaced_by);
   const firstRepl = replIds[0];
@@ -635,49 +683,72 @@ function renderGitHubDiff(reason) {
   let tableHtml = "";
   if (diffMode === "preview") {
     const bRows = alignBlocks(splitMdBlocks(leftText), splitMdBlocks(rightText));
-    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div><div class="pv-diff">` +
-      bRows.map(r => {
-        if (r.type === "eq") {
-          return `<div class="pv-diff-row"><div class="pv-cell left eq"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell eq"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
-        }
-        if (r.type === "mod") {
-          return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
-        }
-        if (r.type === "del") {
-          return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell emp"></div></div>`;
-        }
-        return `<div class="pv-diff-row"><div class="pv-cell left emp"></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+    const { hasChange, chunks } = collapseDiffRows(bRows, 1);
+    const renderBlock = r => {
+      if (r.type === "eq") {
+        return `<div class="pv-diff-row"><div class="pv-cell left eq"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell eq"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+      }
+      if (r.type === "mod") {
+        return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+      }
+      if (r.type === "del") {
+        return `<div class="pv-diff-row"><div class="pv-cell left del"><div class="md-body">${renderMarkdown(r.a)}</div></div><div class="pv-cell emp"></div></div>`;
+      }
+      return `<div class="pv-diff-row"><div class="pv-cell left emp"></div><div class="pv-cell add"><div class="md-body">${renderMarkdown(r.b)}</div></div></div>`;
+    };
+    const unchangedBanner = !hasChange ? `<div class="diff-unchanged-note">親本文に文字差分はありません（再有効化・状態変化による失効）。</div>` : "";
+    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div>${unchangedBanner}<div class="pv-diff">` +
+      chunks.map(ch => {
+        if (!ch.skipped) return ch.items.map(renderBlock).join("");
+        return `<details class="diff-fold"><summary>⋯ 未変更の ${ch.items.length} セクションを展開 ⋯</summary>${ch.items.map(renderBlock).join("")}</details>`;
       }).join("") + `</div>`;
   } else if (diffMode === "split") {
     const rows = alignLines(leftText, rightText);
-    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div><table class="diff-table"><tbody>` +
-      rows.map(r => {
-        if (r.type === "eq") {
-          return `<tr><td class="ln">${r.lnA}</td><td class="sg"> </td><td class="mid-sep">${esc(r.a)}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.b)}</td></tr>`;
-        }
-        if (r.type === "mod") {
-          const [da, db] = inlineCharDiff(r.a, r.b);
-          return `<tr><td class="ln del-ln">${r.lnA}</td><td class="sg del">−</td><td class="del mid-sep">${da}</td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${db}</td></tr>`;
-        }
-        if (r.type === "del") {
-          return `<tr><td class="ln del-ln">${r.lnA}</td><td class="sg del">−</td><td class="del mid-sep">${esc(r.a)}</td><td class="ln emp"></td><td class="sg emp"></td><td class="emp"></td></tr>`;
-        }
-        return `<tr><td class="ln emp"></td><td class="sg emp"></td><td class="emp mid-sep"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`;
+    const { hasChange, chunks } = collapseDiffRows(rows, 3);
+    const renderSplitRow = (r, extraCls = "") => {
+      const clsAttr = extraCls ? ` class="${extraCls}"` : "";
+      if (r.type === "eq") {
+        return `<tr${clsAttr}><td class="ln">${r.lnA}</td><td class="sg"> </td><td class="mid-sep">${esc(r.a)}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.b)}</td></tr>`;
+      }
+      if (r.type === "mod") {
+        const [da, db] = inlineCharDiff(r.a, r.b);
+        return `<tr${clsAttr}><td class="ln del-ln">${r.lnA}</td><td class="sg del">−</td><td class="del mid-sep">${da}</td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${db}</td></tr>`;
+      }
+      if (r.type === "del") {
+        return `<tr${clsAttr}><td class="ln del-ln">${r.lnA}</td><td class="sg del">−</td><td class="del mid-sep">${esc(r.a)}</td><td class="ln emp"></td><td class="sg emp"></td><td class="emp"></td></tr>`;
+      }
+      return `<tr${clsAttr}><td class="ln emp"></td><td class="sg emp"></td><td class="emp mid-sep"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`;
+    };
+    const unchangedBanner = !hasChange ? `<div class="diff-unchanged-note">親本文に文字差分はありません（再有効化・状態変化による失効）。</div>` : "";
+    tableHtml = `<div class="gh-subhead"><div>${esc(leftHead)}</div><div>${esc(rightHead)}</div></div>${unchangedBanner}<table class="diff-table"><tbody>` +
+      chunks.map(ch => {
+        if (!ch.skipped) return ch.items.map(r => renderSplitRow(r)).join("");
+        const cid = `dc-${++diffChunkSeq}`;
+        return `<tr class="diff-skip-row" data-expand-chunk="${cid}"><td colspan="6">⋯ 未変更の ${ch.items.length} 行を展開 ⋯</td></tr>` +
+          ch.items.map(r => renderSplitRow(r, `diff-chunk-hidden ${cid}`)).join("");
       }).join("") + `</tbody></table>`;
   } else {
     const rows = alignLines(leftText, rightText);
-    tableHtml = `<table class="diff-table"><tbody>` + rows.flatMap(r => {
-      if (r.type === "eq") return [`<tr><td class="ln">${r.lnA}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.a)}</td></tr>`];
+    const { hasChange, chunks } = collapseDiffRows(rows, 3);
+    const renderUniRow = (r, extraCls = "") => {
+      const clsAttr = extraCls ? ` class="${extraCls}"` : "";
+      if (r.type === "eq") return `<tr${clsAttr}><td class="ln">${r.lnA}</td><td class="ln">${r.lnB}</td><td class="sg"> </td><td>${esc(r.a)}</td></tr>`;
       if (r.type === "mod") {
         const [da, db] = inlineCharDiff(r.a, r.b);
-        return [
-          `<tr><td class="ln del-ln">${r.lnA}</td><td class="ln del-ln"></td><td class="sg del">−</td><td class="del">${da}</td></tr>`,
-          `<tr><td class="ln add-ln"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${db}</td></tr>`
-        ];
+        return `<tr${clsAttr}><td class="ln del-ln">${r.lnA}</td><td class="ln del-ln"></td><td class="sg del">−</td><td class="del">${da}</td></tr>` +
+          `<tr${clsAttr}><td class="ln add-ln"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${db}</td></tr>`;
       }
-      if (r.type === "del") return [`<tr><td class="ln del-ln">${r.lnA}</td><td class="ln del-ln"></td><td class="sg del">−</td><td class="del">${esc(r.a)}</td></tr>`];
-      return [`<tr><td class="ln add-ln"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`];
-    }).join("") + `</tbody></table>`;
+      if (r.type === "del") return `<tr${clsAttr}><td class="ln del-ln">${r.lnA}</td><td class="ln del-ln"></td><td class="sg del">−</td><td class="del">${esc(r.a)}</td></tr>`;
+      return `<tr${clsAttr}><td class="ln add-ln"></td><td class="ln add-ln">${r.lnB}</td><td class="sg add">＋</td><td class="add">${esc(r.b)}</td></tr>`;
+    };
+    const unchangedBanner = !hasChange ? `<div class="diff-unchanged-note">親本文に文字差分はありません（再有効化・状態変化による失効）。</div>` : "";
+    tableHtml = `${unchangedBanner}<table class="diff-table"><tbody>` +
+      chunks.map(ch => {
+        if (!ch.skipped) return ch.items.map(r => renderUniRow(r)).join("");
+        const cid = `dc-${++diffChunkSeq}`;
+        return `<tr class="diff-skip-row" data-expand-chunk="${cid}"><td colspan="4">⋯ 未変更の ${ch.items.length} 行を展開 ⋯</td></tr>` +
+          ch.items.map(r => renderUniRow(r, `diff-chunk-hidden ${cid}`)).join("");
+      }).join("") + `</tbody></table>`;
   }
   const titleSpan = isReplDiff
     ? `<span>${esc(reason.parent)} → ${esc(replIds.join(", "))}</span>`
@@ -1012,6 +1083,19 @@ function buildEdgePath(a, b, NW, NH, backIdx = 0) {
   return { d: `M${x1} ${y1}C${x1} ${archY} ${x2} ${archY} ${x2} ${y2}`, isBack: true };
 }
 
+const PROP_BADGE = {
+  "再有効化": { short: "再有効化案", long: "再有効化提案", color: "var(--green)" },
+  "差し替え": { short: "差し替え案", long: "差し替え提案", color: "var(--blue)" },
+  "親付け替え": { short: "親付け替え案", long: "親付け替え提案", color: "#7c3aed" },
+  "破棄": { short: "破棄案", long: "破棄提案", color: "var(--invalidated)" },
+  "承認": { short: "承認案", long: "承認提案", color: "var(--green)" },
+};
+function propBadgeOf(prop) {
+  if (!prop) return null;
+  const act = String(prop.action || "").trim();
+  return PROP_BADGE[act] || { short: act ? `${act}案` : "提案", long: act ? `${act}提案` : "提案あり", color: "var(--blue)" };
+}
+
 function renderGraph() {
   const nodes = visibleNodes();
   layout(nodes);
@@ -1091,7 +1175,8 @@ function renderGraph() {
     const cardContent = cardTitle
       ? `<div class="nb-title">${esc(cardTitle)}</div><div class="nb-body">${esc(clip(cardBody, 90))}</div>`
       : `<div class="nb-txt">${esc(clip(cardBody, 90))}</div>`;
-    const propTag = (n.proposal && st !== "discarded") ? `<span class="nb-prop">AI提案</span>` : "";
+    const pb = (n.proposal && st !== "discarded") ? propBadgeOf(n.proposal) : null;
+    const propTag = pb ? `<span class="nb-prop" style="--pc:${pb.color}">${esc(pb.short)}</span>` : "";
     const si = stageInfo(n.path);
     const stageTag = (si && activeLayoutMode() !== "stage") ? `<span class="stage-pill" style="--sc:${si.color}">${esc(si.short)}</span>` : "";
     const stateVisualCls = focus === n.uid
@@ -1374,9 +1459,10 @@ function renderDrawer() {
     const dismissBtn = rawSt === "active"
       ? `<button class="manual-toggle" data-act="dismiss_proposal" data-uid="${esc(n.uid)}">却下</button>`
       : "";
+    const pb = propBadgeOf(n.proposal);
     proposalHtml = `<div class="d-proposal">
       <div class="d-prop-head">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px"><strong>AI提案: ${esc(n.proposal.action)}</strong>${optNote}${suggChips}</div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><span class="prop-pill" style="--pc:${pb.color}">${esc(pb.long)}</span>${optNote}${suggChips}</div>
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
           ${dismissBtn}
           <button class="adopt-btn outline" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="0">承認</button>
@@ -1437,7 +1523,7 @@ function renderDrawer() {
       <div class="d-head-row">
         <span class="st-pill">${esc(statusText)}</span>
         ${(() => { const si = stageInfo(n.path); return si ? `<span class="stage-pill" style="--sc:${si.color}">${esc(si.label)}</span>` : ""; })()}
-        ${n.proposal && rawSt !== "discarded" ? `<span class="prop-pill">AI提案あり</span>` : ""}
+        ${(() => { const pb = (n.proposal && rawSt !== "discarded") ? propBadgeOf(n.proposal) : null; return pb ? `<span class="prop-pill" style="--pc:${pb.color}">${esc(pb.long)}</span>` : ""; })()}
         <span class="d-uid-wrap"><span class="d-uid">${esc(n.uid)}</span><button class="hash-btn" id="copyLinkBtn" title="このノードへのリンクをコピー">#</button></span>
         <span class="d-loc" title="${esc(locText)}"><span class="d-loc-in">${esc(locText)}</span></span>
       </div>
@@ -1458,8 +1544,21 @@ function renderDrawer() {
   let scrollContent = "";
   if (drawerTab === "review" && specTab) {
     if (rawSt === "invalidated") {
+      if (n.proposal?.suggested_text) {
+        scrollContent += `<div class="sec-row"><p class="sec-lbl" style="color:var(--blue)">このノードへの差し替え提案（${esc(n.uid)}：現在本文 vs 提案後継本文）</p></div>` + renderGitHubDiff({
+          parent: n.uid,
+          role: "差し替え案",
+          cause: "parent_revised",
+          cause_label: "このノードの変更案",
+          recorded_text: n.text || "",
+          current_text: n.proposal.suggested_text,
+          left_head: `現在の ${n.uid}`,
+          right_head: `提案後の ${n.uid}`,
+        });
+      }
+      scrollContent += `<div class="sec-row"${n.proposal?.suggested_text ? ' style="margin-top:18px"' : ""}><p class="sec-lbl">失効の理由：親ノード（前提）の変更差分</p></div>`;
       if (n.mark && n.mark.reasons.length) {
-        scrollContent += `<div class="warn-box" style="margin-bottom:10px"><strong>直接失効（要判断）</strong>: 親ノードの変更により失効しています。下の変更差分と「詳細」タブの本文を照合し、再有効化・差し替え・破棄を判断してください。</div>`;
+        scrollContent += `<div class="warn-box" style="margin-bottom:10px"><strong>直接失効（要判断）</strong>: 親ノードの変更により失効しています。親の変更内容と照合して判断してください。</div>`;
         for (const r of n.mark.reasons) {
           scrollContent += renderGitHubDiff(r);
         }
@@ -1477,7 +1576,9 @@ function renderDrawer() {
           }
         }
       }
-      scrollContent += `<div class="sec-row" style="margin-top:16px"><p class="sec-lbl">このノードの本文（照合用）</p></div><div class="md-body">${renderMarkdown(displayBody)}</div>`;
+      if (!n.proposal?.suggested_text) {
+        scrollContent += `<div class="sec-row" style="margin-top:16px"><p class="sec-lbl">このノードの本文（照合用）</p></div><div class="md-body">${renderMarkdown(displayBody)}</div>`;
+      }
     } else if (rawSt === "discarded" && n.discard) {
       scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "記録なし")}</div>`;
       if (n.discard.at) {
@@ -1793,7 +1894,12 @@ function parseHashTarget() {
 
 function syncHash(uid) {
   try {
-    const next = uid ? `#${encodeURIComponent(uid)}` : location.pathname + location.search;
+    const params = new URLSearchParams(location.search);
+    if (projectsList.length > 1 && currentProject) params.set("project", currentProject);
+    else if (!currentProject) params.delete("project");
+    const qs = params.toString();
+    const base = location.pathname + (qs ? `?${qs}` : "");
+    const next = uid ? `${base}#${encodeURIComponent(uid)}` : base;
     history.replaceState(null, "", next);
   } catch {}
 }
@@ -1819,11 +1925,17 @@ async function loadProjects() {
     if (!res.ok) return;
     const data = await res.json();
     projectsList = data.projects || [];
-    if (!currentProject) currentProject = data.default || (projectsList[0]?.id || "");
+    const urlProj = new URLSearchParams(location.search).get("project");
+    if (!currentProject) {
+      if (urlProj && projectsList.some(p => p.id === urlProj)) currentProject = urlProj;
+      else currentProject = data.default || (projectsList[0]?.id || "");
+    }
     const sel = $("#projectSelect");
     if (sel && projectsList.length > 1) {
       sel.innerHTML = projectsList.map(p => `<option value="${esc(p.id)}"${p.id === currentProject ? " selected" : ""}>${esc(p.name)}</option>`).join("");
       sel.hidden = false;
+      const hashUid = parseHashTarget().uid;
+      syncHash(hashUid);
     }
   } catch {}
 }
@@ -1921,6 +2033,13 @@ document.addEventListener("click", async e => {
   if (dmode) { diffMode = dmode.dataset.diffmode; renderDrawer(); return; }
   if (e.target.id === "closeDrawer") { focus = null; syncHash(""); renderGraph(); renderDrawer(); return; }
   if (e.target.id === "layoutBtn") { layoutMode = activeLayoutMode() === "stage" ? "causal" : "stage"; renderAll(true); return; }
+  const expChunk = e.target.closest("[data-expand-chunk]");
+  if (expChunk) {
+    const cid = expChunk.dataset.expandChunk;
+    document.querySelectorAll(`.${cid}`).forEach(el => el.classList.remove("diff-chunk-hidden"));
+    expChunk.remove();
+    return;
+  }
   if (e.target.id === "toggleManualBtn") { manualActionsOpen = !manualActionsOpen; renderDrawer(); return; }
   if (e.target.id === "propOnlyBtn") { propOnly = !propOnly; renderAll(false); return; }
   if (e.target.id === "clusterBtn") { clusterOnly = !clusterOnly; renderAll(true); return; }

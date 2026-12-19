@@ -343,7 +343,12 @@ def replace(prov, old_uid, new_items, *, reason="", ref=None, actor="human", wri
         target_uid = item["uid"]
         if not target_uid and old_node.path and len(prepared) == 1:
             target_uid = prov.next_generation_uid(old_node.id)
-        target_anchor = base_anchor if (old_node.path and len(prepared) == 1 and not item["uid"]) else (target_uid or "")
+        is_gen_uid = bool(target_uid and target_uid.startswith(f"{base_anchor}@"))
+        target_anchor = (
+            base_anchor
+            if (old_node.path and len(prepared) == 1 and (not item["uid"] or is_gen_uid))
+            else (target_uid or "")
+        )
         node = prov.create_node(
             kind=KIND_SPEC,
             origin=item["origin"],
