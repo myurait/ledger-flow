@@ -4,8 +4,9 @@ import os
 import sys
 from pathlib import Path
 
-from ledger_flow import __version__, adopt, context, records, ui_server, views
+from ledger_flow import __version__, adopt, context, eval_metrics, records, ui_server, views
 from ledger_flow.aidlc import import_record
+from ledger_flow.sdd import import_sdd
 from ledger_flow.errors import LedgerError
 from ledger_flow.hooks import EVENTS, hook_main, install_hooks
 from ledger_flow.init_store import init_store
@@ -162,6 +163,16 @@ def build_parser():
     docs = commands.add_parser("docs", help="文書ごとの4状態集計を表示する")
     docs.add_argument("--json", action="store_true", help="JSON形式で出力する")
     _add_location(docs)
+
+    ev = commands.add_parser("eval", help="取り込み・親推論結果の整合度評価指標（決定論メトリクス＋推論評価軸）を出力する")
+    ev.add_argument("--json", action="store_true", help="JSON形式で出力する")
+    _add_location(ev)
+
+    sdd = commands.add_parser("sdd", help="Kiro / cc-sdd / GitHub Spec Kit の仕様ディレクトリと統合する")
+    sdd_commands = sdd.add_subparsers(dest="sdd_command", required=True, metavar="操作")
+    sdd_sync = sdd_commands.add_parser("sync", help="SDD仕様ディレクトリ（.kiro/specs/... や specs/...）を非侵襲で取り込む")
+    sdd_sync.add_argument("spec_dir", metavar="DIR", help="SDD仕様ディレクトリのパス")
+    _add_location(sdd_sync)
 
     aidlc = commands.add_parser("aidlc", help="AI-DLCの記録と統合する")
     aidlc_commands = aidlc.add_subparsers(dest="aidlc_command", required=True, metavar="操作")
@@ -330,6 +341,23 @@ def _run_with_provenance(args, prov):
     elif args.command == "docs":
         data = views.documents(prov)
         print(views.to_json(data) if args.json else views.format_documents(data))
+    elif args.command == "eval":
+        report = eval_metrics.evaluate_workspace(prov)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(
+                f"整合度スコア（決定論）: {report['deterministic_score']}/100\n"
+                f"  ノード数: {report['total_nodes']}（内訳: {report['by_kind']}） / 提案数: {report['proposals_count']}\n"
+                f"  DAG非循環: {report['dag_acyclic']} / 最大階層: {report['max_depth']}（分布: {report['depth_distribution']}）\n"
+                f"  下流結合率: {report['downstream_linked_count']}/{report['downstream_spec_count']} ({report['downstream_linkage_rate']*100:.1f}%)\n"
+                f"  単体成文率: {report['self_contained_rate']*100:.1f}% / 最大Q&Aファンアウト: {report['max_qa_fanout']}\n"
+                f"  元文書diff行数: {report['origin_diff_lines']} / 最大Blast Radius比: {report['max_blast_ratio']*100:.1f}%"
+            )
+    elif args.command == "sdd":
+        if args.sdd_command == "sync":
+            all_lines = import_sdd(prov, args.spec_dir)
+            print("\n".join(all_lines) if all_lines else "変更はありませんでした。")
     elif args.command == "aidlc":
         import_lines = import_record(prov, args.record)
         sync_lines = sync_documents(prov)

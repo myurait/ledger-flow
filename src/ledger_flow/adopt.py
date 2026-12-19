@@ -11,11 +11,16 @@ from ledger_flow.vocab import (
 )
 
 # 本文中に現れる既知仕様IDへの参照候補を抽出するパターン
-_ID_REF = re.compile(r"\b((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)\b")
+_ID_REF = re.compile(r"\b((?:FR|NFR|AC|BR|ADR|SC|REQ|US)-?\d+(?:\.\d+)*)\b")
 _CROSS_QA_REF = re.compile(
     r"([A-Za-z0-9._/-]+-questions\.md)[`」』）\s]*(?:の|\s+|#)\s*([QR])-?(\d+)\b"
 )
 _SAME_STAGE_QA_REF = re.compile(r"(?<![A-Za-z0-9_-])([QR])-?(\d+)(?![A-Za-z0-9_.-])")
+# Kiro / cc-sdd & GitHub Spec Kit の明示的トレーサビリティ参照
+_KIRO_REQ_LIST = re.compile(r"(?:_Requirements:\s*([^_\n]+)_|\|\s*\**Requirements\**\s*\|\s*([^|\n]+)\|)", re.IGNORECASE)
+_SPECKIT_US_TAG = re.compile(r"\[US(\d+)\]", re.IGNORECASE)
+_SPECKIT_DEPENDS_ON = re.compile(r"depends\s+on\s+([^\n;.)]+)", re.IGNORECASE)
+_SPECKIT_TASK_ID = re.compile(r"\b(T\d{2,4})\b")
 # 日本語・英数字の主要キーワード抽出（同一ステージ Q&A / 上流仕様照合用）
 _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{2,}|[一-龥ァ-ヶー]{2,}")
 _STOPWORDS = {
@@ -43,11 +48,25 @@ _STAGE_RANKS = (
 )
 
 
+_SDD_FILE_RANKS = {
+    "requirements.md": 1,
+    "spec.md": 1,
+    "research.md": 2,
+    "data-model.md": 3,
+    "design.md": 3,
+    "plan.md": 3,
+    "tasks.md": 4,
+}
+
+
 def _stage_rank(path):
     norm = str(path or "").replace("\\", "/")
     for key, rank in _STAGE_RANKS:
         if f"/{key}/" in norm or norm.startswith(f"{key}/"):
             return rank
+    fname = PurePosixPath(norm).name.lower() if norm else ""
+    if fname in _SDD_FILE_RANKS:
+        return _SDD_FILE_RANKS[fname]
     return 3
 
 
@@ -72,7 +91,7 @@ def adopt_unparented(prov, *, scopes=(), dry_run=False):
             continue
         if n.kind == KIND_SPEC and n.status == STATUS_PROPOSED:
             targets.append(n)
-        elif n.kind in (KIND_QUESTION, KIND_ANSWER) and _stage_rank(n.path) >= 2:
+        elif n.kind in (KIND_QUESTION, KIND_ANSWER) and (_stage_rank(n.path) >= 2 or (n.anchor or "").startswith("CL-")):
             targets.append(n)
 
     # 上流ステージから順に推論する（Q&A → 仕様の順で循環を抑止）
@@ -202,7 +221,41 @@ def _infer_spec_parents(prov, node, nodes, planned_parents):
                     candidates.append(qid)
                 reasons.append(f"同ステージQ&Aで直接言及: {', '.join(direct_qa[:2])}")
 
-    # 3. 厳密に上流ステージ（rank < my_rank）の明示的な仕様ID参照のみを前提親として追加（同層の相互参照は除外）
+    # 3. SDD（Kiro / GitHub Spec Kit）の明示的トレーサビリティ参照
+    # 3a. Kiro `_Requirements: 1, 3, 7_` / `| Requirements | 1, 3, 7 |`
+    kiro_req_hits = []
+    for m_req in _KIRO_REQ_LIST.finditer(body):
+        raw_list = m_req.group(1) or m_req.group(2) or ""
+        for num in re.findall(r"\d+(?:\.\d+)*", raw_list):
+            cand = f"REQ-{num}"
+            if cand not in nodes and "." in num:
+                cand = f"REQ-{num.split('.', 1)[0]}"
+            if _can_add(cand) and _stage_rank(nodes[cand].path) < my_rank:
+                candidates.append(cand)
+                kiro_req_hits.append(cand)
+    if kiro_req_hits:
+        reasons.append(f"Kiro要件参照: {', '.join(dict.fromkeys(kiro_req_hits))}")
+
+    # 3b. Spec Kit `[US1]` ストーリー参照および `depends on T007, T008` タスク依存
+    us_hits = []
+    for us_num in dict.fromkeys(_SPECKIT_US_TAG.findall(body)):
+        cand = f"US-{int(us_num)}"
+        if _can_add(cand) and _stage_rank(nodes[cand].path) < my_rank:
+            candidates.append(cand)
+            us_hits.append(cand)
+    if us_hits:
+        reasons.append(f"User Story参照: {', '.join(us_hits)}")
+
+    dep_hits = []
+    for dep_seg in _SPECKIT_DEPENDS_ON.findall(body):
+        for tid in dict.fromkeys(_SPECKIT_TASK_ID.findall(dep_seg)):
+            if _can_add(tid) and _stage_rank(nodes[tid].path) <= my_rank:
+                candidates.append(tid)
+                dep_hits.append(tid)
+    if dep_hits:
+        reasons.append(f"明示的タスク依存: {', '.join(dep_hits)}")
+
+    # 4. 厳密に上流ステージ（rank < my_rank）の明示的な仕様ID参照のみを前提親として追加（同層の相互参照は除外）
     ref_hits = []
     for ref_id in dict.fromkeys(_ID_REF.findall(body)):
         if not _can_add(ref_id):
@@ -230,13 +283,16 @@ def _infer_question_explicit_parents(prov, q_node, nodes, planned_parents):
     candidates = []
     ref_hits = []
 
+    allow_same_rank = bool((q_node.anchor or "").startswith("CL-"))
+
     def _can_add(pid):
         if pid == q_node.id or pid in candidates:
             return False
         parent = nodes.get(pid)
         if parent is None or parent.status == STATUS_DISCARDED or parent.kind != KIND_SPEC:
             return False
-        if _stage_rank(parent.path) >= my_rank:
+        r_rank = _stage_rank(parent.path)
+        if (r_rank > my_rank) if allow_same_rank else (r_rank >= my_rank):
             return False
         return not _creates_cycle(q_node.id, pid, planned_parents)
 
@@ -263,13 +319,16 @@ def _infer_question_parents(prov, q_node, nodes, planned_parents):
     candidates = []
     reasons = []
 
+    allow_same_rank = bool((q_node.anchor or "").startswith("CL-"))
+
     def _can_add(pid):
         if pid == q_node.id or pid in candidates:
             return False
         parent = nodes.get(pid)
         if parent is None or parent.status == STATUS_DISCARDED or parent.kind != KIND_SPEC:
             return False
-        if _stage_rank(parent.path) >= my_rank:
+        r_rank = _stage_rank(parent.path)
+        if (r_rank > my_rank) if allow_same_rank else (r_rank >= my_rank):
             return False
         return not _creates_cycle(q_node.id, pid, planned_parents)
 

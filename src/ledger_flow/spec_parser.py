@@ -20,13 +20,20 @@ from ledger_flow.vocab import OBSERVED, ORGANIZED, SUPPLEMENT
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _BRACKET_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9._-]{1,63})\]\s*(.*)$")
-_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)(?:\*\*)?[:\s—–-]+(.*)$")
+_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)(?:\*\*)?[:\s—–-]+(.*)$")
 # 箇条書きでは「- FR-1.1 の補足: ...」のような文中参照を誤認しないよう、
 # ID直後に区切り記号（: / ： / — / –）または太字（**ID**）がある場合のみ仕様定義とみなす
 _AIDLC_BULLET_ID = re.compile(
-    r"^(?:\*\*((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)[:：—–-]\s*)(.*)$"
+    r"^(?:\*\*((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)[:：—–-]\s*)(.*)$"
 )
-_AIDLC_EXACT_ID = re.compile(r"^((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)$")
+_AIDLC_EXACT_ID = re.compile(r"^((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)$")
+# Kiro / cc-sdd & GitHub Spec Kit 標準記法
+_KIRO_REQ_HEADING = re.compile(r"^Requirement\s+(\d+(?:\.\d+)*)(?:\s*[:：—–-]\s*(.*))?$", re.IGNORECASE)
+_SPECKIT_US_HEADING = re.compile(r"^User\s+Story\s+(\d+)(?:\s*[-—–:：]\s*(.*))?$", re.IGNORECASE)
+_NUMBERED_HEADING = re.compile(r"^(\d+)\.\s+(.*)$")
+_SPECKIT_TASK_BULLET = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+(T\d{2,4})\b\s*(.*)$")
+_KIRO_TASK_BULLET = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+(\d+\.\d+)\s+(.*)$")
+_KIRO_COMP_REQ_ROW = re.compile(r"^\|\s*\**Requirements\**\s*\|", re.IGNORECASE)
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
 _TABLE_ID_HEADER = re.compile(
     r"^(?:(?:req|rule|spec|adr|br|fr|nfr|ac)[ _-]*)?id$|^番号$|^識別子$",
@@ -76,7 +83,10 @@ def parse_spec_items(text):
             level = len(heading.group(1))
             if active_group and level <= active_group[0]:
                 active_group = None
-            parsed_id = _extract_id(heading.group(2).strip())
+            h_text = heading.group(2).strip()
+            parsed_id = _extract_id(h_text)
+            if not parsed_id:
+                parsed_id = _extract_sdd_heading_id(h_text, level, lines, index)
             if parsed_id:
                 item_id, title_raw = parsed_id
                 title, meta = _extract_inline_meta(title_raw)
@@ -181,6 +191,52 @@ def parse_spec_items(text):
                         heading_level=0,
                     )
                 )
+            continue
+
+        # Spec Kit / Kiro チェックボックスタスク項目（子箇条書きを含む1ブロックを1タスクノードとして抽出）
+        sk_task = _SPECKIT_TASK_BULLET.match(line)
+        kiro_task = _KIRO_TASK_BULLET.match(line) if not sk_task else None
+        if sk_task or kiro_task:
+            start_line = index + 1
+            base_indent = len(line) - len(line.lstrip())
+            if sk_task:
+                item_id = sk_task.group(1)
+                first_rest = sk_task.group(2).strip()
+            else:
+                item_id = f"TASK-{kiro_task.group(1)}"
+                first_rest = kiro_task.group(2).strip()
+            body_lines = [first_rest]
+            index += 1
+            while index < len(lines):
+                cur = lines[index]
+                if not cur.strip():
+                    # 空行の次がさらに深いインデントなら継続、そうでなければタスク終了
+                    if index + 1 < len(lines) and (len(lines[index + 1]) - len(lines[index + 1].lstrip())) > base_indent and lines[index + 1].strip():
+                        body_lines.append("")
+                        index += 1
+                        continue
+                    break
+                cur_indent = len(cur) - len(cur.lstrip())
+                if cur_indent <= base_indent:
+                    break
+                body_lines.append(cur.strip())
+                index += 1
+            raw_body = "\n".join(body_lines).strip()
+            cleaned_body, meta = _extract_inline_meta(raw_body)
+            title_text = _summarize_table_title(first_rest, item_id)
+            items.append(
+                SpecItem(
+                    id=item_id,
+                    title=title_text,
+                    body=cleaned_body,
+                    origin=_normalize_origin(meta.get("origin")),
+                    parents=tuple(meta.get("parents", ())),
+                    line=start_line,
+                    end_line=index,
+                    status=meta.get("status", ""),
+                    heading_level=0,
+                )
+            )
             continue
 
         bullet = _BULLET.match(line)
@@ -380,6 +436,40 @@ def _extract_id(content, *, for_bullet=False):
     m = _AIDLC_ID.match(content)
     if m:
         return m.group(1), m.group(2).strip()
+    if not for_bullet:
+        km = _KIRO_REQ_HEADING.match(content)
+        if km:
+            return f"REQ-{km.group(1)}", (km.group(2) or f"Requirement {km.group(1)}").strip()
+        um = _SPECKIT_US_HEADING.match(content)
+        if um:
+            return f"US-{um.group(1)}", (um.group(2) or f"User Story {um.group(1)}").strip()
+    return None
+
+
+def _extract_sdd_heading_id(content, level, lines, index):
+    """文脈付き SDD 見出し（Kiro コンポーネント契約 / Spec Kit Research Decision）を安全に識別する。"""
+    # 1. Kiro design.md のコンポーネント見出し（直後 12 行以内に `| Requirements | ... |` 行がある H3/H4）
+    if level in (3, 4):
+        lookahead = lines[index + 1 : min(len(lines), index + 13)]
+        for ln in lookahead:
+            if _HEADING.match(ln):
+                break
+            if _KIRO_COMP_REQ_ROW.match(ln.strip()):
+                slug = re.sub(r"[^A-Za-z0-9]+", "-", content).strip("-")
+                if slug:
+                    return f"COMP-{slug[:40]}", content
+                break
+    # 2. Spec Kit research.md の番号付き決定見出し（H2 `## 1. ...` でセクション内に `### Decision` を含む）
+    if level == 2:
+        nm = _NUMBERED_HEADING.match(content)
+        if nm:
+            for ln in lines[index + 1 : min(len(lines), index + 25)]:
+                hm = _HEADING.match(ln)
+                if hm:
+                    if len(hm.group(1)) <= 2:
+                        break
+                    if hm.group(2).strip().lower() == "decision":
+                        return f"RES-{nm.group(1)}", nm.group(2).strip()
     return None
 
 

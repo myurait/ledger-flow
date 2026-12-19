@@ -195,6 +195,27 @@ AI-DLCプラグイン（`aidlc-plugin/ledger-flow/`）は、以下の原則で�
 
 ---
 
+## [ARCH-07] 汎用 SDD アダプタ（Kiro / cc-sdd・GitHub Spec Kit）と整合度評価（`ledger sdd sync` / `ledger eval`）
+
+AI-DLC 以外の主要な仕様駆動開発（SDD）フレームワークの成果物に対しても、完全非侵襲 Sidecar 原則のまま因果グラフを構築・可視化・検証できるようにする。
+
+### 対象フレームワークと抽出・親推論ルール
+1. **Kiro / cc-sdd（`.kiro/specs/<feature>/`）**
+   - `requirements.md`（`### Requirement N:` → `REQ-N`）、`design.md`（コンポーネント契約 `| Requirements | N, M |` → `COMP-*`）、`tasks.md`（`- [ ] N.M ...` ＋ `_Requirements: N_` → `TASK-N.M`）を非侵襲で抽出する。
+   - `ledger adopt` でコンポーネント・タスクの明示的な要件参照を決定論的に親候補として提案する。
+2. **GitHub Spec Kit（`specs/<nnn>-<feature>/`）**
+   - `spec.md`（`User Story N` → `US-N`、`FR-*`、`SC-*`、`## Clarifications` の `- Q: ... → A: ...` を 1 ノード統合の決定ノード化）、`research.md`（`### Decision` を含む番号節 → `RES-N`）、`tasks.md`（`- [x] T### [USN] ... depends on T###` → `T###`）を抽出する。
+   - `ledger adopt` で `[USN]`・`depends on T###`・上流 `FR-*` 参照から多段 DAG の親候補を提案する。
+3. **承認 UI ステージ枠の自動対応**
+   - AI-DLC ステージに該当しない SDD 標準ファイル（`requirements.md` / `spec.md` → `research.md` → `data-model.md` → `design.md` / `plan.md` → `tasks.md`）を自動識別し、同一のステージ枠レイアウトで表示する。
+
+### 整合度評価フレームワーク（`ledger eval`）
+複数リポジトリの実成果物を投入した際のグラフ品質を継続的にテストするため、以下の 2 層評価を提供する。
+- **決定論的メトリクス（`ledger eval --json`・100 点満点）**: DAG 非循環、元文書 diff = 0、下流結合率、単体成文率、最大階層深さ、最大 Q&A ファンアウト、代表起点改定時の Blast Radius 比。
+- **非決定論的・エージェント推論評価（5 軸ルーブリック）**: ① 起点仕様の妥当性、② 親子因果の精度 Precision、③ 欠落エッジの検出 Recall、④ 単体成文・UI 可読性、⑤ 失効 Blast Radius の業務的妥当性。
+
+---
+
 ## 7. 将来の拡張性（構成案B：Node-First型への道筋）
 
 コアエンジン（`nodes/` ストア・失効計算・履歴ログ・`ledger ui`・`ledger context`）を、文書パーサー層（Markdown / AI-DLCアダプタ）から疎結合に分離しておく。

@@ -1,0 +1,31 @@
+id: ARCH-07
+kind: spec
+origin: 補完
+status: active
+location:
+  path: spec/02_architecture_and_integration.md
+  anchor: ARCH-07
+parents:
+- id: ARCH-02
+  role: 前提
+  hash: 0Wt4ZDJIN0wXNPVYRUXduEyE4MW5q-IfMCxZ0HwO-CA=
+text: "汎用 SDD アダプタ（Kiro / cc-sdd・GitHub Spec Kit）と整合度評価（`ledger sdd sync` / `ledger\
+  \ eval`）\nAI-DLC 以外の主要な仕様駆動開発（SDD）フレームワークの成果物に対しても、完全非侵襲 Sidecar 原則のまま因果グラフを構築・可視化・検証できるようにする。\n\
+  \n### 対象フレームワークと抽出・親推論ルール\n1. **Kiro / cc-sdd（`.kiro/specs/<feature>/`）**\n   -\
+  \ `requirements.md`（`### Requirement N:` → `REQ-N`）、`design.md`（コンポーネント契約 `| Requirements\
+  \ | N, M |` → `COMP-*`）、`tasks.md`（`- [ ] N.M ...` ＋ `_Requirements: N_` → `TASK-N.M`）を非侵襲で抽出する。\n\
+  \   - `ledger adopt` でコンポーネント・タスクの明示的な要件参照を決定論的に親候補として提案する。\n2. **GitHub Spec Kit（`specs/<nnn>-<feature>/`）**\n\
+  \   - `spec.md`（`User Story N` → `US-N`、`FR-*`、`SC-*`、`## Clarifications` の `- Q:\
+  \ ... → A: ...` を 1 ノード統合の決定ノード化）、`research.md`（`### Decision` を含む番号節 → `RES-N`）、`tasks.md`（`-\
+  \ [x] T### [USN] ... depends on T###` → `T###`）を抽出する。\n   - `ledger adopt` で `[USN]`・`depends\
+  \ on T###`・上流 `FR-*` 参照から多段 DAG の親候補を提案する。\n3. **承認 UI ステージ枠の自動対応**\n   - AI-DLC\
+  \ ステージに該当しない SDD 標準ファイル（`requirements.md` / `spec.md` → `research.md` → `data-model.md`\
+  \ → `design.md` / `plan.md` → `tasks.md`）を自動識別し、同一のステージ枠レイアウトで表示する。\n\n### 整合度評価フレームワーク（`ledger\
+  \ eval`）\n複数リポジトリの実成果物を投入した際のグラフ品質を継続的にテストするため、以下の 2 層評価を提供する。\n- **決定論的メトリクス（`ledger\
+  \ eval --json`・100 点満点）**: DAG 非循環、元文書 diff = 0、下流結合率、単体成文率、最大階層深さ、最大 Q&A ファンアウト、代表起点改定時の\
+  \ Blast Radius 比。\n- **非決定論的・エージェント推論評価（5 軸ルーブリック）**: ① 起点仕様の妥当性、② 親子因果の精度 Precision、③\
+  \ 欠落エッジの検出 Recall、④ 単体成文・UI 可読性、⑤ 失効 Blast Radius の業務的妥当性。\n\n---"
+recorded_at: '2026-12-19T10:15:25Z'
+verbatim_ref: ''
+replaced_by: []
+baseline: false

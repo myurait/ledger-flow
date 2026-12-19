@@ -458,6 +458,16 @@ const AIDLC_STAGES = [
   { key: "verification", label: "verification", short: "verification", color: "#57606a" },
 ];
 
+const SDD_FILE_STAGES = [
+  { file: "requirements.md", key: "sdd-requirements", label: "requirements", short: "requirements", color: "#0969da", rank: 20 },
+  { file: "spec.md", key: "sdd-spec", label: "spec", short: "spec", color: "#0969da", rank: 20 },
+  { file: "research.md", key: "sdd-research", label: "research", short: "research", color: "#6f42c1", rank: 21 },
+  { file: "data-model.md", key: "sdd-data-model", label: "data-model", short: "data-model", color: "#8250df", rank: 22 },
+  { file: "design.md", key: "sdd-design", label: "design", short: "design", color: "#1a7f37", rank: 23 },
+  { file: "plan.md", key: "sdd-plan", label: "plan", short: "plan", color: "#1a7f37", rank: 23 },
+  { file: "tasks.md", key: "sdd-tasks", label: "tasks", short: "tasks", color: "#bc4c00", rank: 24 },
+];
+
 function stageInfo(path) {
   const p = String(path || "").replace(/\\/g, "/");
   for (let i = 0; i < AIDLC_STAGES.length; i++) {
@@ -465,6 +475,10 @@ function stageInfo(path) {
     if (p.includes(`/${st.key}/`) || p.startsWith(`${st.key}/`)) {
       return { ...st, rank: i };
     }
+  }
+  const fname = p.split("/").pop().toLowerCase();
+  for (const st of SDD_FILE_STAGES) {
+    if (fname === st.file) return { ...st };
   }
   return null;
 }
