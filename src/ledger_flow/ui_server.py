@@ -135,6 +135,7 @@ def build_ui_state(prov):
                 "reason": drow.get("reason", ""),
                 "at": drow.get("ts", ""),
                 "replaced_by": repls,
+                "discarded_by": list(node.discarded_by),
                 "replacements": [
                     {"uid": rid, "text": prov.body_of(nodes[rid])}
                     for rid in repls
@@ -278,6 +279,7 @@ def apply_ui_actions(prov, actions):
             reason=item.get("reason") or "Web UI で破棄",
             ref="ledger-ui",
             replaced_by=item.get("replaced_by") or (),
+            discarded_by=item.get("discarded_by") or (),
             actor="human",
         )
         applied.append({"uid": uid, "action": "discard"})

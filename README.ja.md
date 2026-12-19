@@ -38,21 +38,21 @@ ledger init
 ledger doc add docs/requirements.md
 ```
 
-元の Markdown 文書には `ledger-flow` 専用の管理メタデータを一切書かず、自然な仕様 ID（`[FR1]` / `FR-1.1` / `ADR-001` 等）のみで記述します（完全非侵襲 Sidecar 原則）。
+元の Markdown 文書には `ledger-flow` 専用の管理メタデータを一切書かず、AI-DLC 形式などの自然な仕様 ID（`FR-1` / `FR-1.1` / `ADR-001` 等）のみで記述します（完全非侵襲 Sidecar 原則）。以下は `ledger-flow` 自身の仕様を AI-DLC 形式で記述した導入例です。
 
 ```markdown
-### [FR1] 検索の単位はタスクグループとする
-グループ内のいずれかのタスクが一致すればグループ単位で結果を返す。
+### FR-1 失効ノードの後続工程への誤用を防ぐ
+親ノードの改定または破棄を検知した場合、すべての子孫ノードを動的に失効（invalidated）として算出し、ゲート検査で後続ステージへの進行をブロックする。
 ```
 
 ```bash
-ledger answer --origin 一次回答 --text "グループ単位で検索したい" --uid REQ-01
+ledger answer --origin 一次回答 --text "失効した仕様が正として使われる事故を機械的に防ぎたい" --uid REQ-01
 ledger sync
 ledger adopt        # 途中導入・親未設定ノードの親候補を推論し、UI承認用の提案として登録
 ledger check --strict
 ```
 
-上位の `FR1` を改定すると、下位の仕様・回答が自動的に失効します。ローカル承認UIを開いて差分と影響ツリーを確認し、再有効化・親付け替え・破棄を確定できます。
+上位の `FR-1` を改定すると、下位の仕様・回答が自動的に失効します。ローカル承認UIを開いて差分と影響ツリーを確認し、再有効化・親付け替え・破棄を確定できます。
 
 ```bash
 ledger ui                      # 比較ギャラリー（案A / 案B / 案C を切替可能）
@@ -92,6 +92,11 @@ uv run pytest
   - [review/README.md](review/README.md) — 上位レビュー全体サマリー・意思決定結果
   - [review/01_owner_alignment_audit.md](review/01_owner_alignment_audit.md) — オーナー発言との整合性レビュー
   - [review/02_target_architecture_advice.md](review/02_target_architecture_advice.md) — 俯瞰的最終構成の提言
+
+## ロードマップ
+
+- **Step 1（現在）**: 日本語 UI・日本語テキスト解析を前提に、実プロジェクトでの取り込み互換性・粒度規律・失効復旧フローを安定化。
+- **Step 2（次期・Step 1 の課題解消後）**: Web UI / CLI メッセージの多言語化（i18n）、語彙チェック・パーサ・親推論の言語非依存化、英語ドキュメント整備を進め、OSS として広く使える形へ育てる（詳細: `spec/00_vision_and_requirements.md` §7）。
 
 ## ライセンス
 

@@ -24,7 +24,12 @@ from ledger_flow.vocab import (
     SUPPLEMENT,
 )
 
-_QUESTION_HEADING = re.compile(r"^(#{2,3})\s+Q(\d+)\.\s*(.*?)\s*$")
+_QUESTION_HEADING = re.compile(
+    r"^(#{2,3})\s+(?:"
+    r"Question\s+(?:([QR])-?(\d+)|(\d+))"
+    r"|([QR])-?(\d+)(?:\.(?=\s|$)|(?=\s|$))"
+    r")(?:\s*(.*?))?\s*$"
+)
 _ANY_HEADING = re.compile(r"^(#{1,6})\s")
 _OPTION = re.compile(r"^\s*(?:[-*]\s+)?([A-Z])\.\s+(.+?)\s*$")
 _ANSWER_TAG = re.compile(r"^\[Answer\]:[ \t]*(.*)$")
@@ -43,16 +48,22 @@ _NOT_PHASES = ("audit", "verification")
 
 
 def parse_questions(text):
-    """質問ファイルを `## Q<n>.` または `### Q<n>.` の見出しごとに分解する。"""
+    """質問ファイルを `## Q<n>.` / `## Q-<n>` / `## Question <n>` / `## Question Q-<n>` / `### Question R-<n>` 等の見出しごとに分解する。
+    `Question L1/L2`（振り返りの学び）や `Question Plan Approval`（まとめ承認ゲート）等の運用メタ質問は対象外とする。
+    """
     questions = []
     current = None
     for line in text.splitlines():
         heading = _QUESTION_HEADING.match(line)
         if heading:
+            prefix = (heading.group(2) or heading.group(5) or "Q").upper()
+            number = int(heading.group(3) or heading.group(4) or heading.group(6))
+            raw_title = (heading.group(7) or "").strip()
             current = {
                 "level": len(heading.group(1)),
-                "number": int(heading.group(2)),
-                "title": heading.group(3),
+                "tag": f"{prefix}{number}",
+                "number": number,
+                "title": raw_title,
                 "body": [],
                 "options": [],
                 "answer_lines": None,
@@ -69,6 +80,10 @@ def parse_questions(text):
         question.pop("level", None)
         answer = "\n".join(question.pop("answer_lines") or []).strip()
         question["answer"] = None if re.fullmatch(r"_*", answer) else answer
+        if not question["title"] and question["body"]:
+            question["title"] = question["body"].pop(0)
+        elif question["title"].startswith(("（", "(")) and question["body"]:
+            question["title"] = f"{question['body'].pop(0)} {question['title']}"
     return questions
 
 
@@ -90,7 +105,7 @@ def _add_line(question, line):
 
 
 def question_text(question):
-    parts = [question["title"], *question["body"], *(f"{letter}. {label}" for letter, label in question["options"])]
+    parts = [p for p in [question["title"], *question["body"], *(f"{letter}. {label}" for letter, label in question["options"])] if p]
     return "\n".join(parts)
 
 
@@ -183,7 +198,7 @@ def _stage_artifacts(stage_dir):
         folders = file.relative_to(stage_dir).parts[:-1]
         if "reviews" in folders or any(part.startswith(".") for part in folders):
             continue
-        if file.name == "memory.md" or file.name.endswith("-questions.md"):
+        if file.name == "memory.md" or file.name.endswith("-questions.md") or file.name.startswith("review-iteration-"):
             continue
         files.append(file.resolve())
     return files
@@ -293,7 +308,7 @@ def _import_questions(rec, file, answered_rows):
     lines = []
     q_answer_map = {}
     for question in parse_questions(file.read_text(encoding="utf-8")):
-        tag = f"Q{question['number']}"
+        tag = question.get("tag") or f"Q{question['number']}"
         if question["answer"] is None:
             node = _question_node(prov, question, path, tag)
             if node is None:

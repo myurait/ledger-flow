@@ -256,8 +256,8 @@ def rebind(prov, uid, new_parents, *, role=ROLE_PREMISE, reason="", ref=None, ac
     return node.id
 
 
-def discard(prov, uids, *, reason="", ref=None, replaced_by=(), actor="human"):
-    """ノードを破棄（discarded）にする。replaced_by は単一IDまたは複数ID（分割Split）を受け付ける。"""
+def discard(prov, uids, *, reason="", ref=None, replaced_by=(), discarded_by=(), actor="human"):
+    """ノードを破棄（discarded）にする。replaced_by は後継ID、discarded_by は破棄根拠ノードID（下流観測・Q&A等）を受け付ける。"""
     uids = _unique(uids)
     if not uids:
         raise LedgerError("破棄するノードIDを指定してください")
@@ -278,8 +278,11 @@ def discard(prov, uids, *, reason="", ref=None, replaced_by=(), actor="human"):
                 raise LedgerError(f"置き換え先 {rid} は破棄済みのため指定できません")
             if target.id in desc:
                 raise LedgerError(f"置き換え先 {rid} は {nodes[0].id} の子孫のため指定できません")
+    dby_ids = normalize_replaced_by(discarded_by)
+    for did in dby_ids:
+        prov.node(did)
     for node in nodes:
-        prov.discard(node, reason=reason, ref=ref, replaced_by=repl_ids, actor=actor)
+        prov.discard(node, reason=reason, ref=ref, replaced_by=repl_ids, discarded_by=dby_ids, actor=actor)
     return [node.id for node in nodes]
 
 

@@ -92,10 +92,12 @@ class Node:
     recorded_at: str = ""
     said_at: str = ""
     replaced_by: list[str] = field(default_factory=list)
+    discarded_by: list[str] = field(default_factory=list)
     baseline: bool = False
 
     def __post_init__(self):
         self.replaced_by = normalize_replaced_by(self.replaced_by)
+        self.discarded_by = normalize_replaced_by(self.discarded_by)
 
     @property
     def uid(self):
@@ -125,6 +127,8 @@ class Node:
             "replaced_by": self.replaced_by,
             "baseline": self.baseline,
         }
+        if self.discarded_by:
+            data["discarded_by"] = self.discarded_by
         if self.said_at:
             data["said_at"] = self.said_at
         return data
@@ -155,6 +159,7 @@ class Node:
             recorded_at=str(data.get("recorded_at") or ""),
             said_at=str(data.get("said_at") or ""),
             replaced_by=normalize_replaced_by(data.get("replaced_by")),
+            discarded_by=normalize_replaced_by(data.get("discarded_by")),
             baseline=bool(data.get("baseline", False)),
         )
 
@@ -448,13 +453,16 @@ class Provenance:
             actor=actor,
         )
 
-    def discard(self, node, *, reason="", ref=None, replaced_by=(), actor="human"):
+    def discard(self, node, *, reason="", ref=None, replaced_by=(), discarded_by=(), actor="human"):
         """ノードを破棄（discarded）にする。ファイルと履歴は残す。"""
         before = self._snapshot(node)
         node.status = STATUS_DISCARDED
         repl = normalize_replaced_by(replaced_by)
         if repl:
             node.replaced_by = repl
+        dby = normalize_replaced_by(discarded_by)
+        if dby:
+            node.discarded_by = dby
         self._write_node(node)
         self.clear_proposal(node.id)
         journal.append(
@@ -524,6 +532,7 @@ class Provenance:
             "status": node.status,
             "parents": [{"id": p.id, "role": p.role, "hash": p.hash} for p in node.parents],
             **({"replaced_by": node.replaced_by} if node.replaced_by else {}),
+            **({"discarded_by": node.discarded_by} if node.discarded_by else {}),
         }
 
 

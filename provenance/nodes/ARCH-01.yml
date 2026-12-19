@@ -25,7 +25,7 @@ text: "ストレージ設計（`provenance/`）\nDoorstopの `QA/`・`ST/` と�
   \ active                  # proposed | active | discarded\nlocation:\n  path: aidlc/spaces/main/intents/auth/construction/u1/functional-design/rules.md\n\
   \  anchor: BR1.1                 # 見出し・ID・タグ等の位置識別子\nparents:\n  - id: QA-m4n8p2bc\n\
   \    role: 前提                  # 対象 | 前提\n    hash: \"9TcFUzsQ...\"         # 紐付け・再有効化時点の親フィンガープリント\n\
-  text: |\n  検索の単位はタスクグループとし、グループIDごとに一意のキーを持つ。\nrecorded_at: \"2026-12-05T10:34:09Z\"\
+  text: |\n  失効状態はノードファイルへ永続化せず、検査時に親ハッシュの比較から動的に算出する。\nrecorded_at: \"2026-12-05T10:34:09Z\"\
   \nverbatim_ref: \"\"                # answerの場合、監査ログ行や決定記録などの参照\nreplaced_by: []\
   \                 # discardedの場合、後継ノードIDの配列（Split対応）\n```\n\n### Git運用との親和性\n- 1ノード1ファイル＋ノード単位\
   \ `proposals/<UID>.json`＋クローン別JSONLログにより、複数ブランチ・worktreeでの並行編集でもマージコンフリクトが起きにくい。\n\

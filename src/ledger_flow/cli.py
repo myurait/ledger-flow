@@ -125,6 +125,7 @@ def build_parser():
     discard.add_argument("--reason", default="", help="破棄の理由")
     discard.add_argument("--ref", default="", help="参照先")
     _add_list(discard, "--replaced-by", "後継ノードID（複数指定可・1件破棄時のみ）")
+    _add_list(discard, "--discarded-by", "破棄の根拠となったノードID（下流観測・Q&A等、複数指定可）")
     _add_location(discard)
 
     propose = commands.add_parser("propose", help="失効ノードに対するAI復旧提案をUI表示用に保存する")
@@ -293,7 +294,12 @@ def _run_with_provenance(args, prov):
         print(
             "\n".join(
                 records.discard(
-                    prov, args.uids, reason=args.reason, ref=args.ref or None, replaced_by=args.replaced_by
+                    prov,
+                    args.uids,
+                    reason=args.reason,
+                    ref=args.ref or None,
+                    replaced_by=args.replaced_by,
+                    discarded_by=args.discarded_by,
                 )
             )
         )

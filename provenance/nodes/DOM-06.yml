@@ -36,7 +36,8 @@ text: '失効後の復旧操作と `replace + rebind` 統一原則
   1 件ずつ `rebind` または `discard` する。 |
 
   | **破棄（`discard`）** | 前提が崩壊し、仕様・決定を維持できない場合 | `status` を `discarded` に変更する。後継ノードがあれば
-  `replaced_by`（配列）に記録する。ノードと履歴は削除しない。 |
+  `replaced_by`（配列）に、破棄の引き金となった下流観測・Q&A 等があれば `discarded_by`（配列）に記録する。ノードと履歴は削除しない。
+  |
 
   | **答え直し（`answer --replaces`）** | 過去のユーザー回答を新しい回答で置き換える場合 | 新しい回答ノードを作成し、旧回答を `discarded`（`replaced_by=[新ノード]`）にする。旧回答の子孫には
   `parent_discarded` による失効が伝播する。 |

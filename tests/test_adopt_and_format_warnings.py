@@ -140,7 +140,7 @@ def test_adopt_infers_parents_as_proposals_and_ui_apply_converges_to_greenfield_
     (req_dir / "requirements.md").write_text(
         "# 要件定義\n\n"
         "### FR-1 通知配信\n"
-        "通知配信はキュー経由で非同期配信する。\n\n"
+        "通知配信はキュー経由で非同期配信する（Q1）。\n\n"
         "- FR-1.1: 失敗時は退避キューへ送る。\n",
         encoding="utf-8",
     )

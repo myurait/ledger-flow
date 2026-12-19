@@ -12,6 +12,10 @@ from ledger_flow.vocab import (
 
 # 本文中に現れる既知仕様IDへの参照候補を抽出するパターン
 _ID_REF = re.compile(r"\b((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)\b")
+_CROSS_QA_REF = re.compile(
+    r"([A-Za-z0-9._/-]+-questions\.md)[`」』）\s]*(?:の|\s+|#)\s*([QR])-?(\d+)\b"
+)
+_SAME_STAGE_QA_REF = re.compile(r"(?<![A-Za-z0-9_-])([QR])-?(\d+)(?![A-Za-z0-9_.-])")
 # 日本語・英数字の主要キーワード抽出（同一ステージ Q&A / 上流仕様照合用）
 _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{2,}|[一-龥ァ-ヶー]{2,}")
 _STOPWORDS = {
@@ -148,7 +152,23 @@ def _infer_spec_parents(prov, node, nodes, planned_parents):
             reasons.append(f"ID階層: {parent_id} の下位項目")
             return candidates, reasons
 
-    # 2. 同ステージの確定済み回答（Q&A）との照合（例: ADR-001 ← application-design-questions の該当回答）
+    # 1.5 明示的なクロスステージQ&A参照（例: `functional-design-questions.md` の Q-2 による手戻り反映）
+    cross_qa = []
+    for ref_file, q_prefix, q_num in _CROSS_QA_REF.findall(body):
+        ref_tag = f"{q_prefix.upper()}{int(q_num)}"
+        norm_ref = ref_file.lstrip("./")
+        for ans in nodes.values():
+            if ans.kind != KIND_ANSWER or ans.status == STATUS_DISCARDED or not ans.path:
+                continue
+            if ans.anchor == ref_tag and ans.path.endswith(norm_ref) and _can_add(ans.id):
+                cross_qa.append(ans.id)
+    if cross_qa:
+        for qid in dict.fromkeys(cross_qa):
+            candidates.append(qid)
+        reasons.append(f"明示的Q&A参照（手戻り反映）: {', '.join(dict.fromkeys(cross_qa))}")
+
+    # 2. 同ステージの確定済み回答（Q&A）との明示的照合のみを行う
+    # （一般的な単語重複による機械照合はプロジェクト共通語で大量誤爆するため禁止）
     if node.path:
         stage_dir = str(PurePosixPath(node.path).parent)
         stage_answers = [
@@ -159,37 +179,28 @@ def _infer_spec_parents(prov, node, nodes, planned_parents):
             and n.path
             and str(PurePosixPath(n.path).parent) == stage_dir
         ]
-        # まず回答・質問本文に自ノードIDが直接登場するものを優先
-        direct_qa = []
+        # 2a. 仕様本文中の明示的な同ステージ Q<n>/R<n> 参照（クロスステージ参照文字列は除外して照合）
+        body_without_cross = _CROSS_QA_REF.sub("", body)
+        explicit_tags = {f"{p.upper()}{int(num)}" for p, num in _SAME_STAGE_QA_REF.findall(body_without_cross)}
+        explicit_qa = []
         for ans in stage_answers:
-            ans_text = _answer_and_question_text(prov, ans, nodes)
-            if re.search(rf"\b{re.escape(node.id)}\b", ans_text) and _can_add(ans.id):
-                direct_qa.append(ans.id)
-        if direct_qa:
-            for qid in direct_qa[:2]:
+            if ans.anchor in explicit_tags and _can_add(ans.id):
+                explicit_qa.append(ans.id)
+        if explicit_qa:
+            for qid in explicit_qa[:3]:
                 candidates.append(qid)
-            reasons.append(f"同ステージQ&Aで直接言及: {', '.join(direct_qa[:2])}")
+            reasons.append(f"本文中の同ステージQ&A明示参照: {', '.join(explicit_qa[:3])}")
         else:
-            # タイトルが短いカテゴリ見出し（FR-1等）は配下子の語も補助に使う
-            node_tokens = _extract_tokens(body)
-            if len(node_tokens) < 4:
-                for other in nodes.values():
-                    if other.id.startswith(node.id + ".") and other.status != STATUS_DISCARDED:
-                        node_tokens |= _extract_tokens(prov.body_of(other))
-            scored = []
-            min_overlap = 1 if len(_extract_tokens(body)) <= 2 else 2
+            # 2b. 同ステージ Q&A 本文に自ノードIDが直接登場する場合のみ紐づける
+            direct_qa = []
             for ans in stage_answers:
-                if not _can_add(ans.id):
-                    continue
-                ans_tokens = _extract_tokens(_answer_and_question_text(prov, ans, nodes))
-                overlap = node_tokens & ans_tokens
-                if len(overlap) >= min_overlap:
-                    scored.append((len(overlap), ans.id, sorted(overlap)[:3]))
-            scored.sort(key=lambda item: (-item[0], item[1]))
-            if scored:
-                _, top_uid, top_words = scored[0]
-                candidates.append(top_uid)
-                reasons.append(f"同ステージQ&A照合（一致語: {', '.join(top_words)}）")
+                ans_text = _answer_and_question_text(prov, ans, nodes)
+                if re.search(rf"\b{re.escape(node.id)}\b", ans_text) and _can_add(ans.id):
+                    direct_qa.append(ans.id)
+            if direct_qa:
+                for qid in direct_qa[:2]:
+                    candidates.append(qid)
+                reasons.append(f"同ステージQ&Aで直接言及: {', '.join(direct_qa[:2])}")
 
     # 3. 厳密に上流ステージ（rank < my_rank）の明示的な仕様ID参照のみを前提親として追加（同層の相互参照は除外）
     ref_hits = []

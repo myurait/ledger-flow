@@ -49,10 +49,10 @@ def test_replace_successor_body_survives_show_and_sync_without_modifying_markdow
     assert prov.body_of(prov.node("FR-1@2")) == "タスクグループ単位で検索する。"
 
     # 後から元文書がさらに新しい内容へ編集されたら正しく検知すること
-    doc.write_text("# 要件\n\n### FR-1: グループとタグの両方で検索する。\n詳細説明v3。\n", encoding="utf-8")
+    doc.write_text("# 要件\n\n### FR-1: ラベルと優先度の両方で検索する。\n詳細説明v3。\n", encoding="utf-8")
     prov._documents.clear()
     sync_documents(prov)
-    assert "グループとタグ" in prov.node("FR-1@2").text
+    assert "ラベルと優先度" in prov.node("FR-1@2").text
 
 
 def test_unanswered_question_transitions_cleanly_when_answered_later(tmp_path):

@@ -15,7 +15,7 @@ def test_direct_and_transitive_invalidation_without_redundant_grandchild_reasons
         "タスクIDカーソルを使う。\n\n"
         "### [PLAN-1] インデックス追加\n"
         "<!-- ledger: origin=整理 parents=BR1.1 -->\n"
-        "tasks(task_id) を貼る。\n",
+        "posts(task_id) を貼る。\n",
         encoding="utf-8",
     )
     run_ledger(init_repo, "doc", "add", "docs/spec.md")

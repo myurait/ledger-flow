@@ -100,30 +100,39 @@ h1{margin:0;font-size:16.5px;letter-spacing:-.01em;display:flex;align-items:cent
 .canvas-wrap{flex:1;min-width:0;position:relative;overflow:hidden;overflow:clip;contain:layout paint;background:var(--panel);cursor:grab;user-select:none;touch-action:none}
 .canvas-wrap.panning{cursor:grabbing}
 .canvas-stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;--s:1}
-.edge-svg{display:block;pointer-events:none;overflow:visible}
-.node-layer{position:absolute;left:0;top:0;pointer-events:none}
+.edge-svg{display:block;pointer-events:none;overflow:visible;position:relative;z-index:1}
+.edge-svg-front{position:absolute;left:0;top:0;display:block;pointer-events:none;overflow:visible;z-index:3}
+.node-layer{position:absolute;left:0;top:0;pointer-events:none;z-index:2}
 .legend-bar{position:absolute;left:14px;bottom:14px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:11.5px;color:var(--sub);display:flex;gap:14px;align-items:center;flex-wrap:wrap;pointer-events:none;z-index:2}
 .legend-bar span{display:inline-flex;align-items:center;gap:5px}
 .node-card{position:absolute;pointer-events:auto;cursor:pointer;transition:opacity .12s}
-.node-card.dim{opacity:.2}
-.nb{width:100%;height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:calc(9px * var(--s));padding:calc(7px * var(--s)) calc(10px * var(--s)) calc(7px * var(--s)) calc(12px * var(--s));box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 1px 3px rgba(0,0,0,.06);font-size:calc(12px * var(--s));line-height:1.45;color:var(--ink);overflow:hidden;transition:box-shadow .15s,border-color .15s}
+.node-card.dim{opacity:.34}
+.nb{width:100%;height:100%;border:1.5px solid var(--c);background:var(--cb);border-radius:calc(9px * var(--s));padding:calc(7px * var(--s)) calc(10px * var(--s)) calc(7px * var(--s)) calc(12px * var(--s));box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 1px 3px rgba(0,0,0,.06);font-size:calc(12px * var(--s));line-height:1.45;color:var(--ink);overflow:hidden;transition:box-shadow .15s,border-color .15s,background .15s}
+.nb.idle{background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 34%,var(--line));box-shadow:inset calc(3px * var(--s)) 0 0 color-mix(in srgb,var(--c) 68%,transparent),0 1px 2px rgba(0,0,0,.04)}
+.nb.idle:hover{border-color:color-mix(in srgb,var(--c) 75%,var(--line));box-shadow:inset calc(3.5px * var(--s)) 0 0 var(--c),0 2px 6px rgba(0,0,0,.08)}
+.nb.chain-hi{background:var(--cb);border:1.7px solid var(--c);box-shadow:inset calc(4.5px * var(--s)) 0 0 var(--c),0 2px 7px rgba(0,0,0,.09)}
 .nb.discarded{border-style:dashed;opacity:.82}
-.nb.focus{border-width:2.5px;box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 0 0 3px color-mix(in srgb,var(--c) 24%,transparent)}
+.nb.focus{background:var(--cb);border-width:2.5px;border-color:var(--c);box-shadow:inset calc(5px * var(--s)) 0 0 var(--c),0 0 0 3px color-mix(in srgb,var(--c) 28%,transparent),0 4px 12px rgba(0,0,0,.14)}
 .nb.preview-chg{box-shadow:inset calc(4px * var(--s)) 0 0 var(--c),0 0 0 2px color-mix(in srgb,var(--blue) 45%,transparent)}
 .nb-top{display:flex;align-items:center;justify-content:space-between;gap:calc(5px * var(--s));margin-bottom:calc(3px * var(--s))}
 .nb-id{font-family:"IBM Plex Mono",monospace;font-size:calc(11px * var(--s));font-weight:500;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nb-st{font-size:calc(10.5px * var(--s));font-weight:700;color:var(--c);white-space:nowrap}
 .nb-txt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.nb-title{font-size:12px;font-weight:700;line-height:1.3;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nb-body{font-size:11.5px;line-height:1.35;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nb-title{font-size:calc(12px * var(--s));font-weight:700;line-height:1.32;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.nb-body{font-size:calc(11.5px * var(--s));line-height:1.35;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:calc(2px * var(--s))}
 .title-box{font:600 14px/1.55 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .proj-select{font:inherit;font-size:12.5px;font-weight:600;padding:4px 9px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 path.edge{fill:none;stroke:var(--line);stroke-width:1.6;transition:opacity .15s}
-path.edge.dim{opacity:.14}
+path.edge.idle{opacity:.3;stroke-width:1.35}
+path.edge.dim{opacity:.07}
 path.edge.hot{stroke:var(--ink);stroke-width:2.3}
 path.edge.cause{stroke:var(--invalidated);stroke-width:2.4}
 path.edge.carry{stroke:var(--invalidated);stroke-width:1.8;stroke-dasharray:5 4}
+path.edge.feedback{stroke:var(--sub);stroke-width:1.7;stroke-dasharray:5 4}
+path.edge.feedback.hot{stroke:var(--ink);stroke-width:2.3}
 path.edge.rebind-new{stroke:var(--blue);stroke-width:2.4;stroke-dasharray:6 3}
+path.edge.rebind-new.idle{stroke:color-mix(in srgb,var(--blue) 58%,var(--line));stroke-width:1.35;opacity:.34}
+path.edge.front-direct{stroke-width:2.6;opacity:1}
 path.edge.rebind-old{stroke:var(--discarded);stroke-width:1.3;stroke-dasharray:3 4;opacity:.4}
 
 /* Resizable Sticky-Top Inspector Drawer */
@@ -141,8 +150,10 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .prop-pill{flex:none;font-size:11px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 45%,transparent);white-space:nowrap}
 .nb-prop{font-size:10px;font-weight:700;color:var(--blue);background:var(--blue-bg);padding:1px 5px;border-radius:999px;border:1px solid color-mix(in srgb,var(--blue) 40%,transparent);white-space:nowrap}
 .stage-pill{flex:none;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:color-mix(in srgb,var(--sc,var(--sub)) 14%,var(--surface));color:var(--sc,var(--sub));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 32%,transparent);white-space:nowrap}
-.stage-col-hdr{position:absolute;top:0;font-size:calc(12px * var(--s));font-weight:700;color:var(--sc,var(--sub));background:color-mix(in srgb,var(--sc,var(--sub)) 11%,var(--surface));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 30%,var(--line));border-radius:calc(7px * var(--s));padding:calc(5px * var(--s)) calc(10px * var(--s));display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stage-col-hdr span{font-family:"IBM Plex Mono",monospace;font-size:calc(10.5px * var(--s));opacity:.8}
+.stage-box-hdr{position:absolute;font-size:calc(12.5px * var(--s));font-weight:700;color:var(--sc,var(--sub));background:color-mix(in srgb,var(--sc,var(--sub)) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--sc,var(--sub)) 32%,var(--line));border-radius:calc(7px * var(--s));padding:calc(5px * var(--s)) calc(11px * var(--s));display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-box-hdr span{font-family:"IBM Plex Mono",monospace;font-size:calc(10.5px * var(--s));opacity:.85}
+.stage-col-hdr{position:absolute;font-size:calc(11px * var(--s));font-weight:600;color:var(--sub);background:color-mix(in srgb,var(--surface) 88%,transparent);border-bottom:1.5px solid color-mix(in srgb,var(--sc,var(--sub)) 28%,var(--line));padding:calc(3px * var(--s)) calc(6px * var(--s));display:flex;align-items:center;justify-content:space-between;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-col-hdr span{font-family:"IBM Plex Mono",monospace;font-size:calc(10px * var(--s));opacity:.8}
 @keyframes lspin{to{transform:rotate(360deg)}}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:lspin .65s linear infinite;vertical-align:-2px;margin-right:5px}
 .d-uid-wrap{flex:none;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
@@ -157,11 +168,20 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .d-proposal{padding:10px 16px;background:var(--blue-bg);border-bottom:1px solid color-mix(in srgb,var(--blue) 28%,var(--line));font-size:12.5px;line-height:1.55}
 .d-prop-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
 .d-prop-head strong{color:var(--blue);font-size:12.5px}
-.adopt-btn{font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:7px;border:1.5px solid var(--blue);background:var(--blue);color:var(--on);cursor:pointer;transition:opacity .12s,background .12s;white-space:nowrap}
+.adopt-btn{font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:7px;border:1.5px solid var(--blue);background:var(--blue);color:var(--on);cursor:pointer;transition:opacity .12s,background .12s;white-space:nowrap}
 .adopt-btn:hover{opacity:.88}
 .adopt-btn.outline{background:var(--surface);color:var(--blue)}
 .adopt-btn.outline:hover{opacity:1;background:color-mix(in srgb,var(--blue) 12%,var(--surface))}
-.d-actions{padding:10px 16px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.adopt-btn.green{border-color:var(--green);background:var(--green);color:var(--on)}
+.adopt-btn.green.outline{background:var(--surface);color:var(--green)}
+.d-prop-chips{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;margin-left:6px}
+.prop-jump{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:600;padding:1px 6px;border-radius:5px;border:1px solid color-mix(in srgb,var(--blue) 45%,var(--line));background:var(--surface);color:var(--blue);cursor:pointer}
+.prop-jump:hover{background:color-mix(in srgb,var(--blue) 14%,var(--surface))}
+.d-prop-reason{font-size:12px;line-height:1.45;color:var(--sub);margin-top:4px}
+.manual-toggle{font:inherit;font-size:11.5px;font-weight:600;padding:5px 9px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--sub);cursor:pointer;white-space:nowrap}
+.manual-toggle:hover{color:var(--ink);background:var(--panel)}
+.manual-toggle[aria-expanded=true]{color:var(--ink);border-color:var(--ink);background:var(--panel)}
+.d-actions{padding:8px 14px;background:var(--panel);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .act-btns{display:flex;flex-wrap:wrap;gap:7px}
 .act-btn{flex:1;min-width:96px;font:inherit;font-size:12.5px;font-weight:600;padding:7px 10px;border-radius:7px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:all .12s}
 .act-btn:hover{background:var(--panel)}
@@ -247,10 +267,13 @@ aside.drawer.closed{width:0!important;min-width:0;border-left:0;display:none}
 .pv-cell .md-body table{font-size:11.5px;margin:4px 0}
 .pv-cell .md-body p{margin:0 0 6px}
 .pv-cell .md-body p:last-child{margin-bottom:0}
-.parent-preview-card{border:1px solid var(--line);border-left:3.5px solid var(--blue);border-radius:8px;padding:9px 12px;background:var(--bg);margin-bottom:8px;cursor:pointer;transition:background .12s}
+.parent-preview-card{border:1px solid var(--line);border-left:3.5px solid var(--blue);border-radius:8px;padding:9px 12px;background:var(--bg);margin-bottom:8px;cursor:pointer;transition:background .12s;overflow:hidden}
 .parent-preview-card:hover{background:var(--panel)}
-.parent-preview-head{display:flex;align-items:center;gap:7px;margin-bottom:4px;font-size:12px}
-.parent-preview-body{font-size:12.5px;line-height:1.55;color:var(--sub);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.parent-preview-head{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:12px;min-width:0}
+.parent-preview-head .cst{flex:none;white-space:nowrap}
+.parent-preview-head strong{flex:none;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.parent-preview-title{flex:1;min-width:0;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parent-preview-body{font-size:12.5px;line-height:1.55;color:var(--sub);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}
 .diff-table td.mid-sep{border-right:1px solid var(--line)}
 .diff-table td.del{background:var(--diff-del-bg)}.diff-table td.del-ln{background:var(--diff-del-num);color:var(--invalidated)}
 .diff-table td.add{background:var(--diff-add-bg)}.diff-table td.add-ln{background:var(--diff-add-num);color:var(--green)}
@@ -368,6 +391,7 @@ footer.dock{background:var(--ink);color:var(--on);padding:9px 16px;display:flex;
       <div class="legend-bar">
         <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--invalidated)" stroke-width="2.4"/></svg>直接の失効原因</span>
         <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--invalidated)" stroke-width="1.8" stroke-dasharray="5 4"/></svg>連鎖失効</span>
+        <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--sub)" stroke-width="1.8" stroke-dasharray="5 4"/></svg>フィードバック（手戻り）</span>
         <span><svg width="24" height="8"><path d="M0 4H24" stroke="var(--blue)" stroke-width="2.4" stroke-dasharray="6 3"/></svg>親付け替え先</span>
       </div>
     </div>
@@ -405,7 +429,8 @@ let U = {};
 let lane = "all", query = "", focus = null, clusterOnly = false, propOnly = false;
 let searchHits = [], searchIdx = -1;
 let layoutMode = "auto"; // "auto" | "stage" | "causal"
-let stageColsMeta = [];  // [{ x, w, label, color, count }]
+let stageColsMeta = [];  // [{ x, y, w, label, color, count }]
+let stageBoxesMeta = []; // [{ x, y, w, h, label, color, count, dividers }]
 let isSaving = false;
 let loadError = "";
 
@@ -443,6 +468,7 @@ function activeLayoutMode() {
   return hasAidlcStages() ? "stage" : "causal";
 }
 let drawerTab = "detail"; // "review" | "detail" | "docflow" | "meta"
+let manualActionsOpen = false;
 let diffMode = "preview"; // "preview" | "split" | "unified"
 let activeDocPath = "";
 let selections = {};      // { uid: { action, parents?: [], new_uid?: "", text?: "" } }
@@ -725,10 +751,11 @@ function visibleNodes() {
 }
 
 function layout(nodes) {
-  const NW = 242, NH = 94, GX = 72, GY = 18, PAD = 28;
+  const NW = 300, NH = 104, GX = 76, GY = 18, PAD = 28;
   const inSet = new Set(nodes.map(n => n.uid));
   const mode = activeLayoutMode();
   stageColsMeta = [];
+  stageBoxesMeta = [];
 
   const effParents = id => {
     const n = U[id];
@@ -739,7 +766,8 @@ function layout(nodes) {
   };
 
   if (mode === "stage") {
-    const TOP_HDR = 42;
+    const BOX_PAD_X = 16, BOX_PAD_TOP = 14, BOX_PAD_BOT = 18;
+    const STAGE_HDR_H = 34, SUB_HDR_H = 26, SUB_GX = 64, STAGE_GAP = 34;
     const byStage = new Map();
     for (const n of nodes) {
       const si = stageInfo(n.path);
@@ -756,46 +784,100 @@ function layout(nodes) {
     }
     const groups = [...byStage.values()].sort((a, b) => a.rank - b.rank);
     const cols = [];
+    const groupMeta = [];
     for (const g of groups) {
       const qas = g.items.filter(n => n.kind === "answer" || n.kind === "question");
+      const qaIds = new Set(qas.map(n => n.uid));
       const specs = g.items.filter(n => n.kind === "spec");
-      if (qas.length && specs.length) {
-        cols.push({ label: `${g.label} · Q&A`, color: g.color, items: qas });
-        cols.push({ label: `${g.label} · 仕様`, color: g.color, items: specs });
-      } else {
-        cols.push({ label: g.label, color: g.color, items: g.items });
-      }
+      const primarySpecs = specs.filter(n => !effParents(n.uid).some(pid => qaIds.has(pid)));
+      const derivedSpecs = specs.filter(n => effParents(n.uid).some(pid => qaIds.has(pid)));
+      const subCols = [];
+      if (primarySpecs.length) subCols.push({ subLabel: qas.length ? "起点仕様" : "仕様", color: g.color, items: primarySpecs });
+      if (qas.length) subCols.push({ subLabel: "Q&A", color: g.color, items: qas });
+      if (derivedSpecs.length) subCols.push({ subLabel: "Q&A派生仕様", color: g.color, items: derivedSpecs });
+      if (!subCols.length) subCols.push({ subLabel: g.label, color: g.color, items: g.items });
+      const startCol = cols.length;
+      for (const sc of subCols) cols.push(sc);
+      groupMeta.push({
+        label: g.label,
+        color: g.color,
+        count: g.items.length,
+        startCol,
+        colCount: subCols.length,
+      });
     }
     const colIdxOf = {};
     cols.forEach((c, k) => {
       c.items.sort((a, b) => a.uid.localeCompare(b.uid));
       c.items.forEach(n => { colIdxOf[n.uid] = k; });
     });
+    const effChildren = {};
+    nodes.forEach(n => {
+      effParents(n.uid).forEach(pid => {
+        (effChildren[pid] = effChildren[pid] || []).push(n.uid);
+      });
+    });
     const idx = {};
     const put = () => cols.forEach(c => c.items.forEach((n, i) => { idx[n.uid] = i; }));
     put();
     for (let pass = 0; pass < 3; pass++) {
-      for (let k = 1; k < cols.length; k++) {
+      for (let k = 0; k < cols.length; k++) {
         const bc = n => {
-          const ps = effParents(n.uid).filter(pid => colIdxOf[pid] !== undefined && colIdxOf[pid] < k);
-          return ps.length ? ps.reduce((sum, pid) => sum + idx[pid], 0) / ps.length : idx[n.uid];
+          const peers = [
+            ...effParents(n.uid).filter(pid => colIdxOf[pid] !== undefined && colIdxOf[pid] !== k),
+            ...(effChildren[n.uid] || []).filter(cid => colIdxOf[cid] !== undefined && colIdxOf[cid] !== k),
+          ];
+          return peers.length ? peers.reduce((sum, pid) => sum + idx[pid], 0) / peers.length : idx[n.uid];
         };
         cols[k].items.sort((a, b) => bc(a) - bc(b));
         put();
       }
     }
     const tall = Math.max(1, ...cols.map(c => c.items.length));
+    const hasAnyMulti = groupMeta.some(gm => gm.colCount > 1);
+    const cardsTop = PAD + BOX_PAD_TOP + STAGE_HDR_H + (hasAnyMulti ? SUB_HDR_H + 10 : 12);
+    const boxH = (cardsTop - PAD) + tall * (NH + GY) - GY + BOX_PAD_BOT;
     pos = {};
-    cols.forEach((c, k) => {
-      const x = PAD + k * (NW + GX);
-      stageColsMeta.push({ x, w: NW, label: c.label, color: c.color, count: c.items.length });
-      c.items.forEach((n, i) => {
-        pos[n.uid] = { x, y: PAD + TOP_HDR + i * (NH + GY) };
+    let curX = PAD;
+    for (const gm of groupMeta) {
+      const boxX = curX;
+      const innerX = boxX + BOX_PAD_X;
+      const dividers = [];
+      for (let j = 0; j < gm.colCount; j++) {
+        const c = cols[gm.startCol + j];
+        const cx = innerX + j * (NW + SUB_GX);
+        if (j > 0) dividers.push(cx - SUB_GX / 2);
+        if (gm.colCount > 1) {
+          stageColsMeta.push({
+            x: cx,
+            y: PAD + BOX_PAD_TOP + STAGE_HDR_H + 6,
+            w: NW,
+            label: c.subLabel,
+            color: gm.color,
+            count: c.items.length,
+          });
+        }
+        c.items.forEach((n, i) => {
+          pos[n.uid] = { x: cx, y: cardsTop + i * (NH + GY) };
+        });
+      }
+      const boxW = BOX_PAD_X * 2 + gm.colCount * NW + (gm.colCount - 1) * SUB_GX;
+      stageBoxesMeta.push({
+        x: boxX,
+        y: PAD,
+        w: boxW,
+        h: boxH,
+        label: gm.label,
+        color: gm.color,
+        count: gm.count,
+        dividers,
+        hdrY: PAD + BOX_PAD_TOP,
       });
-    });
+      curX = boxX + boxW + STAGE_GAP;
+    }
     graphSize = {
-      w: PAD * 2 + Math.max(1, cols.length) * (NW + GX) - GX,
-      h: PAD * 2 + TOP_HDR + tall * (NH + GY) - GY,
+      w: Math.max(400, curX - STAGE_GAP + PAD),
+      h: PAD * 2 + boxH,
       NW,
       NH,
     };
@@ -832,8 +914,7 @@ function applyTransform(rescale = false) {
   if (rescale) {
     const s = view.scale;
     stage.style.setProperty("--s", String(s));
-    const svg = stage.querySelector("svg.edge-svg");
-    if (svg) {
+    for (const svg of stage.querySelectorAll("svg.edge-svg, svg.edge-svg-front")) {
       svg.setAttribute("width", String(Math.round(graphSize.w * s)));
       svg.setAttribute("height", String(Math.round(graphSize.h * s)));
     }
@@ -846,12 +927,20 @@ function applyTransform(rescale = false) {
       el.style.width = `${Math.round(nw)}px`;
       el.style.height = `${Math.round(nh)}px`;
     }
+    for (const el of stage.querySelectorAll(".stage-box-hdr")) {
+      const idx = Number(el.dataset.box);
+      const m = stageBoxesMeta[idx];
+      if (!m) continue;
+      el.style.left = `${Math.round((m.x + 12) * s)}px`;
+      el.style.top = `${Math.round(m.hdrY * s)}px`;
+      el.style.width = `${Math.round((m.w - 24) * s)}px`;
+    }
     for (const el of stage.querySelectorAll(".stage-col-hdr")) {
       const idx = Number(el.dataset.col);
       const m = stageColsMeta[idx];
       if (!m) continue;
       el.style.left = `${Math.round(m.x * s)}px`;
-      el.style.top = `${Math.round(24 * s)}px`;
+      el.style.top = `${Math.round(m.y * s)}px`;
       el.style.width = `${Math.round(m.w * s)}px`;
     }
   }
@@ -898,6 +987,31 @@ function centerOn(uid) {
   applyTransform(true);
 }
 
+function buildEdgePath(a, b, NW, NH, backIdx = 0) {
+  if (a.x < b.x) {
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+    return { d: `M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`, isBack: false };
+  }
+  if (a.x === b.x) {
+    const x1 = a.x + NW, y1 = a.y + NH * 0.5, x2 = b.x + NW, y2 = b.y + NH * 0.5;
+    const bulge = 36 + (backIdx % 3) * 10;
+    return { d: `M${x1} ${y1}C${x1 + bulge} ${y1} ${x2 + bulge} ${y2} ${x2} ${y2}`, isBack: true };
+  }
+  const dx = a.x - b.x;
+  // 隣接列のフィードバック（例: 同一ステージの Q&A -> 仕様）は左辺→右辺の滑らかな戻り曲線
+  if (dx <= NW + 96) {
+    const x1 = a.x, y1 = a.y + NH * 0.34, x2 = b.x + NW, y2 = b.y + NH * 0.34;
+    const lift = 18 + (backIdx % 3) * 7;
+    const mx = (x1 + x2) / 2;
+    return { d: `M${x1} ${y1}C${mx} ${y1 - lift} ${mx} ${y2 - lift} ${x2} ${y2}`, isBack: true };
+  }
+  // 複数列をまたぐ手戻り（例: 下流ステージ Q&A -> 上流ステージ 仕様）は上側を大きく迂回するアーチ曲線
+  const x1 = a.x + NW / 2, y1 = a.y, x2 = b.x + NW / 2, y2 = b.y;
+  const lift = Math.min(120, 44 + Math.round(dx / 18) + (backIdx % 4) * 14);
+  const archY = Math.max(12, Math.min(y1, y2) - lift);
+  return { d: `M${x1} ${y1}C${x1} ${archY} ${x2} ${archY} ${x2} ${y2}`, isBack: true };
+}
+
 function renderGraph() {
   const nodes = visibleNodes();
   layout(nodes);
@@ -917,32 +1031,48 @@ function renderGraph() {
   );
   const matches = n => (lane === "all" || effOf(n) === lane) && (!propOnly || (Boolean(n.proposal) && effOf(n) !== "discarded")) && matchesQuery(n);
   const hitSet = q ? new Set(nodes.filter(matches).map(n => n.uid)) : null;
+  const isIdle = !focus && !q && lane === "all" && !propOnly;
 
-  let edges = "", cards = "";
+  let edges = "", frontEdges = "", cards = "", backIdx = 0;
   for (const n of nodes) {
     const isRebinding = showAfter && proj[n.uid].action === "rebind";
     for (const p of n.parents) {
       const a = pos[p.uid], b = pos[n.uid]; if (!a || !b) continue;
-      const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+      const ep = buildEdgePath(a, b, NW, NH, a.x >= b.x ? backIdx++ : 0);
       const isCause = !showAfter && n.mark && n.mark.reasons.some(r => r.parent === p.uid);
       const isCarry = !showAfter && !isCause && n.mark && U[p.uid] && (U[p.uid].effective_status === "invalidated" || U[p.uid].effective_status === "discarded");
-      const hot = chain && chain.has(n.uid) && chain.has(p.uid);
-      const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(p.uid)) : (chain ? !hot : !(matches(n) || matches(U[p.uid])));
-      const cls = isRebinding ? "rebind-old" : (isCause ? "cause" : isCarry ? "carry" : (hot ? "hot" : ""));
-      edges += `<path class="edge ${cls}${dim ? " dim" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+      const inChain = Boolean(focus && chain && chain.has(n.uid) && chain.has(p.uid));
+      const directFocus = Boolean(focus && (n.uid === focus || p.uid === focus));
+      const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(p.uid)) : (chain ? !inChain : !(matches(n) || matches(U[p.uid])));
+      const baseCls = isRebinding ? "rebind-old" : (isCause ? "cause" : isCarry ? "carry" : (inChain ? "hot" : ""));
+      const cls = [ep.isBack ? "feedback" : "", baseCls, isIdle ? "idle" : "", directFocus && !dim ? "front-direct" : "", dim ? "dim" : ""].filter(Boolean).join(" ");
+      const marker = ep.isBack ? (isCause || isCarry ? ' marker-end="url(#arrow-cause)"' : ' marker-end="url(#arrow-back)"') : "";
+      const pathHtml = `<path class="edge ${cls}" d="${ep.d}"${marker}/>`;
+      // 選択カードに直接つながる線のみ前面SVGへ出し、他カード間の線はカード裏に回す
+      if (directFocus && !dim) frontEdges += pathHtml;
+      else edges += pathHtml;
     }
     if (selections[n.uid]?.action === "rebind" && (!previewMode || previewView === "after")) {
       for (const pid of (selections[n.uid].parents || [])) {
         const a = pos[pid], b = pos[n.uid]; if (!a || !b) continue;
-        const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
-        edges += `<path class="edge rebind-new" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+        const ep = buildEdgePath(a, b, NW, NH, a.x >= b.x ? backIdx++ : 0);
+        const directFocus = Boolean(focus && (n.uid === focus || pid === focus));
+        const marker = ep.isBack ? ' marker-end="url(#arrow-rebind)"' : "";
+        const pathHtml = `<path class="edge rebind-new${ep.isBack ? " feedback" : ""}${isIdle ? " idle" : ""}${directFocus ? " front-direct" : ""}" d="${ep.d}"${marker}/>`;
+        if (directFocus) frontEdges += pathHtml;
+        else edges += pathHtml;
       }
     } else if (!n.parents.length && n.proposal?.suggested_parents?.length) {
       for (const pid of n.proposal.suggested_parents) {
         const a = pos[pid], b = pos[n.uid]; if (!a || !b) continue;
-        const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
-        const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(pid)) : (chain ? !(chain.has(n.uid) && chain.has(pid)) : !(matches(n) || matches(U[pid])));
-        edges += `<path class="edge rebind-new${dim ? " dim" : ""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`;
+        const ep = buildEdgePath(a, b, NW, NH, a.x >= b.x ? backIdx++ : 0);
+        const inChain = Boolean(focus && chain && chain.has(n.uid) && chain.has(pid));
+        const directFocus = Boolean(focus && (n.uid === focus || pid === focus));
+        const dim = hitSet ? !(hitSet.has(n.uid) || hitSet.has(pid)) : (chain ? !inChain : !(matches(n) || matches(U[pid])));
+        const marker = ep.isBack ? ' marker-end="url(#arrow-rebind)"' : "";
+        const pathHtml = `<path class="edge rebind-new${ep.isBack ? " feedback" : ""}${isIdle ? " idle" : ""}${directFocus && !dim ? " front-direct" : ""}${dim ? " dim" : ""}" d="${ep.d}"${marker}/>`;
+        if (directFocus && !dim) frontEdges += pathHtml;
+        else edges += pathHtml;
       }
     }
   }
@@ -959,19 +1089,37 @@ function renderGraph() {
     const cardTitle = n.title && n.title !== n.uid ? n.title : "";
     const cardBody = n.body || n.text || "";
     const cardContent = cardTitle
-      ? `<div class="nb-title">${esc(cardTitle)}</div><div class="nb-body">${esc(clip(cardBody, 56))}</div>`
-      : `<div class="nb-txt">${esc(clip(cardBody, 56))}</div>`;
+      ? `<div class="nb-title">${esc(cardTitle)}</div><div class="nb-body">${esc(clip(cardBody, 90))}</div>`
+      : `<div class="nb-txt">${esc(clip(cardBody, 90))}</div>`;
     const propTag = (n.proposal && st !== "discarded") ? `<span class="nb-prop">AI提案</span>` : "";
     const si = stageInfo(n.path);
     const stageTag = (si && activeLayoutMode() !== "stage") ? `<span class="stage-pill" style="--sc:${si.color}">${esc(si.short)}</span>` : "";
-    cards += `<div class="node-card${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" style="left:${Math.round(p.x * s)}px;top:${Math.round(p.y * s)}px;width:${Math.round(NW * s)}px;height:${Math.round(NH * s)}px"><div class="nb ${st}${focus === n.uid ? " focus" : ""}${isHit && focus !== n.uid ? " search-hit" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span>${stageTag}${propTag}<span class="nb-st">${esc(badge)}</span></div>${cardContent}</div></div>`;
+    const stateVisualCls = focus === n.uid
+      ? " focus"
+      : (isIdle ? " idle" : (!dim && (focus || isHit) ? " chain-hi" : ""));
+    cards += `<div class="node-card${dim ? " dim" : ""}" data-uid="${esc(n.uid)}" style="left:${Math.round(p.x * s)}px;top:${Math.round(p.y * s)}px;width:${Math.round(NW * s)}px;height:${Math.round(NH * s)}px"><div class="nb ${st}${stateVisualCls}${isHit && focus !== n.uid ? " search-hit" : ""}${showAfter && pr.changed ? " preview-chg" : ""}" style="--c:var(${col});--cb:var(${col}-bg)"><div class="nb-top"><span class="nb-id">${esc(n.uid)}</span>${stageTag}${propTag}<span class="nb-st">${esc(badge)}</span></div>${cardContent}</div></div>`;
   }
+  const boxBg = stageBoxesMeta.map(m => {
+    const rect = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="12" fill="${m.color}" fill-opacity="0.045" stroke="${m.color}" stroke-opacity="0.28" stroke-width="1.4"/>`;
+    const divs = m.dividers.map(dx =>
+      `<line x1="${dx}" y1="${m.y + 52}" x2="${dx}" y2="${m.y + m.h - 12}" stroke="${m.color}" stroke-opacity="0.28" stroke-width="1.2" stroke-dasharray="4 5"/>`
+    ).join("");
+    return rect + divs;
+  }).join("");
+  const boxHdrs = stageBoxesMeta.map((m, idx) =>
+    `<div class="stage-box-hdr" data-box="${idx}" style="--sc:${m.color};left:${Math.round((m.x + 12) * s)}px;top:${Math.round(m.hdrY * s)}px;width:${Math.round((m.w - 24) * s)}px">${esc(m.label)}<span>${m.count}</span></div>`
+  ).join("");
   const hdrs = stageColsMeta.map((m, idx) =>
-    `<div class="stage-col-hdr" data-col="${idx}" style="--sc:${m.color};left:${Math.round(m.x * s)}px;top:${Math.round(24 * s)}px;width:${Math.round(m.w * s)}px">${esc(m.label)}<span>${m.count}</span></div>`
+    `<div class="stage-col-hdr" data-col="${idx}" style="--sc:${m.color};left:${Math.round(m.x * s)}px;top:${Math.round(m.y * s)}px;width:${Math.round(m.w * s)}px">${esc(m.label)}<span>${m.count}</span></div>`
   ).join("");
   const stage = $("#canvasStage");
   stage.style.setProperty("--s", String(s));
-  stage.innerHTML = `<svg class="edge-svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${edges}</svg><div class="node-layer">${hdrs}${cards}</div>`;
+  const defs = `<defs>
+    <marker id="arrow-back" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 2L8 5L1 8Z" fill="var(--sub)"/></marker>
+    <marker id="arrow-rebind" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 2L8 5L1 8Z" fill="var(--blue)"/></marker>
+    <marker id="arrow-cause" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 2L8 5L1 8Z" fill="var(--invalidated)"/></marker>
+  </defs>`;
+  stage.innerHTML = `<svg class="edge-svg" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${defs}${boxBg}${edges}</svg><div class="node-layer">${boxHdrs}${hdrs}${cards}</div><svg class="edge-svg-front" width="${Math.round(w * s)}" height="${Math.round(h * s)}" viewBox="0 0 ${w} ${h}">${frontEdges}</svg>`;
   applyTransform(false);
 }
 
@@ -1141,13 +1289,12 @@ function specialTabFor(n) {
   if (!n) return null;
   const st = n.effective_status;
   if (st === "invalidated") return { key: "review", label: "失効・差分", autoOpen: true };
-  if (st === "proposed") return { key: "review", label: "承認確認", autoOpen: true };
-  if (st === "active" && n.proposal) return { key: "review", label: "AI提案", autoOpen: true };
   if (st === "discarded") return { key: "review", label: "破棄記録", autoOpen: false };
   return null;
 }
 
 function defaultTabForNode(uid) {
+  manualActionsOpen = false;
   const st = specialTabFor(U[uid]);
   return (st && st.autoOpen) ? "review" : "detail";
 }
@@ -1202,37 +1349,6 @@ function renderDrawer() {
     ? `${ST_LABEL[rawSt]} → ${ST_LABEL[st]}`
     : ST_LABEL[st];
 
-  let proposalHtml = "";
-  if (n.proposal && rawSt !== "discarded") {
-    const actKey = AI_TO_ACT[n.proposal.action] || "revalidate";
-    const suggHtml = n.proposal.suggested_parents?.length
-      ? `<div style="margin-top:4px;font-size:12px;color:var(--sub)"><strong>提案された親:</strong> ${n.proposal.suggested_parents.map(pid => `<code>${esc(pid)}</code>`).join(", ")}</div>`
-      : "";
-    const optNote = rawSt === "active"
-      ? `<span style="font-size:11.5px;color:var(--sub);margin-left:6px">（任意・有効ノードへの提案）</span>`
-      : "";
-    const dismissBtn = rawSt === "active"
-      ? `<button class="btn" style="padding:7px 11px;font-size:12px" data-act="dismiss_proposal" data-uid="${esc(n.uid)}">提案を却下（現行維持）</button>`
-      : "";
-    proposalHtml = `<div class="d-proposal">
-      <div class="d-prop-head">
-        <div><strong>AI提案: ${esc(n.proposal.action)}</strong>${optNote}</div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          ${dismissBtn}
-          <button class="adopt-btn outline" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="0">承認</button>
-          <button class="adopt-btn" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="1">承認して次へ</button>
-        </div>
-      </div>
-      <div>${esc(n.proposal.text)}</div>
-      ${suggHtml}
-    </div>`;
-  } else if (rawSt === "proposed") {
-    proposalHtml = `<div class="d-proposal" style="background:var(--proposed-bg);border-color:color-mix(in srgb,var(--proposed) 35%,var(--line))">
-      <div class="d-prop-head"><strong style="color:var(--proposed)">未承認（親リンク未設定 / AI提案なし）</strong></div>
-      <div>このノードはまだ一度も承認されていないため「未承認」になっています。下の「親を設定して有効化」で前提ノードを指定するか、「親なしで承認」／「却下・破棄」を選択してください。</div>
-    </div>`;
-  }
-
   let actBtns = "";
   if (rawSt === "proposed") {
     actBtns = btnAct(n.uid, "rebind", "親を設定して有効化", "--blue") + btnAct(n.uid, "approve", "親なしで承認", "--green") + btnAct(n.uid, "discard", "却下・破棄", "--invalidated");
@@ -1242,6 +1358,56 @@ function renderDrawer() {
   } else if (rawSt === "active") {
     actBtns = btnAct(n.uid, "replace", "差し替え案を作成", "--blue") + btnAct(n.uid, "discard", "この仕様を破棄", "--invalidated");
   }
+
+  const aiActKey = n.proposal ? AI_TO_ACT[n.proposal.action] : null;
+  const needsManualPanel = Boolean(manualActionsOpen || (sel && (sel.action === "rebind" || sel.action === "replace" || (aiActKey && sel.action !== aiActKey))));
+
+  let proposalHtml = "";
+  if (n.proposal && rawSt !== "discarded") {
+    const actKey = AI_TO_ACT[n.proposal.action] || "revalidate";
+    const suggChips = n.proposal.suggested_parents?.length
+      ? `<span class="d-prop-chips">${n.proposal.suggested_parents.map(pid => `<button class="prop-jump" data-jump="${esc(pid)}" title="${esc(pid)} へ移動">→ ${esc(pid)}</button>`).join("")}</span>`
+      : "";
+    const optNote = rawSt === "active"
+      ? `<span style="font-size:11px;color:var(--sub);margin-left:5px">（任意）</span>`
+      : "";
+    const dismissBtn = rawSt === "active"
+      ? `<button class="manual-toggle" data-act="dismiss_proposal" data-uid="${esc(n.uid)}">却下</button>`
+      : "";
+    proposalHtml = `<div class="d-proposal">
+      <div class="d-prop-head">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px"><strong>AI提案: ${esc(n.proposal.action)}</strong>${optNote}${suggChips}</div>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+          ${dismissBtn}
+          <button class="adopt-btn outline" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="0">承認</button>
+          <button class="adopt-btn" data-adopt="${actKey}" data-rebind="${esc(defaultRebind)}" data-next="1">承認して次へ</button>
+          ${actBtns ? `<button class="manual-toggle" id="toggleManualBtn" aria-expanded="${needsManualPanel}">手動 ▾</button>` : ""}
+        </div>
+      </div>
+      <div class="d-prop-reason">${esc(n.proposal.text)}</div>
+    </div>`;
+  } else if (rawSt === "proposed") {
+    proposalHtml = `<div class="d-proposal" style="background:var(--proposed-bg);border-color:color-mix(in srgb,var(--proposed) 35%,var(--line))">
+      <div class="d-prop-head">
+        <strong style="color:var(--proposed)">未承認（起点仕様・親リンクなし）</strong>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+          <button class="adopt-btn green outline" data-adopt="approve" data-next="0">承認</button>
+          <button class="adopt-btn green" data-adopt="approve" data-next="1">承認して次へ</button>
+          ${actBtns ? `<button class="manual-toggle" id="toggleManualBtn" aria-expanded="${needsManualPanel}">親指定・破棄 ▾</button>` : ""}
+        </div>
+      </div>
+      <div class="d-prop-reason">下の本文を確認し、起点仕様として確定する場合は「承認」、親を紐づける場合は「親指定・破棄」を開いてください。</div>
+    </div>`;
+  } else if (actBtns) {
+    proposalHtml = `<div class="d-proposal" style="background:var(--surface);padding:7px 14px">
+      <div class="d-prop-head">
+        <span style="font-size:12px;color:var(--sub)">${rawSt === "invalidated" ? "失効ノードの復旧操作を選択してください" : "この仕様への操作"}</span>
+        <button class="manual-toggle" id="toggleManualBtn" aria-expanded="${needsManualPanel || rawSt === "invalidated"}">${rawSt === "invalidated" ? "操作パネル ▾" : "差し替え・破棄 ▾"}</button>
+      </div>
+    </div>`;
+  }
+
+  const showManual = needsManualPanel || (rawSt === "invalidated" && !n.proposal);
 
   const rebindPicker = ((rawSt === "invalidated" && (discardedP.length > 0 || sel?.action === "rebind")) || (rawSt === "proposed" && sel?.action === "rebind"))
     ? `<div class="rebind-inline"><strong>付け替え先の親:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
@@ -1255,7 +1421,6 @@ function renderDrawer() {
       </div>`
     : "";
 
-  const aiActKey = n.proposal ? AI_TO_ACT[n.proposal.action] : null;
   const overrideHint = (sel && aiActKey && sel.action !== aiActKey)
     ? `<div class="override-note">AI推奨「${esc(n.proposal.action)}」と異なる判断です。確定後はこの判断が正として記録され、後続AIへ引き継がれます。意図があれば下の確定メモに残せます。</div>`
     : "";
@@ -1280,7 +1445,7 @@ function renderDrawer() {
       ${displayTitle ? `<div class="d-title">${esc(displayTitle)}</div>` : ""}
     </div>
     ${proposalHtml}
-    ${actBtns ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${replaceDraft}${overrideHint}</div>` : ""}
+    ${actBtns && showManual ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${replaceDraft}${overrideHint}</div>` : ""}
     <div class="d-subtabs" role="tablist">
       ${specTab ? `<button data-dtab="review" aria-selected="${drawerTab === "review"}">${esc(specTab.label)}</button>` : ""}
       <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細</button>
@@ -1312,37 +1477,7 @@ function renderDrawer() {
           }
         }
       }
-    } else if (rawSt === "proposed" || (rawSt === "active" && n.proposal)) {
-      if (rawSt === "proposed") {
-        scrollContent += `<div class="warn-box" style="margin-bottom:10px;background:var(--proposed-bg);border-color:color-mix(in srgb,var(--proposed) 40%,var(--line));color:var(--ink)"><strong>未承認（要判断）</strong>: まだ一度も確定していないノードです。提案された親ノードとの整合を確認して承認・親設定・却下を判断してください。</div>`;
-      } else {
-        scrollContent += `<div class="warn-box" style="margin-bottom:10px;background:var(--blue-bg);border-color:color-mix(in srgb,var(--blue) 40%,var(--line));color:var(--ink)"><strong>有効ノードへの任意提案</strong>: このノード自体は有効です。提案を採用するか、「提案を却下（現行維持）」を選んでください。</div>`;
-      }
-      if (n.proposal?.suggested_text) {
-        scrollContent += renderGitHubDiff({
-          parent: n.uid,
-          role: "差し替え案",
-          cause: "parent_revised",
-          cause_label: "本文差し替え提案",
-          recorded_text: n.text || "",
-          current_text: n.proposal.suggested_text,
-          left_head: "現在の本文",
-          right_head: "AI提案の後継本文",
-        });
-      }
-      const sp = n.proposal?.suggested_parents || [];
-      if (sp.length) {
-        scrollContent += `<div class="sec-row"><p class="sec-lbl">提案された親ノードのプレビュー · ${sp.length}件（クリックで移動）</p></div>`;
-        scrollContent += sp.map(pid => {
-          const pn = U[pid];
-          if (!pn) return chipHtml(pid, "提案親");
-          const pcol = ST_COL[pn.effective_status] || "--active";
-          return `<div class="parent-preview-card" data-jump="${esc(pid)}" style="border-left-color:var(${pcol})">
-            <div class="parent-preview-head"><span class="cst" style="color:var(${pcol});font-weight:700">${ST_LABEL[pn.effective_status]}</span><strong>${esc(pid)}</strong><span style="color:var(--sub)">${esc(pn.title && pn.title !== pid ? pn.title : "")}</span></div>
-            <div class="parent-preview-body">${esc(pn.body || pn.text || "")}</div>
-          </div>`;
-        }).join("");
-      }
+      scrollContent += `<div class="sec-row" style="margin-top:16px"><p class="sec-lbl">このノードの本文（照合用）</p></div><div class="md-body">${renderMarkdown(displayBody)}</div>`;
     } else if (rawSt === "discarded" && n.discard) {
       scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄理由</p></div><div class="warn-box" style="background:var(--discarded-bg);border-color:var(--line)">${esc(n.discard.reason || "記録なし")}</div>`;
       if (n.discard.at) {
@@ -1351,6 +1486,10 @@ function renderDrawer() {
       const repls = replList(n.discard.replaced_by).filter(rid => U[rid]);
       if (repls.length) {
         scrollContent += `<div class="sec-row"><p class="sec-lbl">後継ノード · ${repls.length}件</p></div>${repls.map(rid => chipHtml(rid)).join("")}`;
+      }
+      const dbys = replList(n.discard.discarded_by).filter(did => U[did]);
+      if (dbys.length) {
+        scrollContent += `<div class="sec-row"><p class="sec-lbl">破棄の根拠ノード · ${dbys.length}件</p></div>${dbys.map(did => chipHtml(did)).join("")}`;
       }
     }
   } else if (drawerTab === "docflow") {
@@ -1379,6 +1518,31 @@ function renderDrawer() {
       <details class="meta" style="margin-top:14px"><summary>AIコンテキスト（AIへ渡される仕様一覧）</summary><pre class="ctx-pre" style="margin-top:8px">${esc(buildContextMarkdown(showAfter))}</pre></details>`;
   } else {
     scrollContent += `<div class="md-body">${renderMarkdown(displayBody)}</div>`;
+    if (n.proposal?.suggested_text && rawSt !== "discarded") {
+      scrollContent += `<div class="sec-row" style="margin-top:16px"><p class="sec-lbl">AI提案の本文差し替え差分</p></div>` + renderGitHubDiff({
+        parent: n.uid,
+        role: "差し替え案",
+        cause: "parent_revised",
+        cause_label: "本文差し替え提案",
+        recorded_text: n.text || "",
+        current_text: n.proposal.suggested_text,
+        left_head: "現在の本文",
+        right_head: "AI提案の後継本文",
+      });
+    }
+    const sp = (rawSt !== "discarded" && n.proposal?.suggested_parents) || [];
+    if (sp.length) {
+      scrollContent += `<div class="sec-row" style="margin-top:16px"><p class="sec-lbl">提案された親ノード · ${sp.length}件（クリックで移動）</p></div>`;
+      scrollContent += sp.map(pid => {
+        const pn = U[pid];
+        if (!pn) return chipHtml(pid, "提案親");
+        const pcol = ST_COL[pn.effective_status] || "--active";
+        return `<div class="parent-preview-card" data-jump="${esc(pid)}" style="border-left-color:var(${pcol})">
+          <div class="parent-preview-head"><span class="cst" style="color:var(${pcol});font-weight:700">${ST_LABEL[pn.effective_status]}</span><strong>${esc(pid)}</strong><span class="parent-preview-title">${esc(pn.title && pn.title !== pid ? pn.title : "")}</span></div>
+          <div class="parent-preview-body">${esc(clip(pn.body || pn.text || "", 220))}</div>
+        </div>`;
+      }).join("");
+    }
   }
 
   drawer.innerHTML = stickyTop + `<div class="d-scroll">${scrollContent}</div>`;
@@ -1676,8 +1840,8 @@ async function loadState() {
         selections = {}; previewMode = false;
         rebuildIndex();
         if (!applyHashFocus(false)) {
-          focus = state.nodes.find(n => n.effective_status === "invalidated")?.uid || state.nodes[0]?.uid || null;
-          if (focus) drawerTab = defaultTabForNode(focus);
+          focus = null;
+          manualActionsOpen = false;
         }
         renderAll(true);
         return;
@@ -1757,6 +1921,7 @@ document.addEventListener("click", async e => {
   if (dmode) { diffMode = dmode.dataset.diffmode; renderDrawer(); return; }
   if (e.target.id === "closeDrawer") { focus = null; syncHash(""); renderGraph(); renderDrawer(); return; }
   if (e.target.id === "layoutBtn") { layoutMode = activeLayoutMode() === "stage" ? "causal" : "stage"; renderAll(true); return; }
+  if (e.target.id === "toggleManualBtn") { manualActionsOpen = !manualActionsOpen; renderDrawer(); return; }
   if (e.target.id === "propOnlyBtn") { propOnly = !propOnly; renderAll(false); return; }
   if (e.target.id === "clusterBtn") { clusterOnly = !clusterOnly; renderAll(true); return; }
   if (e.target.id === "copyLinkBtn" && focus) {

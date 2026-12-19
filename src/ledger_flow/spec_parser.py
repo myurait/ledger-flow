@@ -10,13 +10,12 @@ from ledger_flow.vocab import OBSERVED, ORGANIZED, SUPPLEMENT
 #    本文...
 #
 #    または AI-DLC 永続ID見出し:
-#    ### FR1: 検索の単位はタスクグループとする
-#    <!-- ledger: origin=整理 parents=Q1 -->
+#    ### FR-1: 失効した仕様はゲート検査でブロックする
 #    本文...
 #
 # 2. 箇条書きスタイル:
-#    - [SPEC-02] パスワードはArgon2idでハッシュ化する <!-- ledger: origin=補完 -->
-#    - **FR1**: 検索の単位はタスクグループとする <!-- ledger: origin=整理 parents=Q1 -->
+#    - [SPEC-02] 失効状態は検査時に親ハッシュの比較から動的に算出する
+#    - **FR-1.1**: 執筆時の検査は非ブロッキング通知にとどめる
 
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -26,6 +25,12 @@ _AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)(?:\*\*)
 # ID直後に区切り記号（: / ： / — / –）または太字（**ID**）がある場合のみ仕様定義とみなす
 _AIDLC_BULLET_ID = re.compile(
     r"^(?:\*\*((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)[:：—–-]\s*)(.*)$"
+)
+_AIDLC_EXACT_ID = re.compile(r"^((?:FR|NFR|AC|BR|ADR)-?\d+(?:\.\d+)*)$")
+_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
+_TABLE_ID_HEADER = re.compile(
+    r"^(?:(?:req|rule|spec|adr|br|fr|nfr|ac)[ _-]*)?id$|^番号$|^識別子$",
+    re.IGNORECASE,
 )
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+(.*)$")
 _LEDGER_COMMENT = re.compile(r"<!--\s*ledger:\s*(.*?)\s*-->")
@@ -100,6 +105,8 @@ def parse_spec_items(text):
                     next_b = _BULLET.match(cur)
                     if next_b and _extract_id(next_b.group(1).strip(), for_bullet=True):
                         break
+                    if _is_spec_table_start(lines, index):
+                        break
                     if not body_lines and _LEDGER_COMMENT.fullmatch(cur_stripped):
                         m = _LEDGER_COMMENT.fullmatch(cur_stripped)
                         meta = {**meta, **_parse_meta(m.group(1))}
@@ -128,6 +135,53 @@ def parse_spec_items(text):
                     )
                 )
                 continue
+
+        if _is_spec_table_start(lines, index):
+            headers = _split_table_row(lines[index])
+            index += 2  # skip header + separator
+            while index < len(lines) and lines[index].strip().startswith("|"):
+                row_line = lines[index]
+                row_num = index + 1
+                index += 1
+                cells = _split_table_row(row_line)
+                if len(cells) < 2:
+                    continue
+                first_cell = cells[0].strip().strip("*` ")
+                id_match = _AIDLC_EXACT_ID.match(first_cell)
+                if not id_match:
+                    continue
+                item_id = id_match.group(1)
+                meta = {}
+                cleaned_cells = []
+                for cell in cells[1:]:
+                    cleaned, cell_meta = _extract_inline_meta(cell)
+                    meta.update(cell_meta)
+                    cleaned_cells.append(cleaned)
+                primary = cleaned_cells[0]
+                if not primary:
+                    continue
+                extra_sections = []
+                for col_idx, val in enumerate(cleaned_cells[1:], start=2):
+                    if not val or val in {"-", "—", "–", "なし", "N/A"}:
+                        continue
+                    col_name = headers[col_idx].strip("*` ") if col_idx < len(headers) else ""
+                    extra_sections.append(f"**{col_name}**: {val}" if col_name else val)
+                body_text = "\n\n".join([primary, *extra_sections])
+                title_text = _summarize_table_title(primary, active_group[1] if active_group else "")
+                items.append(
+                    SpecItem(
+                        id=item_id,
+                        title=title_text,
+                        body=body_text,
+                        origin=_normalize_origin(meta.get("origin")),
+                        parents=tuple(meta.get("parents", ())),
+                        line=row_num,
+                        end_line=row_num,
+                        status=meta.get("status", ""),
+                        heading_level=0,
+                    )
+                )
+            continue
 
         bullet = _BULLET.match(line)
         if bullet:
@@ -338,6 +392,37 @@ def _extract_inline_meta(text):
 
     cleaned = _LEDGER_COMMENT.sub(_collect, text).strip()
     return cleaned, meta
+
+
+def _split_table_row(line):
+    stripped = line.strip()
+    if stripped.startswith("|"):
+        stripped = stripped[1:]
+    if stripped.endswith("|") and not stripped.endswith(r"\|"):
+        stripped = stripped[:-1]
+    return [cell.replace(r"\|", "|").strip() for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def _is_spec_table_start(lines, index):
+    if index + 1 >= len(lines):
+        return False
+    cur = lines[index].strip()
+    nxt = lines[index + 1].strip()
+    if not cur.startswith("|") or not _TABLE_SEP.match(nxt):
+        return False
+    headers = _split_table_row(cur)
+    if len(headers) < 2:
+        return False
+    first_header = headers[0].strip().strip("*` ")
+    return bool(_TABLE_ID_HEADER.match(first_header))
+
+
+def _summarize_table_title(primary, fallback=""):
+    first_sentence = re.split(r"[。！？\n]", primary, maxsplit=1)[0].strip()
+    title = first_sentence or primary.strip() or fallback
+    if len(title) > 72:
+        return title[:71].rstrip() + "…"
+    return title
 
 
 def _parse_meta(raw):
