@@ -19,21 +19,26 @@ from ledger_flow.vocab import OBSERVED, ORGANIZED, SUPPLEMENT
 
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
-_BRACKET_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9._-]{1,63})\]\s*(.*)$")
-_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)(?:\*\*)?[:\s—–-]+(.*)$")
+_BRACKET_ID = re.compile(r"^\[([A-Za-z][A-Za-z0-9._-]{1,63})\](?!\()\s*(.*)$")
+_AIDLC_ID = re.compile(r"^(?:\*\*)?((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*[a-z]?)(?:\*\*)?[:\s—–-]+(.*)$")
 # 箇条書きでは「- FR-1.1 の補足: ...」のような文中参照を誤認しないよう、
 # ID直後に区切り記号（: / ： / — / –）または太字（**ID**）がある場合のみ仕様定義とみなす
 _AIDLC_BULLET_ID = re.compile(
-    r"^(?:\*\*((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)[:：—–-]\s*)(.*)$"
+    r"^(?:\*\*((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*[a-z]?)\*\*[:：\s—–-]+|((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*[a-z]?)[:：—–-]\s*)(.*)$"
 )
-_AIDLC_EXACT_ID = re.compile(r"^((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*)$")
+_AIDLC_EXACT_ID = re.compile(r"^((?:FR|NFR|AC|BR|ADR|SC)-?\d+(?:\.\d+)*[a-z]?)$")
 # Kiro / cc-sdd & GitHub Spec Kit 標準記法
 _KIRO_REQ_HEADING = re.compile(r"^Requirement\s+(\d+(?:\.\d+)*)(?:\s*[:：—–-]\s*(.*))?$", re.IGNORECASE)
 _SPECKIT_US_HEADING = re.compile(r"^User\s+Story\s+(\d+)(?:\s*[-—–:：]\s*(.*))?$", re.IGNORECASE)
+_SPECKIT_DECISION_HEADING = re.compile(r"^Decision\s*[:：—–-]\s*(.+)$", re.IGNORECASE)
 _NUMBERED_HEADING = re.compile(r"^(\d+)\.\s+(.*)$")
-_SPECKIT_TASK_BULLET = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+(T\d{2,4})\b\s*(.*)$")
+_SPECKIT_TASK_BULLET = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+(T\d{2,4}[a-z]?)\b\s*(.*)$")
 _KIRO_TASK_BULLET = re.compile(r"^\s*[-*+]\s+\[[ xX]\]\s+(\d+\.\d+)\s+(.*)$")
 _KIRO_COMP_REQ_ROW = re.compile(r"^\|\s*\**Requirements\**\s*\|", re.IGNORECASE)
+_ENTITY_FIELD_HINT = re.compile(
+    r"^(?:[-*+]\s+\*\*(?:Description|Key\s+fields|Fields|Attributes)\*\*|\|\s*\**Field\**\s*\|)",
+    re.IGNORECASE,
+)
 _TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
 _TABLE_ID_HEADER = re.compile(
     r"^(?:(?:req|rule|spec|adr|br|fr|nfr|ac)[ _-]*)?id$|^番号$|^識別子$",
@@ -63,6 +68,7 @@ def parse_spec_items(text):
     index = _front_matter_end(lines)
     fence = None
     active_group = None  # (level, label) for body-less container headings (e.g. ### FR-1 機能カテゴリ)
+    active_h2 = ""
 
     while index < len(lines):
         line = lines[index]
@@ -84,9 +90,11 @@ def parse_spec_items(text):
             if active_group and level <= active_group[0]:
                 active_group = None
             h_text = heading.group(2).strip()
+            if level <= 2:
+                active_h2 = h_text.lower() if level == 2 else ""
             parsed_id = _extract_id(h_text)
             if not parsed_id:
-                parsed_id = _extract_sdd_heading_id(h_text, level, lines, index)
+                parsed_id = _extract_sdd_heading_id(h_text, level, lines, index, active_h2=active_h2)
             if parsed_id:
                 item_id, title_raw = parsed_id
                 title, meta = _extract_inline_meta(title_raw)
@@ -446,20 +454,40 @@ def _extract_id(content, *, for_bullet=False):
     return None
 
 
-def _extract_sdd_heading_id(content, level, lines, index):
-    """文脈付き SDD 見出し（Kiro コンポーネント契約 / Spec Kit Research Decision）を安全に識別する。"""
-    # 1. Kiro design.md のコンポーネント見出し（直後 12 行以内に `| Requirements | ... |` 行がある H3/H4）
+def _sdd_slug(prefix, text):
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-")
+    if not slug:
+        import hashlib
+        slug = hashlib.blake2s(text.encode("utf-8"), digest_size=4).hexdigest()
+    elif len(slug) < 8 and any(ord(ch) > 127 for ch in text):
+        import hashlib
+        h = hashlib.blake2s(text.encode("utf-8"), digest_size=2).hexdigest()
+        slug = f"{slug}-{h}"
+    return f"{prefix}-{slug[:40].rstrip('-')}"
+
+
+def _extract_sdd_heading_id(content, level, lines, index, *, active_h2=""):
+    """文脈付き SDD 見出し（Kiro コンポーネント契約 / Spec Kit Research Decision / Data Model Entity）を安全に識別する。"""
+    # 1. Kiro design.md のコンポーネント見出し（直後 12 行以内に `| Requirements | ... |` 行、または
+    #    `## Components and Interfaces` 配下で `Summary-only` で始まる H3/H4）
     if level in (3, 4):
         lookahead = lines[index + 1 : min(len(lines), index + 13)]
-        for ln in lookahead:
+        in_components = "components" in active_h2
+        for offset, ln in enumerate(lookahead):
             if _HEADING.match(ln):
                 break
-            if _KIRO_COMP_REQ_ROW.match(ln.strip()):
-                slug = re.sub(r"[^A-Za-z0-9]+", "-", content).strip("-")
-                if slug:
-                    return f"COMP-{slug[:40]}", content
-                break
-    # 2. Spec Kit research.md の番号付き決定見出し（H2 `## 1. ...` でセクション内に `### Decision` を含む）
+            st = ln.strip()
+            if _KIRO_COMP_REQ_ROW.match(st):
+                return _sdd_slug("COMP", content), content
+            if in_components and offset < 4 and st.lower().startswith("summary-only"):
+                return _sdd_slug("COMP", content), content
+    # 2. Spec Kit research.md の明示的決定見出し（`### Decision: ...` / `## Decision: ...`）
+    if level in (2, 3):
+        dm = _SPECKIT_DECISION_HEADING.match(content)
+        if dm:
+            title = dm.group(1).strip()
+            return _sdd_slug("RES", title), title
+    # 3. Spec Kit research.md の番号付き決定見出し（H2 `## 1. ...` でセクション内に `### Decision` を含む）
     if level == 2:
         nm = _NUMBERED_HEADING.match(content)
         if nm:
@@ -470,6 +498,13 @@ def _extract_sdd_heading_id(content, level, lines, index):
                         break
                     if hm.group(2).strip().lower() == "decision":
                         return f"RES-{nm.group(1)}", nm.group(2).strip()
+    # 4. Spec Kit data-model.md のエンティティ定義（`## Entities` 配下の H3 で Description/Fields 行を持つ）
+    if level == 3 and active_h2 in ("entities", "domain entities", "data entities", "key entities"):
+        for ln in lines[index + 1 : min(len(lines), index + 9)]:
+            if _HEADING.match(ln):
+                break
+            if _ENTITY_FIELD_HINT.match(ln.strip()):
+                return _sdd_slug("ENT", content), content
     return None
 
 

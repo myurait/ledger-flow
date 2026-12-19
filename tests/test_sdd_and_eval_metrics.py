@@ -119,3 +119,87 @@ def test_speckit_sdd_sync_clarifications_and_task_dependencies(tmp_path: Path):
     metrics = eval_metrics.evaluate_workspace(prov)
     assert metrics["dag_acyclic"] is True
     assert metrics["max_depth"] >= 3
+
+
+def test_sdd_real_world_patterns_suffix_ids_decisions_entities_and_links(tmp_path):
+    """実運用 SDD で現れる枝番ID・Markdownリンク非誤認・Decision見出し・Entities・Summary-onlyを検証する。"""
+    spec_dir = tmp_path / "specs" / "002-sync-engine"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "spec.md").write_text(
+        "# Feature Specification: Sync Engine\n\n"
+        "## Related Specs\n\n"
+        "- [legacy-sync](../legacy-sync/) — superseded by this spec\n\n"
+        "## User Scenarios & Testing\n\n"
+        "### User Story 1 - Sync items (Priority: P1)\n"
+        "Users synchronize items across nodes.\n\n"
+        "## Requirements\n\n"
+        "- **FR-001**: System MUST validate payloads.\n"
+        "- **FR-001b**: System MUST reject malformed headers.\n\n"
+        "## Clarifications\n\n"
+        "### Session 2026-04-10\n"
+        "- Q: Which rule blocks bad headers? → A: Enforce FR\u2011001b strictly.\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "research.md").write_text(
+        "# Research\n\n"
+        "## Decisions\n\n"
+        "### Decision: Use delta checkpoints\n"
+        "- **Rationale**: Keeps payloads compact.\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "data-model.md").write_text(
+        "# Data Model\n\n"
+        "## Entities\n\n"
+        "### Checkpoint\n"
+        "- **Description**: Incremental sync cursor.\n"
+        "- **Key fields**: cursor_id, updated_at.\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "tasks.md").write_text(
+        "# Tasks\n\n"
+        "- [x] T001 [US1] Implement validator\n"
+        "- [x] T001a [US1] Enforce header check (FR-001b); depends on T001\n",
+        encoding="utf-8",
+    )
+
+    store = tmp_path / "provenance"
+    init_store(store)
+    prov = Provenance(store, tmp_path)
+    sdd.import_sdd(prov, spec_dir)
+
+    nodes = prov.nodes()
+    assert "legacy-sync" not in nodes
+    assert {"US-1", "FR-001", "FR-001b", "T001", "T001a"} <= set(nodes)
+    assert any(uid.startswith("RES-") for uid in nodes)
+    assert "ENT-Checkpoint" in nodes
+
+    adopt.adopt_unparented(prov)
+    props = prov.load_proposals()
+    assert {"US-1", "T001", "FR-001b"} <= set(props["T001a"]["suggested_parents"])
+    qa_nodes = [n for n in nodes.values() if n.kind == KIND_ANSWER]
+    assert len(qa_nodes) == 1
+    assert "FR-001b" in props[qa_nodes[0].id]["suggested_parents"]
+
+
+def test_kiro_summary_only_component_extraction(tmp_path):
+    """Kiro design.md の Components 配下にある Summary-only コンポーネントを抽出できる。"""
+    spec_dir = tmp_path / ".kiro" / "specs" / "ui-panel"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "requirements.md").write_text(
+        "# Requirements\n\n### Requirement 1: Settings Form\nUsers edit settings.\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "design.md").write_text(
+        "# Design\n\n"
+        "## Components and Interfaces\n\n"
+        "### client / SettingsPanel\n\n"
+        "Summary-only. Renders the settings form and submits dirty fields.\n",
+        encoding="utf-8",
+    )
+
+    store = tmp_path / "provenance"
+    init_store(store)
+    prov = Provenance(store, tmp_path)
+    sdd.import_sdd(prov, spec_dir)
+    assert "COMP-client-SettingsPanel" in prov.nodes()
+

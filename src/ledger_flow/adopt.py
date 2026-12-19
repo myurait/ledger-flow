@@ -11,7 +11,8 @@ from ledger_flow.vocab import (
 )
 
 # 本文中に現れる既知仕様IDへの参照候補を抽出するパターン
-_ID_REF = re.compile(r"\b((?:FR|NFR|AC|BR|ADR|SC|REQ|US)-?\d+(?:\.\d+)*)\b")
+_UNICODE_HYPHENS = str.maketrans("\u2010\u2011\u2012\u2013\u2014", "-----")
+_ID_REF = re.compile(r"\b((?:FR|NFR|AC|BR|ADR|SC|REQ|US)-?\d+(?:\.\d+)*[a-z]?)\b")
 _CROSS_QA_REF = re.compile(
     r"([A-Za-z0-9._/-]+-questions\.md)[`」』）\s]*(?:の|\s+|#)\s*([QR])-?(\d+)\b"
 )
@@ -20,7 +21,7 @@ _SAME_STAGE_QA_REF = re.compile(r"(?<![A-Za-z0-9_-])([QR])-?(\d+)(?![A-Za-z0-9_.
 _KIRO_REQ_LIST = re.compile(r"(?:_Requirements:\s*([^_\n]+)_|\|\s*\**Requirements\**\s*\|\s*([^|\n]+)\|)", re.IGNORECASE)
 _SPECKIT_US_TAG = re.compile(r"\[US(\d+)\]", re.IGNORECASE)
 _SPECKIT_DEPENDS_ON = re.compile(r"depends\s+on\s+([^\n;.)]+)", re.IGNORECASE)
-_SPECKIT_TASK_ID = re.compile(r"\b(T\d{2,4})\b")
+_SPECKIT_TASK_ID = re.compile(r"\b(T\d{2,4}[a-z]?)\b")
 # 日本語・英数字の主要キーワード抽出（同一ステージ Q&A / 上流仕様照合用）
 _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{2,}|[一-龥ァ-ヶー]{2,}")
 _STOPWORDS = {
@@ -256,8 +257,9 @@ def _infer_spec_parents(prov, node, nodes, planned_parents):
         reasons.append(f"明示的タスク依存: {', '.join(dep_hits)}")
 
     # 4. 厳密に上流ステージ（rank < my_rank）の明示的な仕様ID参照のみを前提親として追加（同層の相互参照は除外）
+    norm_body = body.translate(_UNICODE_HYPHENS)
     ref_hits = []
-    for ref_id in dict.fromkeys(_ID_REF.findall(body)):
+    for ref_id in dict.fromkeys(_ID_REF.findall(norm_body)):
         if not _can_add(ref_id):
             continue
         ref_node = nodes[ref_id]
@@ -296,7 +298,7 @@ def _infer_question_explicit_parents(prov, q_node, nodes, planned_parents):
             return False
         return not _creates_cycle(q_node.id, pid, planned_parents)
 
-    for ref_id in dict.fromkeys(_ID_REF.findall(q_text)):
+    for ref_id in dict.fromkeys(_ID_REF.findall(q_text.translate(_UNICODE_HYPHENS))):
         if _can_add(ref_id):
             candidates.append(ref_id)
             ref_hits.append(ref_id)
@@ -334,7 +336,7 @@ def _infer_question_parents(prov, q_node, nodes, planned_parents):
 
     # 1. 質問・回答本文中の明示的な上流ID参照
     ref_hits = []
-    for ref_id in dict.fromkeys(_ID_REF.findall(q_text)):
+    for ref_id in dict.fromkeys(_ID_REF.findall(q_text.translate(_UNICODE_HYPHENS))):
         if _can_add(ref_id):
             candidates.append(ref_id)
             ref_hits.append(ref_id)
