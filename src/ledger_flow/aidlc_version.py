@@ -1,6 +1,6 @@
 import json
 
-TESTED_AIDLC_VERSIONS = ("2.11.5",)
+TESTED_AIDLC_VERSIONS = ("2.11.5", "2.12.0")
 AIDLC_STAMP_PATH = ".claude/tools/data/aidlc-stamp.json"
 
 

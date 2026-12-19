@@ -1499,6 +1499,10 @@ function renderDrawer() {
     ? `<div class="rebind-inline"><strong>付け替え先の親:</strong><select id="rebindSelect">${activeCands.map(c => `<option value="${esc(c.uid)}"${c.uid === chosenRebind ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
     : "";
 
+  const discardByPicker = sel?.action === "discard"
+    ? `<div class="rebind-inline"><strong>破棄の根拠（任意）:</strong><select id="discardBySelect"><option value="">（指定なし）</option>${activeCands.map(c => `<option value="${esc(c.uid)}"${(sel.discarded_by || []).includes(c.uid) ? " selected" : ""}>${esc(c.uid)} — ${esc(clip(c.text, 34))}</option>`).join("")}</select></div>`
+    : "";
+
   const replaceDraft = sel?.action === "replace"
     ? `<div class="replace-draft">
         <div class="replace-draft-row"><strong>後継ID:</strong><input id="replaceUidInput" value="${esc(sel.new_uid || defaultReplaceUid(n))}" placeholder="例: BR1.2"></div>
@@ -1531,7 +1535,7 @@ function renderDrawer() {
       ${displayTitle ? `<div class="d-title">${esc(displayTitle)}</div>` : ""}
     </div>
     ${proposalHtml}
-    ${actBtns && showManual ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${replaceDraft}${overrideHint}</div>` : ""}
+    ${actBtns && showManual ? `<div class="d-actions"><div class="act-btns">${actBtns}</div>${rebindPicker}${discardByPicker}${replaceDraft}${overrideHint}</div>` : ""}
     <div class="d-subtabs" role="tablist">
       ${specTab ? `<button data-dtab="review" aria-selected="${drawerTab === "review"}">${esc(specTab.label)}</button>` : ""}
       <button data-dtab="detail" aria-selected="${drawerTab === "detail"}">詳細</button>
@@ -1814,7 +1818,7 @@ function simulateLocally(actions) {
       discardedNow.push(n.uid);
     } else if (a.action === "discard") {
       n.status = "discarded"; n.effective_status = "discarded"; n.mark = null;
-      n.discard = { reason: a.reason || "UIで破棄を確定", at: new Date().toISOString(), replaced_by: [] };
+      n.discard = { reason: a.reason || "UIで破棄を確定", at: new Date().toISOString(), replaced_by: [], discarded_by: a.discarded_by || [] };
       discardedNow.push(n.uid);
     }
   }
@@ -1845,7 +1849,7 @@ async function commitSelections() {
   if (isSaving) return;
   const reason = $("#reasonInput").value.trim();
   const actions = Object.entries(selections).map(([uid, s]) => ({
-    uid, action: s.action, parents: s.parents || [], new_uid: s.new_uid || "", text: s.text || "", reason
+    uid, action: s.action, parents: s.parents || [], new_uid: s.new_uid || "", text: s.text || "", discarded_by: s.discarded_by || [], reason
   }));
   if (!actions.length) return;
   const cBtn = $("#commitBtn"), pvBtn = $("#pvApproveBtn");
@@ -2155,6 +2159,9 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "rebindSelect" && focus && selections[focus]?.action === "rebind") {
     selections[focus].parents = [e.target.value]; renderAll(false);
+  } else if (e.target.id === "discardBySelect" && focus && selections[focus]) {
+    selections[focus].discarded_by = e.target.value ? [e.target.value] : [];
+    renderAll(false);
   } else if (e.target.id === "docFlowSelect") {
     activeDocPath = e.target.value; renderDrawer();
   } else if (e.target.id === "projectSelect") {
