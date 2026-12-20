@@ -853,6 +853,8 @@ function layout(nodes) {
   if (mode === "stage") {
     const BOX_PAD_X = 16, BOX_PAD_TOP = 14, BOX_PAD_BOT = 18;
     const STAGE_HDR_H = 34, SUB_HDR_H = 26, SUB_GX = 64, STAGE_GAP = 34;
+    const GRID_THRESHOLD = 12, GRID_GX = 18;
+    const numCmp = (a, b) => a.uid.localeCompare(b.uid, undefined, { numeric: true });
     const byStage = new Map();
     for (const n of nodes) {
       const si = stageInfo(n.path);
@@ -871,15 +873,86 @@ function layout(nodes) {
     const cols = [];
     const groupMeta = [];
     for (const g of groups) {
-      const qas = g.items.filter(n => n.kind === "answer" || n.kind === "question");
-      const qaIds = new Set(qas.map(n => n.uid));
-      const specs = g.items.filter(n => n.kind === "spec");
-      const primarySpecs = specs.filter(n => !effParents(n.uid).some(pid => qaIds.has(pid)));
-      const derivedSpecs = specs.filter(n => effParents(n.uid).some(pid => qaIds.has(pid)));
       const subCols = [];
-      if (primarySpecs.length) subCols.push({ subLabel: qas.length ? "起点仕様" : "仕様", color: g.color, items: primarySpecs });
-      if (qas.length) subCols.push({ subLabel: "Q&A", color: g.color, items: qas });
-      if (derivedSpecs.length) subCols.push({ subLabel: "Q&A派生仕様", color: g.color, items: derivedSpecs });
+      const isSddStage = g.rank >= 20 && g.rank < 99;
+      const stageIds = new Set(g.items.map(n => n.uid));
+
+      if (!isSddStage) {
+        // ルール1: AI-DLC ステージ（起点仕様 → Q&A → Q&A派生仕様）
+        const qas = g.items.filter(n => n.kind === "answer" || n.kind === "question");
+        const qaIds = new Set(qas.map(n => n.uid));
+        const specs = g.items.filter(n => n.kind === "spec");
+        const primarySpecs = specs.filter(n => !effParents(n.uid).some(pid => qaIds.has(pid)));
+        const derivedSpecs = specs.filter(n => effParents(n.uid).some(pid => qaIds.has(pid)));
+        if (primarySpecs.length) subCols.push({ subLabel: qas.length ? "起点仕様" : "仕様", color: g.color, items: primarySpecs });
+        if (qas.length) subCols.push({ subLabel: "Q&A", color: g.color, items: qas });
+        if (derivedSpecs.length) subCols.push({ subLabel: "Q&A派生仕様", color: g.color, items: derivedSpecs });
+      } else {
+        // ルール2: SDD 仕様ステージに異種ロール（US / FR / Q&A / SC）が混在する場合は左→右の役割サブ列へ分離
+        const stories = [], reqs = [], qas = [], criteria = [];
+        for (const n of g.items) {
+          if (n.kind === "answer" || n.kind === "question") {
+            qas.push(n);
+            continue;
+          }
+          const keyId = n.anchor || n.uid || "";
+          if (/^US[-_.\d]/i.test(keyId)) stories.push(n);
+          else if (/^(?:SC|AC)[-_.\d]/i.test(keyId)) criteria.push(n);
+          else reqs.push(n);
+        }
+        const roleCount = [stories, reqs, qas, criteria].filter(a => a.length > 0).length;
+        if (roleCount >= 2) {
+          if (stories.length) subCols.push({ subLabel: "ストーリー", color: g.color, items: stories, gridWrap: true });
+          if (reqs.length) subCols.push({ subLabel: "要件", color: g.color, items: reqs, gridWrap: true, keepOrder: true });
+          if (qas.length) subCols.push({ subLabel: "Q&A", color: g.color, items: qas, gridWrap: true });
+          if (criteria.length) subCols.push({ subLabel: "検証基準", color: g.color, items: criteria, gridWrap: true });
+        } else {
+          // ルール3a: 同一ステージ内の因果エッジ（例: tasks の depends on）があればトポロジカル深さで Step 展開
+          const localDepth = {}, localSeen = new Set();
+          const getLD = id => {
+            if (id in localDepth) return localDepth[id];
+            if (localSeen.has(id)) return 0;
+            localSeen.add(id);
+            const ps = effParents(id).filter(pid => stageIds.has(pid));
+            localDepth[id] = ps.length ? 1 + Math.max(...ps.map(getLD)) : 0;
+            return localDepth[id];
+          };
+          g.items.forEach(n => getLD(n.uid));
+          const maxLD = Math.max(0, ...g.items.map(n => localDepth[n.uid] || 0));
+          if (maxLD >= 1) {
+            for (let d = 0; d <= maxLD; d++) {
+              const bucket = g.items.filter(n => (localDepth[n.uid] || 0) === d);
+              if (bucket.length) {
+                subCols.push({ subLabel: `Step ${d + 1}`, color: g.color, items: bucket, gridWrap: true, keepOrder: true });
+              }
+            }
+          } else {
+            // ルール3b: ステージ内エッジがない場合、上流の User Story (US-*) 単位で2グループ以上に分かれるなら US 別サブ列へ、
+            // それ以外は1サブ列として件数が多いときだけ2列コンパクトグリッドに折り返す
+            const byStory = new Map();
+            const storyKeys = new Set();
+            for (const n of g.items) {
+              const usParent = effParents(n.uid).find(pid => /^US-\d+/i.test(pid));
+              const key = usParent || "__base__";
+              if (usParent) storyKeys.add(usParent);
+              if (!byStory.has(key)) byStory.set(key, []);
+              byStory.get(key).push(n);
+            }
+            if (storyKeys.size >= 2) {
+              if (byStory.has("__base__")) {
+                subCols.push({ subLabel: "基盤・共通", color: g.color, items: byStory.get("__base__"), gridWrap: true, keepOrder: true });
+              }
+              const sortedStories = [...storyKeys].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+              for (const sk of sortedStories) {
+                subCols.push({ subLabel: sk, color: g.color, items: byStory.get(sk), gridWrap: true, keepOrder: true });
+              }
+            } else {
+              subCols.push({ subLabel: g.label, color: g.color, items: g.items, gridWrap: true, keepOrder: g.label === "tasks" });
+            }
+          }
+        }
+      }
+
       if (!subCols.length) subCols.push({ subLabel: g.label, color: g.color, items: g.items });
       const startCol = cols.length;
       for (const sc of subCols) cols.push(sc);
@@ -893,7 +966,7 @@ function layout(nodes) {
     }
     const colIdxOf = {};
     cols.forEach((c, k) => {
-      c.items.sort((a, b) => a.uid.localeCompare(b.uid));
+      c.items.sort(numCmp);
       c.items.forEach(n => { colIdxOf[n.uid] = k; });
     });
     const effChildren = {};
@@ -907,6 +980,7 @@ function layout(nodes) {
     put();
     for (let pass = 0; pass < 3; pass++) {
       for (let k = 0; k < cols.length; k++) {
+        if (cols[k].keepOrder) continue;
         const bc = n => {
           const peers = [
             ...effParents(n.uid).filter(pid => colIdxOf[pid] !== undefined && colIdxOf[pid] !== k),
@@ -914,11 +988,17 @@ function layout(nodes) {
           ];
           return peers.length ? peers.reduce((sum, pid) => sum + idx[pid], 0) / peers.length : idx[n.uid];
         };
-        cols[k].items.sort((a, b) => bc(a) - bc(b));
+        cols[k].items.sort((a, b) => bc(a) - bc(b) || numCmp(a, b));
         put();
       }
     }
-    const tall = Math.max(1, ...cols.map(c => c.items.length));
+    const colTracks = c => (c.gridWrap && c.items.length > GRID_THRESHOLD ? 2 : 1);
+    const colRows = c => Math.ceil(c.items.length / colTracks(c));
+    const colWidth = c => {
+      const t = colTracks(c);
+      return t * NW + (t - 1) * GRID_GX;
+    };
+    const tall = Math.max(1, ...cols.map(colRows));
     const hasAnyMulti = groupMeta.some(gm => gm.colCount > 1);
     const cardsTop = PAD + BOX_PAD_TOP + STAGE_HDR_H + (hasAnyMulti ? SUB_HDR_H + 10 : 12);
     const boxH = (cardsTop - PAD) + tall * (NH + GY) - GY + BOX_PAD_BOT;
@@ -926,27 +1006,32 @@ function layout(nodes) {
     let curX = PAD;
     for (const gm of groupMeta) {
       const boxX = curX;
-      const innerX = boxX + BOX_PAD_X;
+      let cx = boxX + BOX_PAD_X;
       const dividers = [];
       for (let j = 0; j < gm.colCount; j++) {
         const c = cols[gm.startCol + j];
-        const cx = innerX + j * (NW + SUB_GX);
+        const cw = colWidth(c);
         if (j > 0) dividers.push(cx - SUB_GX / 2);
         if (gm.colCount > 1) {
           stageColsMeta.push({
             x: cx,
             y: PAD + BOX_PAD_TOP + STAGE_HDR_H + 6,
-            w: NW,
+            w: cw,
             label: c.subLabel,
             color: gm.color,
             count: c.items.length,
           });
         }
+        const tracks = colTracks(c);
+        const rowsPerTrack = Math.ceil(c.items.length / tracks);
         c.items.forEach((n, i) => {
-          pos[n.uid] = { x: cx, y: cardsTop + i * (NH + GY) };
+          const t = Math.floor(i / rowsPerTrack);
+          const r = i % rowsPerTrack;
+          pos[n.uid] = { x: cx + t * (NW + GRID_GX), y: cardsTop + r * (NH + GY) };
         });
+        cx += cw + (j < gm.colCount - 1 ? SUB_GX : 0);
       }
-      const boxW = BOX_PAD_X * 2 + gm.colCount * NW + (gm.colCount - 1) * SUB_GX;
+      const boxW = (cx - boxX) + BOX_PAD_X;
       stageBoxesMeta.push({
         x: boxX,
         y: PAD,
