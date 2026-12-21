@@ -1,5 +1,7 @@
 [English](README.md) | 日本語
 
+> **アーカイブ済み / 移行のお知らせ**: 本リポジトリはプロトタイプとしてアーカイブされ、後継プロジェクト **[myurait/sdd-ui](https://github.com/myurait/sdd-ui)**（ライブデモ: https://myurait.github.io/sdd-ui/）へ移行しました。今後の開発・利用は `sdd-ui` をご利用ください。
+
 # LEDGER-flow
 
 **Lifecycle Evidence, Development Governance & Review — flow**
